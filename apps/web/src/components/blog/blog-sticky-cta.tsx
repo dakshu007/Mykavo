@@ -11,7 +11,10 @@ import { GoogleIcon } from "@/components/brand/integration-icons";
  * way in, steps aside near the end (where the full CTA is) and can be closed
  * for the rest of the visit.
  */
-export function BlogStickyCta() {
+export function BlogStickyCta({ variant = "monitor" }: { variant?: "monitor" | "writer" } = {}) {
+  // Keyword and blogging posts pitch the SEO Blog Writer, like the rest of
+  // their CTAs (lib/content-topic.ts); every other post pitches monitoring.
+  const writer = variant === "writer";
   const [visible, setVisible] = useState(false);
   const [closed, setClosed] = useState(false);
 
@@ -53,15 +56,17 @@ export function BlogStickyCta() {
     >
       <div className="mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#151515] bg-[#151515] py-2.5 pl-4 pr-2 text-[#E9EBDF] shadow-[4px_4px_0_#FFD400]">
         <p className="min-w-0 flex-1 text-[13px] leading-5">
-          <span className="font-semibold text-white">Get alerted when your site breaks.</span>{" "}
+          <span className="font-semibold text-white">
+            {writer ? "Get your next SEO blog post drafted." : "Get alerted when your site breaks."}
+          </span>{" "}
           <span className="text-[#9C9E93]">Free, no card.</span>
         </p>
         <a
-          href="/signup?provider=google&from=blog:sticky"
+          href={writer ? "/signup?provider=google&from=blog:sticky-writer" : "/signup?provider=google&from=blog:sticky"}
           className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#FFD400] px-4 text-[13px] font-semibold text-[#151515]"
         >
           <GoogleIcon className="size-4" />
-          Start free
+          {writer ? "Try it free" : "Start free"}
         </a>
         <button
           type="button"
