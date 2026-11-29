@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Supabase__execute_sql",
+      "mcp__Zapier__execute_zapier_write_action",
+      "mcp__Gmail__search_threads",
+      "mcp__Gmail__get_thread",
+      "mcp__Clay__search-companies",
+      "mcp__Clay__search-contacts",
+      "mcp__Clay__add-contact-data-points",
+      "mcp__Clay__get-task-context",
+      "mcp__Clay__load-more-search-results"
+    ]
+  }
+}
