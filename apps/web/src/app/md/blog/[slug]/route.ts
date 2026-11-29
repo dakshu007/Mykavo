@@ -40,6 +40,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
     headers: {
       "content-type": "text/markdown; charset=utf-8",
       "cache-control": "public, max-age=600, s-maxage=600",
+      "Netlify-CDN-Cache-Control": "public, durable, s-maxage=3600, stale-while-revalidate=86400",
       link: `<${site.url}/blog/${post.slug}>; rel="canonical"`,
     },
   });

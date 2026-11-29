@@ -15,9 +15,9 @@ import { BRAND_GOLD, MARK_IN_TILE_PATH, TILE_PATH, TILE_VIEWBOX } from "@/compon
 export const alt = "MyKavo blog post";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-/** Cached for an hour: the card changes only when the title does, and the
- *  blog index uses it as every post's thumbnail. */
-export const revalidate = 3600;
+/** Cached for a day: the card changes only when the title does, and every
+ *  regeneration is a function run (Netlify Functions are metered). */
+export const revalidate = 86400;
 
 const PAPER = "#FBFAF3";
 const INK = "#151515";

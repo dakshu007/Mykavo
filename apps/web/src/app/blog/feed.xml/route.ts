@@ -65,6 +65,9 @@ ${items}
     headers: {
       "content-type": "application/rss+xml; charset=utf-8",
       "cache-control": "public, max-age=300",
+      // Served from Netlify's shared cache: the function runs about once an hour,
+      // not on every feed reader poll. Publishing still revalidates the blog.
+      "Netlify-CDN-Cache-Control": "public, durable, s-maxage=3600, stale-while-revalidate=86400",
     },
   });
 }

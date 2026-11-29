@@ -250,6 +250,8 @@ export async function GET(): Promise<Response> {
     headers: {
       "content-type": "text/plain; charset=utf-8",
       "cache-control": "public, max-age=3600",
+      // Shared Netlify cache, so crawlers do not each run the function.
+      "Netlify-CDN-Cache-Control": "public, durable, s-maxage=3600, stale-while-revalidate=86400",
     },
   });
 }
