@@ -97,7 +97,13 @@ export async function GET(_request: Request, { params }: Params) {
       width: 1200,
       height: 630,
       fonts,
-      headers: { "Cache-Control": "public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400" },
+      // The cover only changes with the post's first tag, so Netlify's shared
+      // (durable) cache keeps it for a day: one function run per cover per day
+      // instead of one per edge node every hour.
+      headers: {
+        "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+        "Netlify-CDN-Cache-Control": "public, durable, s-maxage=86400, stale-while-revalidate=604800",
+      },
     },
   );
 }

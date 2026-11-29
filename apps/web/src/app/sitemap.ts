@@ -9,8 +9,9 @@ import { DOC_SECTIONS, allDocArticles } from "@/config/docs";
 import { embedUrl, getTutorialVideos, watchPath } from "@/lib/youtube";
 import { videoSitemapDescription, xmlEscape } from "@/lib/seo/video-sitemap";
 
-// Dynamic so newly published blog posts appear without a redeploy.
-export const dynamic = "force-dynamic";
+// Regenerated at most once an hour, so newly published blog posts appear
+// without a redeploy but crawlers do not run a function on every fetch.
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = [
