@@ -537,9 +537,20 @@ export default async function BlogPostPage({ params }: Params) {
                 </nav>
               )}
 
-              {/* End-of-post product CTA - see components/blog/blog-cta.tsx. */}
-              <BlogCta />
-              <BlogStickyCta />
+              {/* End-of-post product CTA - see components/blog/blog-cta.tsx.
+                  Keyword and blogging posts close on the SEO Blog Writer
+                  pitch instead, matching their other CTAs. */}
+              {contentPost ? (
+                <AiWriterCta
+                  placement="blog:end"
+                  heading="Your next post, researched and drafted."
+                  body="You just read how it works. MyKavo's SEO Blog Writer finds the keywords your site can win in your own Search Console data and writes the full post for each one: title, meta, article, FAQ and schema, ready for you to edit."
+                  className="mt-8"
+                />
+              ) : (
+                <BlogCta />
+              )}
+              <BlogStickyCta variant={contentPost ? "writer" : "monitor"} />
             </article>
 
             <aside className="hidden w-72 shrink-0 lg:block">

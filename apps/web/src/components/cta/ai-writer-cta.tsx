@@ -66,7 +66,7 @@ export function AiWriterCta({
             onClick={() => track("cta_clicked", { cta: "ai_writer_signup", placement })}
             className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#151515] bg-[#FFD400] px-6 py-3.5 text-sm font-semibold text-[#151515] no-underline! shadow-[3px_3px_0_#151515] transition-transform hover:-translate-y-0.5"
           >
-            Try it free
+            Write your first post free
             <ArrowRight className="size-4" aria-hidden />
           </Link>
           <Link prefetch={false}
