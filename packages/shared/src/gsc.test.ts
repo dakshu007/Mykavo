@@ -3,6 +3,8 @@ import {
   encryptToken, decryptToken, signOauthState, verifyOauthState,
   mergePeriods, buildOpportunities, gscDate,
   GscAuthError, isGscReauthMessage, searchConsoleSitemapsUrl,
+  searchConsoleInsightsUrl, searchConsolePerformanceUrl,
+  summarizeSurfaces, summarizeBranded,
 } from "./gsc";
 
 const KEY = "a".repeat(64);
@@ -106,6 +108,54 @@ describe("searchConsoleSitemapsUrl", () => {
   it("links to the property's sitemaps screen in Search Console", () => {
     expect(searchConsoleSitemapsUrl("sc-domain:example.com")).toBe(
       "https://search.google.com/search-console/sitemaps?resource_id=sc-domain%3Aexample.com",
+    );
+  });
+});
+
+const m = (key: string, clicks: number, impressions: number) => ({ key, clicks, impressions, ctr: impressions ? clicks / impressions : 0, position: 5 });
+
+describe("summarizeSurfaces", () => {
+  it("orders surfaces, computes CTR and the change in clicks", () => {
+    const out = summarizeSurfaces(
+      [m("discover", 4, 100), m("web", 120, 4000), m("webMultimodal", 9, 300)],
+      [m("web", 100, 3500), m("webMultimodal", 3, 120)],
+    );
+    expect(out.map((s) => s.type)).toEqual(["web", "webMultimodal", "discover"]);
+    expect(out[0]).toMatchObject({ label: "Google Search", clicks: 120, clicksDelta: 20 });
+    expect(out[0].ctr).toBeCloseTo(0.03);
+    expect(out[1]).toMatchObject({ label: "Lens & Circle to Search", clicksDelta: 6 });
+    expect(out[2].clicksDelta).toBeNull();
+  });
+  it("leaves out a surface with no impressions in either window", () => {
+    const out = summarizeSurfaces([m("web", 10, 200), m("discover", 0, 0)], [m("web", 5, 100)]);
+    expect(out.map((s) => s.type)).toEqual(["web"]);
+  });
+  it("keeps a surface that only had traffic last period, at zero", () => {
+    const out = summarizeSurfaces([], [m("webMultimodal", 7, 90)]);
+    expect(out).toEqual([{ type: "webMultimodal", label: "Lens & Circle to Search", clicks: 0, impressions: 0, ctr: 0, clicksDelta: -7 }]);
+  });
+});
+
+describe("summarizeBranded", () => {
+  it("returns null when Google sent no classification", () => {
+    expect(summarizeBranded([], [])).toBeNull();
+  });
+  it("splits clicks and reports the non-branded change", () => {
+    const out = summarizeBranded([m("BRANDED", 30, 100), m("NON_BRANDED", 70, 900)], [m("NON_BRANDED", 50, 700)]);
+    expect(out).toEqual({ brandedClicks: 30, nonBrandedClicks: 70, nonBrandedShare: 0.7, nonBrandedDelta: 20 });
+  });
+  it("has no change without an earlier period", () => {
+    expect(summarizeBranded([m("NON_BRANDED", 5, 50)], [])?.nonBrandedDelta).toBeNull();
+  });
+});
+
+describe("Search Console report links", () => {
+  it("encodes the property into the Insights and Performance URLs", () => {
+    expect(searchConsoleInsightsUrl("sc-domain:example.com")).toBe(
+      "https://search.google.com/search-console/performance/insights?resource_id=sc-domain%3Aexample.com",
+    );
+    expect(searchConsolePerformanceUrl("https://example.com/")).toBe(
+      "https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fexample.com%2F",
     );
   });
 });
