@@ -14,6 +14,7 @@ import {
   refreshAccessToken,
   querySearchAnalytics,
   gscDate,
+  type GscSearchType,
   type GscSyncJob,
 } from "@mykavo/shared";
 import { sendEmail } from "@mykavo/email";
@@ -137,7 +138,7 @@ export async function runGscSync(job: GscSyncJob): Promise<void> {
       });
     }
 
-    const windows: { period: "CURRENT" | "PREVIOUS"; start: string; endDate: string }[] = [
+    const windows: SyncWindow[] = [
       { period: "CURRENT", start: gscDate(30), endDate: end },
       { period: "PREVIOUS", start: gscDate(58), endDate: gscDate(30) },
     ];
@@ -162,6 +163,13 @@ export async function runGscSync(job: GscSyncJob): Promise<void> {
         }
       }
     }
+
+    // Beyond the main results page: Lens and Circle to Search, Discover, and
+    // the branded split. Each request is optional. Google answers some of
+    // them only for properties with enough traffic (branded classification)
+    // or only where the site appears at all (Discover), so a refusal here
+    // skips that one view and never fails the sync.
+    dimensionRows.push(...(await syncSearchSurfaces(accessToken, property, connection.websiteId, windows)));
 
     // Which page ranks for which search, last 28 days: striking distance.
     const queryPage = await querySearchAnalytics({
@@ -241,6 +249,76 @@ export async function runGscSync(job: GscSyncJob): Promise<void> {
     });
     logger.error("gsc sync failed", { websiteId: connection.websiteId }, err);
   }
+}
+
+type SyncWindow = { period: "CURRENT" | "PREVIOUS"; start: string; endDate: string };
+
+/** Pages kept per surface: enough to spot a pattern, small enough to store per site. */
+const SURFACE_PAGE_LIMIT = 25;
+
+const SURFACE_TYPES: GscSearchType[] = ["web", "webMultimodal", "discover"];
+
+/**
+ * Rows for the SURFACE, MULTIMODAL_PAGE, DISCOVER_PAGE and BRANDED
+ * dimensions over both windows. 12 requests per site per sync.
+ */
+async function syncSearchSurfaces(
+  accessToken: string,
+  property: string,
+  websiteId: string,
+  windows: SyncWindow[],
+): Promise<Prisma.GscDimensionRowCreateManyInput[]> {
+  const out: Prisma.GscDimensionRowCreateManyInput[] = [];
+  const push = (
+    dimension: "SURFACE" | "MULTIMODAL_PAGE" | "DISCOVER_PAGE" | "BRANDED",
+    period: SyncWindow["period"],
+    key: string,
+    row: { clicks: number; impressions: number; ctr: number; position: number },
+  ) => {
+    if (!key) return;
+    out.push({
+      websiteId, dimension, period, key,
+      clicks: Math.round(row.clicks),
+      impressions: Math.round(row.impressions),
+      ctr: row.ctr,
+      position: row.position,
+    });
+  };
+  const optional = async (
+    label: string,
+    run: () => Promise<Awaited<ReturnType<typeof querySearchAnalytics>>>,
+  ) => {
+    try {
+      return await run();
+    } catch (err) {
+      logger.warn("gsc optional view skipped", { websiteId, view: label, error: err instanceof Error ? err.message.slice(0, 200) : String(err) });
+      return [];
+    }
+  };
+
+  for (const window of windows) {
+    for (const type of SURFACE_TYPES) {
+      // No dimensions: Google returns one row of site totals for the type.
+      const rows = await optional(`surface:${type}`, () =>
+        querySearchAnalytics({ accessToken, property, type, dimensions: [], startDate: window.start, endDate: window.endDate, rowLimit: 1 }),
+      );
+      const total = rows[0];
+      if (total) push("SURFACE", window.period, type, total);
+    }
+
+    for (const [type, dimension] of [["webMultimodal", "MULTIMODAL_PAGE"], ["discover", "DISCOVER_PAGE"]] as const) {
+      const rows = await optional(`pages:${type}`, () =>
+        querySearchAnalytics({ accessToken, property, type, dimensions: ["page"], startDate: window.start, endDate: window.endDate, rowLimit: SURFACE_PAGE_LIMIT }),
+      );
+      for (const row of rows) push(dimension, window.period, row.keys[0] ?? "", row);
+    }
+
+    const branded = await optional("branded", () =>
+      querySearchAnalytics({ accessToken, property, dimensions: ["brandedClassification"], startDate: window.start, endDate: window.endDate, rowLimit: 10 }),
+    );
+    for (const row of branded) push("BRANDED", window.period, row.keys[0] ?? "", row);
+  }
+  return out;
 }
 
 /** Daily sweep: sync every connected property. */

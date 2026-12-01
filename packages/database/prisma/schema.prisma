@@ -1171,6 +1171,15 @@ enum GscDimension {
   COUNTRY
   DEVICE
   APPEARANCE
+  /// Site totals per Google surface; key is the API search type
+  /// ("web", "webMultimodal", "discover").
+  SURFACE
+  /// Top pages from Google Lens, Circle to Search and image uploads.
+  MULTIMODAL_PAGE
+  /// Top pages in Google Discover.
+  DISCOVER_PAGE
+  /// Branded vs non-branded clicks; key is "BRANDED" or "NON_BRANDED".
+  BRANDED
 }
 
 enum GscPeriod {

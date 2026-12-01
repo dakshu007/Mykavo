@@ -198,6 +198,15 @@ export interface SearchAnalyticsRow {
   position: number;
 }
 
+/**
+ * Where on Google the traffic happened. "web" is the main search results
+ * page, which is also where AI Overviews and AI Mode are counted: Google
+ * folds them into web totals and does not expose them separately through
+ * the API. "webMultimodal" is Google Lens, Circle to Search and image
+ * uploads; "discover" is the Discover feed.
+ */
+export type GscSearchType = "web" | "webMultimodal" | "discover";
+
 export async function querySearchAnalytics(params: {
   accessToken: string;
   property: string;
@@ -205,6 +214,8 @@ export async function querySearchAnalytics(params: {
   endDate: string;
   dimensions: string[];
   rowLimit?: number;
+  /** Omitted means Google's default, "web". */
+  type?: GscSearchType;
 }): Promise<SearchAnalyticsRow[]> {
   const data = await gscPost<{ rows?: SearchAnalyticsRow[] }>(
     `/sites/${encodeURIComponent(params.property)}/searchAnalytics/query`,
@@ -215,6 +226,7 @@ export async function querySearchAnalytics(params: {
       dimensions: params.dimensions,
       rowLimit: params.rowLimit ?? 100,
       dataState: "final",
+      ...(params.type ? { type: params.type } : {}),
     },
   );
   return data.rows ?? [];
@@ -235,6 +247,21 @@ export async function listSitemaps(accessToken: string, property: string): Promi
     `/sites/${encodeURIComponent(property)}/sitemaps`, accessToken,
   );
   return data.sitemap ?? [];
+}
+
+/**
+ * Search Console's Insights report. Since December 2026 it is the only place
+ * Google shows the queries that led to a site appearing in AI Overviews and
+ * AI Mode (as query groups) and the site's impression share for each. None
+ * of it is in the API, so MyKavo links here rather than estimating it.
+ */
+export function searchConsoleInsightsUrl(property: string): string {
+  return `https://search.google.com/search-console/performance/insights?resource_id=${encodeURIComponent(property)}`;
+}
+
+/** Search Console's Performance report for a property. */
+export function searchConsolePerformanceUrl(property: string): string {
+  return `https://search.google.com/search-console/performance/search-analytics?resource_id=${encodeURIComponent(property)}`;
 }
 
 /** Search Console's own sitemaps screen for a property (resubmitting needs write access MyKavo does not ask for). */
@@ -398,4 +425,84 @@ export function buildOpportunities(
 export function gscDate(daysAgo: number, now = new Date()): string {
   const d = new Date(now.getTime() - daysAgo * 24 * 60 * 60 * 1000);
   return d.toISOString().slice(0, 10);
+}
+
+// ---------- Search surfaces (web, Lens and Circle to Search, Discover) ----------
+
+export interface SurfaceSummary {
+  type: GscSearchType;
+  label: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  /** Change in clicks against the previous 28 days; null with no earlier data. */
+  clicksDelta: number | null;
+}
+
+const SURFACE_LABELS: Record<GscSearchType, string> = {
+  web: "Google Search",
+  webMultimodal: "Lens & Circle to Search",
+  discover: "Discover",
+};
+
+/**
+ * One row per surface that earned impressions in either window, in a fixed
+ * order so the card does not reshuffle between syncs. A surface with no
+ * impressions in both windows is left out rather than shown as zeros: most
+ * small sites never appear in Discover, and a row of zeros reads as a fault.
+ */
+export function summarizeSurfaces(
+  current: DimensionMetrics[],
+  previous: DimensionMetrics[],
+): SurfaceSummary[] {
+  const now = new Map(current.map((r) => [r.key, r]));
+  const before = new Map(previous.map((r) => [r.key, r]));
+  const order: GscSearchType[] = ["web", "webMultimodal", "discover"];
+  return order
+    .filter((type) => (now.get(type)?.impressions ?? 0) > 0 || (before.get(type)?.impressions ?? 0) > 0)
+    .map((type) => {
+      const cur = now.get(type);
+      const prev = before.get(type);
+      const clicks = cur?.clicks ?? 0;
+      const impressions = cur?.impressions ?? 0;
+      return {
+        type,
+        label: SURFACE_LABELS[type],
+        clicks,
+        impressions,
+        ctr: impressions > 0 ? clicks / impressions : 0,
+        clicksDelta: prev ? clicks - prev.clicks : null,
+      };
+    });
+}
+
+export interface BrandedSplit {
+  brandedClicks: number;
+  nonBrandedClicks: number;
+  /** Share of clicks from searches that do not name the brand, 0 to 1. */
+  nonBrandedShare: number;
+  /** Non-branded clicks change against the previous 28 days; null with no earlier data. */
+  nonBrandedDelta: number | null;
+}
+
+/**
+ * Branded vs non-branded clicks. Google only classifies queries for
+ * properties with enough volume, so this returns null when it sent nothing
+ * rather than claiming the site has no branded traffic.
+ */
+export function summarizeBranded(
+  current: DimensionMetrics[],
+  previous: DimensionMetrics[],
+): BrandedSplit | null {
+  const clicksOf = (rows: DimensionMetrics[], key: string) => rows.find((r) => r.key === key)?.clicks ?? 0;
+  if (current.length === 0) return null;
+  const brandedClicks = clicksOf(current, "BRANDED");
+  const nonBrandedClicks = clicksOf(current, "NON_BRANDED");
+  const total = brandedClicks + nonBrandedClicks;
+  return {
+    brandedClicks,
+    nonBrandedClicks,
+    nonBrandedShare: total > 0 ? nonBrandedClicks / total : 0,
+    nonBrandedDelta: previous.length > 0 ? nonBrandedClicks - clicksOf(previous, "NON_BRANDED") : null,
+  };
 }

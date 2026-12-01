@@ -10,6 +10,10 @@ import {
   buildOpportunities,
   isGscReauthMessage,
   searchConsoleSitemapsUrl,
+  searchConsoleInsightsUrl,
+  searchConsolePerformanceUrl,
+  summarizeSurfaces,
+  summarizeBranded,
   mergePeriods,
   type DimensionMetrics,
   type PageAuditFacts,
@@ -119,6 +123,11 @@ export default async function GscDashboardPage({ params, searchParams }: Params)
   const countries = mergePeriods(dim("COUNTRY", "CURRENT"), dim("COUNTRY", "PREVIOUS")).slice(0, 8);
   const devices = mergePeriods(dim("DEVICE", "CURRENT"), dim("DEVICE", "PREVIOUS"));
   const appearance = mergePeriods(dim("APPEARANCE", "CURRENT"), dim("APPEARANCE", "PREVIOUS"));
+  const surfaces = summarizeSurfaces(dim("SURFACE", "CURRENT"), dim("SURFACE", "PREVIOUS"));
+  const multimodalPages = mergePeriods(dim("MULTIMODAL_PAGE", "CURRENT"), dim("MULTIMODAL_PAGE", "PREVIOUS")).slice(0, 10);
+  const discoverPages = mergePeriods(dim("DISCOVER_PAGE", "CURRENT"), dim("DISCOVER_PAGE", "PREVIOUS")).slice(0, 10);
+  const branded = summarizeBranded(dim("BRANDED", "CURRENT"), dim("BRANDED", "PREVIOUS"));
+  const pathOf = (url: string) => url.replace(/^https?:\/\/[^/]+/, "") || "/";
 
   // Audit issues per URL for the correlation engine.
   const auditByUrl = new Map<string, PageAuditFacts>();
@@ -369,6 +378,103 @@ export default async function GscDashboardPage({ params, searchParams }: Params)
               </Card>
             ))}
           </div>
+
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Card>
+              <CardHeader title="Where on Google · 28d" />
+              {surfaces.length === 0 ? (
+                <p className="py-1 text-sm text-ink-faint">
+                  No data yet. This fills in after the next daily sync.
+                </p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {surfaces.map((s) => (
+                    <li key={s.type} className="flex items-center justify-between gap-3 py-2.5">
+                      <span className="min-w-0 truncate text-[13px] font-medium text-ink">{s.label}</span>
+                      <span className="shrink-0 text-[12.5px] tabular-nums text-ink-secondary">
+                        {fmt(s.clicks)} clicks · {fmt(s.impressions)} impr. · {pct(s.ctr)}{" "}
+                        <DeltaBadge delta={s.clicksDelta} />
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {branded && (
+                <div className="mt-3 rounded-tile bg-primary-soft px-3.5 py-3">
+                  <p className="text-[13px] text-ink">
+                    <span className="font-semibold">{pct(branded.nonBrandedShare)}</span> of clicks came from
+                    searches that do not name your brand.
+                  </p>
+                  <p className="mt-0.5 text-[12.5px] tabular-nums text-ink-secondary">
+                    {fmt(branded.nonBrandedClicks)} non-branded · {fmt(branded.brandedClicks)} branded{" "}
+                    <DeltaBadge delta={branded.nonBrandedDelta} />
+                  </p>
+                </div>
+              )}
+              <p className="mt-3 text-[12px] leading-5 text-ink-faint">
+                Lens & Circle to Search counts people who searched with a photo or a screenshot. Pages with
+                clear, original images earn these visits.
+              </p>
+            </Card>
+            <Card>
+              <CardHeader title="AI Overviews & AI Mode" />
+              <p className="text-[13px] leading-6 text-ink-secondary">
+                Google counts AI Overviews and AI Mode inside your Google Search numbers above, but it does
+                not share the AI-only figures with other tools. Its new reports for AI clicks, CTR, query
+                groups and impression share live only in Search Console, so open them there.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <a
+                  href={searchConsoleInsightsUrl(connection.property)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-4 text-[13px] font-medium text-primary-contrast hover:bg-primary-hover"
+                >
+                  AI query groups <ExternalLink className="size-3.5" aria-hidden />
+                </a>
+                <a
+                  href={searchConsolePerformanceUrl(connection.property)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line px-4 text-[13px] font-medium text-ink hover:bg-primary-soft"
+                >
+                  Performance reports <ExternalLink className="size-3.5" aria-hidden />
+                </a>
+              </div>
+              <p className="mt-3 text-[12px] leading-5 text-ink-faint">
+                Query groups sit in the Insights report under Generative AI features. AI clicks and CTR are in
+                the Generative AI performance report, which Google is still rolling out.
+              </p>
+            </Card>
+          </div>
+
+          {(multimodalPages.length > 0 || discoverPages.length > 0) && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {[
+                { title: "Top pages from Lens & Circle to Search", rows: multimodalPages, empty: "No visits from image searches in the last 28 days." },
+                { title: "Top pages in Discover", rows: discoverPages, empty: "Not shown in Discover in the last 28 days." },
+              ].map((section) => (
+                <Card key={section.title}>
+                  <CardHeader title={section.title} />
+                  {section.rows.length === 0 ? (
+                    <p className="py-1 text-sm text-ink-faint">{section.empty}</p>
+                  ) : (
+                    <ul className="divide-y divide-line">
+                      {section.rows.map((row) => (
+                        <li key={row.key} className="flex items-center justify-between gap-3 py-2">
+                          <span className="min-w-0 truncate font-mono text-[12px] text-ink" title={row.key}>{pathOf(row.key)}</span>
+                          <span className="shrink-0 text-[12.5px] tabular-nums text-ink-secondary">
+                            {fmt(row.clicks)} clicks · {fmt(row.impressions)} impr.{" "}
+                            <DeltaBadge delta={row.clicksDelta} />
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </Card>
+              ))}
+            </div>
+          )}
 
           <div className="grid gap-4 xl:grid-cols-2">
             <Card>
