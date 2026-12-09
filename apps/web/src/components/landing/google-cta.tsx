@@ -50,6 +50,10 @@ export function GoogleButton({
   return (
     <Link prefetch={false}
       href={`/signup?${query.toString()}`}
+      // The signup page is noindex, and every `from` value made a new URL
+      // for Google to crawl and list as "Excluded by noindex". nofollow
+      // keeps crawlers on the content pages instead.
+      rel="nofollow"
       className={`inline-flex ${pad} items-center justify-center gap-2.5 whitespace-nowrap rounded-full border border-[#151515] bg-white font-semibold text-[#151515] transition-all hover:-translate-y-0.5 active:translate-y-0 ${shadow} ${className}`}
     >
       <GoogleIcon className="size-[18px]" />
@@ -78,6 +82,7 @@ export function GoogleCta({
       {emailFallback && (
         <Link prefetch={false}
           href="/signup"
+          rel="nofollow"
           className="text-[12.5px] text-[#6B6B60] underline underline-offset-4 transition-colors hover:text-[#151515]"
         >
           or sign up with email
