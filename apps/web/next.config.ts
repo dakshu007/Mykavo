@@ -27,6 +27,14 @@ const nextConfig: NextConfig = {
       // The roundup moved to a landing page, so the two stop competing for
       // "best ai blog writer" (config/ai-writer, /best-ai-blog-writer).
       { source: "/blog/best-ai-blog-writers", destination: "/best-ai-blog-writer", permanent: true },
+      // Paths Google pulled out of page text and scripts ("$7/mo", "/month",
+      // the "/products/coffee" example in the blog CTA) and then reported as
+      // 404s in Search Console. Each goes to the page a visitor would want.
+      { source: "/mo", destination: "/pricing", permanent: true },
+      { source: "/month", destination: "/pricing", permanent: true },
+      { source: "/homepage", destination: "/", permanent: true },
+      { source: "/page", destination: "/", permanent: true },
+      { source: "/products/coffee", destination: "/products", permanent: true },
     ];
   },
   // Plain-Markdown copies of blog posts for AI assistants (app/md/blog).
