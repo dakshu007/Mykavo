@@ -116,14 +116,21 @@ export function PromoBar({
         aria-hidden
         className={`promo-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 ${look.sweep}`}
       />
-      {look.snow ? <Snow /> : <Bats />}
+      {look.snow ? (
+        <>
+          <Snow />
+          <Lights />
+        </>
+      ) : (
+        <Bats />
+      )}
 
       <div
         className={`relative mx-auto flex h-full max-w-6xl items-center justify-center gap-3 px-3 text-[13px] sm:gap-4 sm:px-5 ${closable ? "pr-10 sm:pr-10" : ""}`}
       >
         <span className={`promo-bob inline-flex size-6 shrink-0 items-center justify-center rounded-full ${look.badge}`}>
           {look.snow ? (
-            <Gift className="size-3.5 text-white" aria-hidden />
+            <Gift className="xmas-jingle size-3.5 text-white" aria-hidden />
           ) : (
             <Ghost className="size-3.5 text-[#151515]" aria-hidden />
           )}
@@ -211,6 +218,29 @@ function Snow() {
         />
       ))}
     </>
+  );
+}
+
+/** Christmas: a string of fairy lights along the bottom edge, twinkling out of step. */
+const BULB_COLOURS = ["#F04438", "#FFD400", "#12B76A", "#53B1FD"];
+
+function Lights() {
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[3px] flex justify-between px-2">
+      {/* The wire. */}
+      <span className="absolute inset-x-0 top-[2px] h-px bg-white/15" />
+      {Array.from({ length: 28 }, (_, i) => (
+        <span
+          key={i}
+          className={`xmas-bulb relative size-[5px] rounded-full ${i % 2 ? "hidden sm:block" : ""}`}
+          style={{
+            background: BULB_COLOURS[i % BULB_COLOURS.length],
+            boxShadow: `0 0 6px 1px ${BULB_COLOURS[i % BULB_COLOURS.length]}`,
+            ["--d" as string]: `${-((i * 0.37) % 1.8).toFixed(2)}s`,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 

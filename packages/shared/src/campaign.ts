@@ -97,8 +97,9 @@ export const SEASONAL_CAMPAIGNS: readonly SeasonalCampaign[] = [
     // From the week before Black Friday until the code expires on 15 December.
     window: (year) => ({ startsAt: istMidnight(year, 11, 20), endsAt: istMidnight(year, 12, 16) }),
     overrides: {
-      // Started straight after Halloween in 2026.
-      2026: { startsAt: istMidnight(2026, 10, 31) },
+      // Started straight after Halloween in 2026, and ended a day early
+      // (15 December) to hand over to Christmas.
+      2026: { startsAt: istMidnight(2026, 10, 31), endsAt: istMidnight(2026, 12, 15) },
     },
   },
   {
@@ -113,6 +114,10 @@ export const SEASONAL_CAMPAIGNS: readonly SeasonalCampaign[] = [
     // The day after Black Friday ends, through New Year's Day. The window
     // crosses into the next year, which activeCampaign already looks back for.
     window: (year) => ({ startsAt: istMidnight(year, 12, 16), endsAt: istMidnight(year + 1, 1, 2) }),
+    overrides: {
+      // Started a day early in 2026, straight after Black Friday ended.
+      2026: { startsAt: istMidnight(2026, 12, 15) },
+    },
   },
 ];
 

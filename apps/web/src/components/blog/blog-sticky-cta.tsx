@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GoogleIcon } from "@/components/brand/integration-icons";
+import { useLiveCampaign } from "@/lib/campaign-client";
 
 /**
  * A slim sign-up bar for phones and tablets while reading a post. Desktop
@@ -15,6 +16,8 @@ export function BlogStickyCta({ variant = "monitor" }: { variant?: "monitor" | "
   // Keyword and blogging posts pitch the SEO Blog Writer, like the rest of
   // their CTAs (lib/content-topic.ts); every other post pitches monitoring.
   const writer = variant === "writer";
+  const campaign = useLiveCampaign();
+  const christmas = campaign && campaign.theme === "christmas" ? campaign : null;
   const [visible, setVisible] = useState(false);
   const [closed, setClosed] = useState(false);
 
@@ -59,7 +62,13 @@ export function BlogStickyCta({ variant = "monitor" }: { variant?: "monitor" | "
           <span className="font-semibold text-white">
             {writer ? "Get your next SEO blog post drafted." : "Get alerted when your site breaks."}
           </span>{" "}
-          <span className="text-[#9C9E93]">Free, no card.</span>
+          {christmas ? (
+            <span className="text-[#FF8A80]">
+              {christmas.percent}% off paid plans with <span className="font-mono font-semibold">{christmas.code}</span>.
+            </span>
+          ) : (
+            <span className="text-[#9C9E93]">Free, no card.</span>
+          )}
         </p>
         <a
           href={writer ? "/signup?provider=google&from=blog:sticky-writer" : "/signup?provider=google&from=blog:sticky"}

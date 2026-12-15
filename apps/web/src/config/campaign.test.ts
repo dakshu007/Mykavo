@@ -58,18 +58,19 @@ describe("Black Friday every year", () => {
     expect(bf.endsAt).toEqual(ist("2027-12-16T00:00:00"));
   });
 
-  it("started straight after Halloween in 2026", () => {
+  it("started straight after Halloween in 2026 and ended a day early for Christmas", () => {
     const bf = campaignsForYear(2026).find((c) => c.id === "black-friday-2026")!;
     expect(bf.startsAt).toEqual(ist("2026-10-31T00:00:00"));
-    expect(bf.endsAt).toEqual(ist("2026-12-16T00:00:00"));
+    expect(bf.endsAt).toEqual(ist("2026-12-15T00:00:00"));
     expect(activeCampaign(ist("2026-10-31T00:00:00"))?.id).toBe("black-friday-2026");
   });
 
   it("is on inside the window and off outside it", () => {
     expect(activeCampaign(ist("2027-11-19T23:59:59"))).toBeNull();
     expect(activeCampaign(ist("2026-11-27T10:00:00"))?.id).toBe("black-friday-2026");
-    expect(activeCampaign(ist("2026-12-15T23:59:59"))?.id).toBe("black-friday-2026");
-    expect(activeCampaign(ist("2026-12-16T00:00:00"))?.id).not.toBe("black-friday-2026");
+    expect(activeCampaign(ist("2026-12-14T23:59:59"))?.id).toBe("black-friday-2026");
+    expect(activeCampaign(ist("2026-12-15T00:00:00"))?.id).not.toBe("black-friday-2026");
+    expect(activeCampaign(ist("2027-12-15T23:59:59"))?.id).toBe("black-friday-2027");
   });
 
   it("names the next run before it starts, and none once it is over", () => {
@@ -88,7 +89,7 @@ describe("Black Friday every year", () => {
 
 describe("Christmas every year", () => {
   it("discounts every paid plan from 16 December through New Year's Day", () => {
-    const x = campaignsForYear(2026).find((c) => c.id === "christmas-2026")!;
+    const x = campaignsForYear(2027).find((c) => c.id === "christmas-2027")!;
     expect(x).toMatchObject({
       code: "XMAS30",
       percent: 30,
@@ -97,13 +98,19 @@ describe("Christmas every year", () => {
       theme: "christmas",
       page: "/pricing",
     });
-    expect(x.startsAt).toEqual(ist("2026-12-16T00:00:00"));
+    expect(x.startsAt).toEqual(ist("2027-12-16T00:00:00"));
+    expect(x.endsAt).toEqual(ist("2028-01-02T00:00:00"));
+  });
+
+  it("started a day early in 2026, straight after Black Friday", () => {
+    const x = campaignsForYear(2026).find((c) => c.id === "christmas-2026")!;
+    expect(x.startsAt).toEqual(ist("2026-12-15T00:00:00"));
     expect(x.endsAt).toEqual(ist("2027-01-02T00:00:00"));
   });
 
   it("takes over the moment Black Friday ends and runs across New Year", () => {
-    expect(activeCampaign(ist("2026-12-15T23:59:59"))?.id).toBe("black-friday-2026");
-    expect(activeCampaign(ist("2026-12-16T00:00:00"))?.id).toBe("christmas-2026");
+    expect(activeCampaign(ist("2026-12-14T23:59:59"))?.id).toBe("black-friday-2026");
+    expect(activeCampaign(ist("2026-12-15T00:00:00"))?.id).toBe("christmas-2026");
     expect(activeCampaign(ist("2026-12-25T12:00:00"))?.id).toBe("christmas-2026");
     expect(activeCampaign(ist("2027-01-01T23:59:59"))?.id).toBe("christmas-2026");
     expect(activeCampaign(ist("2027-01-02T00:00:00"))).toBeNull();

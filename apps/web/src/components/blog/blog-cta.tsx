@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { GoogleButton } from "@/components/landing/google-cta";
 import { WpPluginRepoLink } from "@/components/landing/wp-plugin-download";
 import { fontDisplay } from "@/components/landing/style";
+import { ChristmasOffer } from "@/components/seasonal/christmas-offer";
 
 /**
  * The blog's closing product CTA - the end of every post and the bottom of
@@ -43,6 +44,7 @@ export function BlogCta({ showMorePosts = true }: { showMorePosts?: boolean }) {
     <aside className="mt-8 overflow-hidden rounded-[28px] border border-[#151515] bg-[#151515] shadow-[6px_6px_0_#FFD400,6px_6px_0_1px_#151515]">
       <div className="grid grid-cols-1 items-center gap-10 px-5 py-12 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)]">
         <div className="min-w-0 text-center lg:text-left">
+          <ChristmasOffer variant="strip" placement="blog_cta" />
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FFD400]">
             {"// mykavo //"}
           </p>

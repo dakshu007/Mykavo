@@ -4,6 +4,7 @@ import { Clarity } from "@/components/analytics/clarity";
 import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 import { AttributionCapture } from "@/components/analytics/attribution-capture";
 import { PageTracker } from "@/components/analytics/page-tracker";
+import { SeasonalSnow } from "@/components/seasonal/seasonal-snow";
 import { CookieBanner } from "@/components/analytics/cookie-banner";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { NavigationProgress } from "@/components/navigation-progress";
@@ -123,7 +124,11 @@ const promoWindows = (() => {
   }
   return out;
 })();
-const promoBootScript = `try{var n=Date.now(),w=${JSON.stringify(promoWindows)};for(var i=0;i<w.length;i++)if(n>=w[i][0]&&n<w[i][1]){document.documentElement.setAttribute("data-promo",w[i][2]);break}}catch(e){}`;
+// It also stamps html[data-season] with the theme, which the seasonal
+// decorations (snow, the candy-cane reading bar) key off. That one follows the
+// calendar alone, so the site dresses up and back down on the right day with
+// no rebuild, even while the offer itself waits on Dodo.
+const promoBootScript = `try{var n=Date.now(),w=${JSON.stringify(promoWindows)};for(var i=0;i<w.length;i++)if(n>=w[i][0]&&n<w[i][1]){document.documentElement.setAttribute("data-promo",w[i][2]);document.documentElement.setAttribute("data-season",w[i][2]);break}}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -152,6 +157,9 @@ export default function RootLayout({
         <AttributionCapture />
         <PageTracker />
         {children}
+        {/* Christmas snow on the marketing pages, only while the calendar says
+            so (html[data-season]); renders nothing the rest of the year. */}
+        <SeasonalSnow />
         {/* Accept all / Only essential (lib/consent): decides whether GA,
             Clarity and the attribution cookies may store anything. */}
         <CookieBanner />
