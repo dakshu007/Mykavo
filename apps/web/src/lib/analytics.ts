@@ -67,6 +67,7 @@ export type AnalyticsEvent =
   | "dashboard_card_dismissed"
   | "ai_post_ready_toast_clicked"
   | "campaign_code_copied"
+  | "seasonal_snow_toggled"
   // Black Friday page sections (lib/black-friday-tracking.ts). props: section,
   // and for clicks target (signup | anchor) and label; for the FAQ, question.
   // Every public page and blog post (components/analytics/page-tracker.tsx).

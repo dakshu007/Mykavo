@@ -716,6 +716,75 @@ html[data-promo="christmas"] body:has([data-landing-nav])::before {
   background: #151515;
 }
 
+/* ---------------------------------------------------------------------------
+   Christmas season (html[data-season="christmas"], set by the <head> boot
+   script from the campaign calendar). Every rule here is scoped to that
+   attribute or to markup that only renders in season, so the day after New
+   Year the site is back to normal with no deploy. */
+
+/* Snowfall (components/seasonal/seasonal-snow.tsx): each flake falls the
+   height of the screen while swaying sideways on its own pace. */
+@keyframes xmas-fall {
+  0% { transform: translate3d(0, -12px, 0); }
+  25% { transform: translate3d(var(--sway, 16px), 25vh, 0); }
+  50% { transform: translate3d(0, 50vh, 0); }
+  75% { transform: translate3d(calc(var(--sway, 16px) * -1), 75vh, 0); }
+  100% { transform: translate3d(0, 104vh, 0); }
+}
+.xmas-flake {
+  will-change: transform;
+  animation: xmas-fall var(--fall, 14s) linear var(--delay, 0s) infinite;
+}
+/* Phones: half the flakes, so the text stays the star. */
+@media (max-width: 639px) {
+  .xmas-flake:nth-child(2n) { display: none; }
+}
+
+/* Fairy lights strung along the bottom of the Christmas offer bar. */
+@keyframes xmas-twinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+.xmas-bulb {
+  animation: xmas-twinkle 1.8s ease-in-out var(--d, 0s) infinite;
+}
+
+/* The gift badge gives a little shake every few seconds. */
+@keyframes xmas-jingle {
+  0%, 82%, 100% { transform: rotate(0); }
+  86% { transform: rotate(-12deg); }
+  90% { transform: rotate(10deg); }
+  94% { transform: rotate(-6deg); }
+}
+.xmas-jingle {
+  animation: xmas-jingle 3.2s ease-in-out infinite;
+  transform-origin: 50% 80%;
+}
+
+/* The blog's reading bar turns into a candy cane. */
+html[data-season="christmas"] .mk-read-progress {
+  background: repeating-linear-gradient(-45deg, #e5484d 0 8px, #ffffff 8px 16px);
+  box-shadow: 0 1px 0 rgb(21 21 21 / 0.2);
+}
+
+/* Christmas offer card on the blog (components/seasonal/christmas-offer.tsx). */
+.xmas-ribbon {
+  background:
+    linear-gradient(90deg, transparent calc(50% - 7px), #ffd400 calc(50% - 7px), #ffd400 calc(50% + 7px), transparent calc(50% + 7px)),
+    linear-gradient(135deg, #b42318, #e5484d 55%, #b42318);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snowfall,
+  .xmas-snow-toggle {
+    display: none !important;
+  }
+  .xmas-bulb,
+  .xmas-jingle {
+    animation: none !important;
+  }
+}
+
 /* A price that changes (monthly/yearly switch) drops into place. */
 @keyframes price-in {
   from { transform: translateY(-40%); opacity: 0; filter: blur(4px); }
