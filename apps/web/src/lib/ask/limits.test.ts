@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  allowedModels,
   askCostMicroUsd,
+  defaultModelFor,
+  resolveAskModel,
   askQuotaFor,
   conversationTitle,
   dailyBudgetMicroUsd,
@@ -68,5 +71,28 @@ describe("conversation helpers", () => {
 
   it("counts days in UTC", () => {
     expect(startOfUtcDay(new Date("2026-12-15T23:30:00+05:30")).toISOString()).toBe("2026-12-15T00:00:00.000Z");
+  });
+});
+
+describe("model choice", () => {
+  it("lets Pro and Agency choose Opus or Sonnet, defaulting to Opus", () => {
+    for (const plan of ["pro", "agency"]) {
+      expect(allowedModels(plan)).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
+      expect(defaultModelFor(plan)).toBe("claude-opus-5-5");
+      expect(resolveAskModel(plan, "claude-sonnet-5-5")).toBe("claude-sonnet-5-5");
+      expect(resolveAskModel(plan, null)).toBe("claude-opus-5-5");
+    }
+  });
+
+  it("locks Free and Starter to Sonnet, whatever they ask for", () => {
+    for (const plan of ["free", "starter", "unknown"]) {
+      expect(allowedModels(plan)).toEqual(["claude-sonnet-5-5"]);
+      expect(resolveAskModel(plan, "claude-opus-5-5")).toBe("claude-sonnet-5-5");
+      expect(resolveAskModel(plan, undefined)).toBe("claude-sonnet-5-5");
+    }
+  });
+
+  it("ignores a model that isn't offered", () => {
+    expect(resolveAskModel("pro", "claude-fable-5-2")).toBe("claude-opus-5-5");
   });
 });
