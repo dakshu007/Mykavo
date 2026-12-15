@@ -35,6 +35,16 @@ const nextConfig: NextConfig = {
       { source: "/homepage", destination: "/", permanent: true },
       { source: "/page", destination: "/", permanent: true },
       { source: "/products/coffee", destination: "/products", permanent: true },
+      // ask.mykavo.app is Ask Kavo's address. For now it lands on /ask on the
+      // main domain, where sign-in and the session already live. Temporary
+      // (307), so it can become a standalone host later without a stale
+      // permanent redirect cached in browsers.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "ask.mykavo.app" }],
+        destination: "https://mykavo.app/ask",
+        permanent: false,
+      },
     ];
   },
   // Plain-Markdown copies of blog posts for AI assistants (app/md/blog).

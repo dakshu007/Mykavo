@@ -332,6 +332,25 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           {signedIn && conversations.length === 0 ? (
             <p className="px-3 py-2 text-[13px] text-[#6B6B60]">Your conversations will appear here.</p>
           ) : null}
+          {!signedIn ? (
+            <div className="mx-1 rounded-xl border border-[#151515]/10 bg-white p-4 text-[13px] leading-5 text-[#6B6B60]">
+              <p className="font-semibold text-[#151515]">Your first audit is free.</p>
+              <p className="mt-1">Sign up to ask Kavo about your site and keep your conversations.</p>
+              <div className="mt-3 flex gap-2">
+                <Link
+                  href="/signup?next=%2Fask"
+                  prefetch={false}
+                  rel="nofollow"
+                  className="rounded-lg bg-[#151515] px-3 py-1.5 font-semibold text-[#FFD400]"
+                >
+                  Start free
+                </Link>
+                <Link href="/login?next=%2Fask" prefetch={false} rel="nofollow" className="rounded-lg px-3 py-1.5 font-semibold text-[#151515]">
+                  Log in
+                </Link>
+              </div>
+            </div>
+          ) : null}
           {conversations.map((c) => (
             <div
               key={c.id}

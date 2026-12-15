@@ -96,7 +96,8 @@ const ASSISTANTS: NavLink[] = [
 
 /** Plain links in the left island, after the Product menu. */
 const TOP_LINKS: NavLink[] = [
-  { href: "/ai-blog-writer", label: "AI Writer", badge: "New" },
+  { href: "/ask", label: "Ask Kavo", badge: "AI" },
+  { href: "/ai-blog-writer", label: "AI Writer" },
   { href: "/pricing", label: "Pricing" },
   { href: TOOLS_HUB_PATH, label: "Free tools" },
   { href: "/blog", label: "Blog" },
