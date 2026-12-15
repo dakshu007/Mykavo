@@ -118,11 +118,32 @@ function button(url: string, text: string): string {
   return `<a href="${esc(url)}" style="display:inline-block;background:#3556f4;color:#ffffff;text-decoration:none;font-weight:500;font-size:14px;padding:11px 22px;border-radius:9999px">${esc(text)}</a>`;
 }
 
+/**
+ * A link that opens Ask Kavo with this scan's changes already typed in, so
+ * the reader gets the cause and the fix in one click. Null when the
+ * dashboard URL can't be parsed (the email then simply has no such link).
+ */
+export function askKavoUrl(dashboardUrl: string, host: string, changes: { title: string; pagePath: string }[]): string | null {
+  let origin: string;
+  try {
+    origin = new URL(dashboardUrl).origin;
+  } catch {
+    return null;
+  }
+  const list = changes
+    .slice(0, 6)
+    .map((c) => `"${c.title}" (${host}${c.pagePath})`)
+    .join("; ");
+  const question = `MyKavo just detected these changes on ${host}: ${list}. What caused them, do they matter, and how do I fix them?`;
+  return `${origin}/ask?q=${encodeURIComponent(question.slice(0, 1_500))}`;
+}
+
 export function scanSummaryEmail(data: ScanSummaryData): { subject: string; html: string; text: string } {
   const isCritical = data.highestSeverity === "CRITICAL";
   const severityWord = isCritical ? "Critical" : label(data.highestSeverity);
   const subject = `${severityWord} changes detected on ${data.websiteHost}`;
   const gapNote = freePlanGapNote(data.freePlanGap);
+  const askUrl = askKavoUrl(data.dashboardUrl, data.websiteHost, data.changes);
 
   const rows = data.changes
     .map(
@@ -145,6 +166,11 @@ export function scanSummaryEmail(data: ScanSummaryData): { subject: string; html
     <table style="width:100%;border-collapse:collapse;margin-bottom:24px">${rows}</table>
     ${button(data.dashboardUrl, "Review changes")}
     ${
+      askUrl
+        ? `<p style="margin:14px 0 0;font-size:13px;color:#5c6270">Not sure what to do? <a href="${esc(askUrl)}" style="color:#3556f4;font-weight:600;text-decoration:none">Ask Kavo, MyKavo's AI engineer, what caused it and how to fix it &rarr;</a></p>`
+        : ""
+    }
+    ${
       gapNote && data.freePlanGap
         ? `<div style="margin:24px 0 0;padding:14px 16px;border-radius:10px;background:#f4f6ff">
       <p style="margin:0 0 8px;font-size:13px;color:#16181d">${esc(gapNote)}</p>
@@ -159,6 +185,7 @@ export function scanSummaryEmail(data: ScanSummaryData): { subject: string; html
     `${data.totalChanges} change(s) on ${data.websiteName} (scanned ${data.scanTime}):\n` +
     data.changes.map((c) => `- [${label(c.severity)}] ${c.title} (${c.pagePath})`).join("\n") +
     `\n\nReview: ${data.dashboardUrl}` +
+    (askUrl ? `\nAsk Kavo how to fix it: ${askUrl}` : "") +
     (gapNote && data.freePlanGap ? `\n\n${gapNote}\nGet daily checks with Pro: ${data.freePlanGap.upgradeUrl}` : "");
 
   return { subject, html: shell(inner), text };

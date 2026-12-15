@@ -52,6 +52,11 @@ const changesInput = z.object({
   limit: z.number().int().min(1).max(30).optional(),
 });
 const noInput = z.object({});
+const changeInput = z.object({ change_id: z.string().trim().min(1).max(64) });
+const trafficInput = z.object({
+  website_id: z.string().trim().min(1).max(64),
+  days: z.number().int().min(7).max(45).optional(),
+});
 
 /** Tool definitions, in a fixed order so the request prefix stays cacheable. */
 export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
@@ -103,6 +108,31 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
       properties: {
         website_id: { type: "string", description: "An id from list_my_websites." },
         limit: { type: "integer", minimum: 1, maximum: 30, description: "How many changes, default 15." },
+      },
+      required: ["website_id"],
+    },
+    eager_input_streaming: true,
+  },
+  {
+    name: "get_change",
+    description:
+      "Read one change MyKavo detected, by its id: what changed, on which page, the previous and current values, severity, status, when it was detected, and the other changes found in the same scan. Use it when the user asks about a specific change (their message includes a change id).",
+    input_schema: {
+      type: "object",
+      properties: { change_id: { type: "string" } },
+      required: ["change_id"],
+    },
+    eager_input_streaming: true,
+  },
+  {
+    name: "get_search_traffic",
+    description:
+      "Read Google Search Console traffic for one of the user's monitored websites (when Search Console is connected): clicks, impressions, CTR and average position for the last N days against the N days before, the day-by-day clicks, and the pages that lost or gained the most clicks. Combine it with get_recent_changes to explain a traffic drop: line up the date traffic fell with the changes detected just before it.",
+    input_schema: {
+      type: "object",
+      properties: {
+        website_id: { type: "string", description: "An id from list_my_websites." },
+        days: { type: "integer", minimum: 7, maximum: 45, description: "Length of each period, default 28." },
       },
       required: ["website_id"],
     },
@@ -276,6 +306,133 @@ async function getRecentChanges(ctx: AskToolContext, websiteId: string, limit: n
   });
 }
 
+async function getChange(ctx: AskToolContext, changeId: string): Promise<AskToolResult> {
+  const change = await prisma.changeEvent.findFirst({
+    where: { id: changeId, website: { workspaceId: ctx.workspaceId } },
+    select: {
+      id: true,
+      scanId: true,
+      severity: true,
+      category: true,
+      changeType: true,
+      title: true,
+      description: true,
+      previousValue: true,
+      currentValue: true,
+      metadata: true,
+      status: true,
+      detectedAt: true,
+      website: { select: { id: true, name: true, url: true } },
+      monitoredPage: { select: { url: true } },
+    },
+  });
+  if (!change) return fail("No change with that id in this workspace.");
+  const sameScan = await prisma.changeEvent.findMany({
+    where: { scanId: change.scanId, id: { not: change.id } },
+    orderBy: { severity: "desc" },
+    take: 10,
+    select: { severity: true, category: true, title: true, monitoredPage: { select: { url: true } } },
+  });
+  const metadata = change.metadata ? JSON.stringify(change.metadata).slice(0, 2_000) : null;
+  return ok({
+    website: change.website,
+    page: change.monitoredPage?.url ?? null,
+    severity: change.severity,
+    category: change.category,
+    type: change.changeType,
+    title: change.title,
+    description: change.description,
+    previous: change.previousValue?.slice(0, 1_500) ?? null,
+    current: change.currentValue?.slice(0, 1_500) ?? null,
+    metadata,
+    status: change.status,
+    detectedAt: change.detectedAt,
+    otherChangesInSameScan: sameScan.map((c) => ({
+      severity: c.severity,
+      category: c.category,
+      title: c.title,
+      page: c.monitoredPage?.url ?? null,
+    })),
+  });
+}
+
+function sumTraffic(rows: { clicks: number; impressions: number; position: number }[]) {
+  const clicks = rows.reduce((a, r) => a + r.clicks, 0);
+  const impressions = rows.reduce((a, r) => a + r.impressions, 0);
+  // Average position weighted by impressions, like Search Console.
+  const weighted = rows.reduce((a, r) => a + r.position * r.impressions, 0);
+  return {
+    clicks,
+    impressions,
+    ctrPercent: impressions > 0 ? Math.round((clicks / impressions) * 10_000) / 100 : 0,
+    avgPosition: impressions > 0 ? Math.round((weighted / impressions) * 10) / 10 : null,
+  };
+}
+
+async function getSearchTraffic(ctx: AskToolContext, websiteId: string, days: number): Promise<AskToolResult> {
+  const site = await prisma.website.findFirst({
+    where: { id: websiteId, workspaceId: ctx.workspaceId },
+    select: { id: true, name: true, url: true, gscConnection: { select: { property: true, lastSyncAt: true } } },
+  });
+  if (!site) return fail("No monitored website with that id in this workspace.");
+  if (!site.gscConnection) {
+    return ok({
+      website: { name: site.name, url: site.url },
+      connected: false,
+      note: "Search Console is not connected for this website. The user can connect it in MyKavo: open the website, then Search Console.",
+    });
+  }
+  const latest = await prisma.gscDaily.findFirst({ where: { websiteId: site.id }, orderBy: { date: "desc" } });
+  if (!latest) return ok({ website: { name: site.name, url: site.url }, connected: true, note: "No Search Console data synced yet." });
+
+  const dayMs = 86_400_000;
+  const end = latest.date;
+  const currentStart = new Date(end.getTime() - (days - 1) * dayMs);
+  const previousStart = new Date(currentStart.getTime() - days * dayMs);
+  const previousEnd = new Date(currentStart.getTime() - dayMs);
+
+  const daily = await prisma.gscDaily.findMany({
+    where: { websiteId: site.id, date: { gte: previousStart, lte: end } },
+    orderBy: { date: "asc" },
+    select: { date: true, clicks: true, impressions: true, position: true },
+  });
+  const current = daily.filter((d) => d.date >= currentStart);
+  const previous = daily.filter((d) => d.date < currentStart);
+
+  const pages = await prisma.gscPageDaily.groupBy({
+    by: ["page"],
+    where: { websiteId: site.id, date: { gte: currentStart, lte: end } },
+    _sum: { clicks: true },
+  });
+  const pagesBefore = await prisma.gscPageDaily.groupBy({
+    by: ["page"],
+    where: { websiteId: site.id, date: { gte: previousStart, lte: previousEnd } },
+    _sum: { clicks: true },
+  });
+  const before = new Map(pagesBefore.map((p) => [p.page, p._sum.clicks ?? 0]));
+  const now = new Map(pages.map((p) => [p.page, p._sum.clicks ?? 0]));
+  const allPages = new Set([...before.keys(), ...now.keys()]);
+  const deltas = [...allPages].map((page) => ({
+    page,
+    before: before.get(page) ?? 0,
+    now: now.get(page) ?? 0,
+    change: (now.get(page) ?? 0) - (before.get(page) ?? 0),
+  }));
+
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  return ok({
+    website: { name: site.name, url: site.url, property: site.gscConnection.property },
+    lastSync: site.gscConnection.lastSyncAt,
+    periodDays: days,
+    current: { from: day(currentStart), to: day(end), ...sumTraffic(current) },
+    previous: { from: day(previousStart), to: day(previousEnd), ...sumTraffic(previous) },
+    dailyClicks: current.map((d) => [day(d.date), d.clicks]),
+    biggestLosses: deltas.filter((d) => d.change < 0).sort((a, b) => a.change - b.change).slice(0, 10),
+    biggestGains: deltas.filter((d) => d.change > 0).sort((a, b) => b.change - a.change).slice(0, 5),
+    note: "Search Console data is usually 2 to 3 days behind.",
+  });
+}
+
 /** Run one tool call. Never throws: failures come back as an error result. */
 export async function runAskTool(name: string, input: unknown, ctx: AskToolContext): Promise<AskToolResult> {
   try {
@@ -300,6 +457,16 @@ export async function runAskTool(name: string, input: unknown, ctx: AskToolConte
         const p = changesInput.safeParse(input);
         return p.success
           ? await getRecentChanges(ctx, p.data.website_id, p.data.limit ?? 15)
+          : fail("Invalid input: website_id is required.");
+      }
+      case "get_change": {
+        const p = changeInput.safeParse(input);
+        return p.success ? await getChange(ctx, p.data.change_id) : fail("Invalid input: change_id is required.");
+      }
+      case "get_search_traffic": {
+        const p = trafficInput.safeParse(input);
+        return p.success
+          ? await getSearchTraffic(ctx, p.data.website_id, p.data.days ?? 28)
           : fail("Invalid input: website_id is required.");
       }
       default:

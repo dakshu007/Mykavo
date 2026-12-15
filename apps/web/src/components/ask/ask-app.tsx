@@ -424,6 +424,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               <Sparkles className="size-4" aria-hidden />
             </span>
             Ask Kavo
+            <BetaPill />
           </Link>
           <button type="button" className="rounded-md p-1.5 md:hidden" onClick={() => setDrawer(false)} aria-label="Close">
             <X className="size-5" aria-hidden />
@@ -518,7 +519,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           <button type="button" onClick={() => setDrawer(true)} className="rounded-md p-1.5" aria-label="Conversations">
             <Menu className="size-5" aria-hidden />
           </button>
-          <span className="font-semibold">Ask Kavo</span>
+          <span className="flex items-center gap-1.5 font-semibold">
+            Ask Kavo <BetaPill />
+          </span>
           <button type="button" onClick={newChat} className="ml-auto rounded-md p-1.5" aria-label="New conversation">
             <Plus className="size-5" aria-hidden />
           </button>
@@ -611,6 +614,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                         </p>
                       ) : null}
                       {m.error ? <ErrorCard error={m.error} /> : null}
+                      {i === messages.length - 1 && !busy && !m.status && !m.error && m.text ? (
+                        <FollowUps onPick={(q) => void send(q)} />
+                      ) : null}
                     </div>
                   </div>
                 ),
@@ -715,6 +721,48 @@ function Composer({
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" aria-hidden />}
       </button>
     </form>
+  );
+}
+
+function BetaPill() {
+  return (
+    <span className="rounded-full border border-[#151515]/20 bg-[#FFF3B0] px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#151515]">
+      Beta
+    </span>
+  );
+}
+
+/** One-click next steps under Kavo's latest answer. */
+const FOLLOW_UPS = [
+  {
+    label: "Check my fix",
+    question: "I've applied the fixes. Check the page again now and tell me which issues are fixed and which still need work.",
+  },
+  {
+    label: "Explain it for my client",
+    question:
+      "Rewrite your findings as a short, friendly note I can send to my client: no jargon, what was wrong, why it matters for their business, and what we're doing about it.",
+  },
+  {
+    label: "What should I fix first?",
+    question: "Give me a prioritised to-do list from this conversation: the single most important fix first, with how long each will take.",
+  },
+];
+
+function FollowUps({ onPick }: { onPick: (question: string) => void }) {
+  return (
+    <div className="mt-4 flex flex-wrap gap-2">
+      {FOLLOW_UPS.map((f) => (
+        <button
+          key={f.label}
+          type="button"
+          onClick={() => onPick(f.question)}
+          className="rounded-full border border-[#151515]/15 bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#3D3D36] transition hover:border-[#151515]/40 hover:text-[#151515]"
+        >
+          {f.label}
+        </button>
+      ))}
+    </div>
   );
 }
 
