@@ -7,6 +7,7 @@
  */
 
 import { toolActivityLabel } from "@/lib/ask/tool-labels";
+import { EARLIER_OPEN } from "@/lib/ask/limits";
 
 export interface StoredMessage {
   role: string;
@@ -38,7 +39,7 @@ export function toChatMessages(rows: StoredMessage[]): ChatMessage[] {
       if (!row.fromPerson) continue; // tool results: not shown
       current = null;
       const text = blocks(row.content)
-        .filter((b) => b.type === "text" && typeof b.text === "string")
+        .filter((b) => b.type === "text" && typeof b.text === "string" && !(b.text as string).startsWith(EARLIER_OPEN))
         .map((b) => b.text as string)
         .join("\n");
       out.push({ role: "user", text });

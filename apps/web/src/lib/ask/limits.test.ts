@@ -7,6 +7,8 @@ import {
   askQuotaFor,
   conversationTitle,
   dailyBudgetMicroUsd,
+  earlierTranscript,
+  MAX_HISTORY_CHARS,
   findSiteUrl,
   startOfUtcDay,
 } from "./limits";
@@ -94,5 +96,30 @@ describe("model choice", () => {
 
   it("ignores a model that isn't offered", () => {
     expect(resolveAskModel("pro", "claude-fable-5-2")).toBe("claude-opus-5-5");
+  });
+});
+
+describe("earlierTranscript", () => {
+  it("is null with nothing to restore", () => {
+    expect(earlierTranscript(undefined)).toBeNull();
+    expect(earlierTranscript([{ role: "user", text: "  " }])).toBeNull();
+  });
+
+  it("labels each side and wraps it as restored context", () => {
+    const t = earlierTranscript([
+      { role: "user", text: "Audit example.com" },
+      { role: "assistant", text: "Your title is missing." },
+    ])!;
+    expect(t.startsWith("<earlier_conversation>")).toBe(true);
+    expect(t).toContain("User: Audit example.com");
+    expect(t).toContain("Kavo: Your title is missing.");
+  });
+
+  it("keeps the newest messages within the size cap", () => {
+    const history = Array.from({ length: 40 }, (_, i) => ({ role: "user" as const, text: `${i} ${"x".repeat(2_000)}` }));
+    const t = earlierTranscript(history)!;
+    expect(t.length).toBeLessThan(MAX_HISTORY_CHARS + 300);
+    expect(t).toContain("User: 39 ");
+    expect(t).not.toContain("User: 0 ");
   });
 });

@@ -1,8 +1,16 @@
 import { z } from "zod";
 import { prisma } from "@mykavo/database";
 import { rateLimit } from "@/lib/security/rate-limit";
-import { AskError, addQuestion, assertCanAsk, runRounds } from "@/lib/ask/agent";
-import { allowedModels, conversationTitle, findSiteUrl, MAX_QUESTION_CHARS } from "@/lib/ask/limits";
+import { AskError, addQuestion, assertCanAsk, purgeExpiredConversations, runRounds } from "@/lib/ask/agent";
+import {
+  allowedModels,
+  conversationTitle,
+  earlierTranscript,
+  findSiteUrl,
+  MAX_HISTORY_MESSAGES,
+  MAX_QUESTION_CHARS,
+} from "@/lib/ask/limits";
+import { logger } from "@/lib/logger";
 import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
 
 /** Ask Kavo a question: a new conversation, or the next question in one. Streams the answer. */
@@ -13,6 +21,14 @@ const bodySchema = z.object({
   question: z.string().trim().min(1).max(MAX_QUESTION_CHARS),
   /** The model picked in the chat; must be one the plan allows. */
   model: z.string().trim().max(64).optional(),
+  /**
+   * The conversation so far as the browser keeps it: used only when the
+   * server's 24-hour copy is gone, to carry the context into a new one.
+   */
+  history: z
+    .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(20_000) }))
+    .max(MAX_HISTORY_MESSAGES * 2)
+    .optional(),
 });
 
 export async function POST(request: Request) {
@@ -42,10 +58,19 @@ export async function POST(request: Request) {
     return jsonError("Opus 5.5 is available on the Pro and Agency plans.", 402, "model_locked");
   }
 
-  let conversation;
-  if (input.conversationId) {
-    conversation = await findOwnConversation(viewer, input.conversationId);
-    if (!conversation) return jsonError("That conversation was not found.", 404, "not_found");
+  // Server copies are working copies: anything idle for 24 hours goes.
+  await purgeExpiredConversations().catch((err: unknown) =>
+    logger.warn("ask: purge failed", { error: err instanceof Error ? err.message : String(err) }),
+  );
+
+  let conversation = input.conversationId ? await findOwnConversation(viewer, input.conversationId) : null;
+  // The browser still has a conversation the server already deleted: start a
+  // fresh server copy, seeded below with the browser's transcript.
+  const restoring = Boolean(input.conversationId && !conversation);
+  if (restoring && !input.history?.length) {
+    return jsonError("That conversation has expired. Start a new one.", 404, "not_found");
+  }
+  if (conversation) {
     if (input.model && input.model !== conversation.model) {
       conversation = await prisma.askConversation.update({
         where: { id: conversation.id },
@@ -64,7 +89,13 @@ export async function POST(request: Request) {
     });
   }
 
-  await addQuestion(conversation.id, input.question);
+  await addQuestion({
+    conversationId: conversation.id,
+    workspaceId: viewer.workspaceId,
+    userId: viewer.userId,
+    question: input.question,
+    earlier: restoring ? earlierTranscript(input.history) : null,
+  });
   const conversationId = conversation.id;
   const model = conversation.model;
   return ndjsonStream(

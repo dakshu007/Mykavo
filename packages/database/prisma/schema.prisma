@@ -2367,6 +2367,7 @@ model AskConversation {
 
   @@index([userId, updatedAt])
   @@index([workspaceId, createdAt])
+  @@index([updatedAt])
   @@map("ask_conversation")
 }
 
@@ -2385,4 +2386,17 @@ model AskMessage {
 
   @@index([conversationId, createdAt])
   @@map("ask_message")
+}
+
+/// One row per question asked to Ask Kavo, with no content: question quotas
+/// are counted here, because conversations themselves live in the person's
+/// browser and the server copy is deleted after 24 hours.
+model AskQuestionLog {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@map("ask_question_log")
 }
