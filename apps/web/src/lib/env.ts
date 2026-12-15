@@ -172,6 +172,12 @@ function buildSchema(ctxRef: { allowMasked: boolean; deferred: string[] }) {
   ANTHROPIC_API_KEY: z.string().optional(),
   AI_MONTHLY_BUDGET_USD: z.string().optional(),
   AI_AGENT_MONTHLY_BUDGET_USD: z.string().optional(),
+  // Ask Kavo (ask.mykavo.app). The model it runs on (default claude-opus-5-5)
+  // and a hard cap on what it may spend per UTC day across every user
+  // (default $12, about $1,000 over twelve weeks). Answers stop for the rest
+  // of the day once the cap is reached.
+  ASK_KAVO_MODEL: z.string().optional(),
+  ASK_KAVO_DAILY_BUDGET_USD: z.string().optional(),
   // Day of the month the Supabase billing cycle renews (1-28, Supabase >
   // Billing), for the admin egress meter. Defaults to the 1st. The readings
   // themselves come from the worker (SUPABASE_METRICS_KEY, worker env).
