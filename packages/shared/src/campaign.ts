@@ -15,7 +15,7 @@
  */
 
 /** The look a campaign's offer bar and banners take. */
-export type CampaignTheme = "halloween" | "black-friday";
+export type CampaignTheme = "halloween" | "black-friday" | "christmas";
 
 /** Paid plans a campaign's code can discount (monthly billing only). */
 export type CampaignPlan = "starter" | "pro" | "agency";
@@ -100,6 +100,19 @@ export const SEASONAL_CAMPAIGNS: readonly SeasonalCampaign[] = [
       // Started straight after Halloween in 2026.
       2026: { startsAt: istMidnight(2026, 10, 31) },
     },
+  },
+  {
+    key: "christmas",
+    name: "Christmas",
+    code: "XMAS30",
+    percent: 30,
+    cycles: 3,
+    plans: ["starter", "pro", "agency"],
+    theme: "christmas",
+    page: "/pricing",
+    // The day after Black Friday ends, through New Year's Day. The window
+    // crosses into the next year, which activeCampaign already looks back for.
+    window: (year) => ({ startsAt: istMidnight(year, 12, 16), endsAt: istMidnight(year + 1, 1, 2) }),
   },
 ];
 

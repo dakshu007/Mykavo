@@ -686,12 +686,14 @@ html[data-promo] body:has([data-landing-nav])::before {
   50% { opacity: 1; }
 }
 .promo-glow,
-.bf-glow {
+.bf-glow,
+.xmas-glow {
   position: relative;
   isolation: isolate;
 }
 .promo-glow::after,
-.bf-glow::after {
+.bf-glow::after,
+.xmas-glow::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -704,6 +706,14 @@ html[data-promo] body:has([data-landing-nav])::before {
 .promo-glow::after {
   box-shadow: 0 0 14px 2px rgb(255 122 26 / 0.55);
   animation: glow-pulse 2.8s ease-in-out infinite;
+}
+/* Christmas (promo-bar.tsx): a red glow on the button; snow reuses bf-spark. */
+.xmas-glow::after {
+  box-shadow: 0 0 14px 2px rgb(240 68 56 / 0.55);
+  animation: glow-pulse 2.8s ease-in-out infinite;
+}
+html[data-promo="christmas"] body:has([data-landing-nav])::before {
+  background: #151515;
 }
 
 /* A price that changes (monthly/yearly switch) drops into place. */
@@ -818,6 +828,7 @@ html[data-promo] body:has([data-landing-nav])::before {
   .promo-bob,
   .promo-tick,
   .promo-glow::after,
+  .xmas-glow::after,
   .bf-spark,
   .bf-flicker,
   .bf-stamp,
