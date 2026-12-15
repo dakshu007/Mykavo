@@ -1,0 +1,60 @@
+/**
+ * Turns a stored conversation (raw Anthropic content blocks, including tool
+ * calls, tool results and thinking) into what the chat shows: the person's
+ * questions and Kavo's answers. One answer can span several stored assistant
+ * messages (one per tool round); they are joined into one bubble, with the
+ * checks Kavo ran listed alongside. Pure, so it is tested without a database.
+ */
+
+import { toolActivityLabel } from "@/lib/ask/tool-labels";
+
+export interface StoredMessage {
+  role: string;
+  content: unknown;
+  fromPerson: boolean;
+}
+
+export type ChatMessage =
+  | { role: "user"; text: string }
+  | { role: "assistant"; text: string; checks: string[] };
+
+interface Block {
+  type?: unknown;
+  text?: unknown;
+  name?: unknown;
+  input?: unknown;
+}
+
+function blocks(content: unknown): Block[] {
+  return Array.isArray(content) ? (content as Block[]) : [];
+}
+
+export function toChatMessages(rows: StoredMessage[]): ChatMessage[] {
+  const out: ChatMessage[] = [];
+  let current: { role: "assistant"; text: string; checks: string[] } | null = null;
+
+  for (const row of rows) {
+    if (row.role === "user") {
+      if (!row.fromPerson) continue; // tool results: not shown
+      current = null;
+      const text = blocks(row.content)
+        .filter((b) => b.type === "text" && typeof b.text === "string")
+        .map((b) => b.text as string)
+        .join("\n");
+      out.push({ role: "user", text });
+      continue;
+    }
+    if (!current) {
+      current = { role: "assistant", text: "", checks: [] };
+      out.push(current);
+    }
+    for (const b of blocks(row.content)) {
+      if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
+        current.text = current.text ? `${current.text}\n\n${b.text}` : b.text;
+      } else if (b.type === "tool_use" && typeof b.name === "string") {
+        current.checks.push(toolActivityLabel(b.name, b.input));
+      }
+    }
+  }
+  return out;
+}
