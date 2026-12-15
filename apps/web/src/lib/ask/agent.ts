@@ -14,20 +14,22 @@ import {
 } from "@/lib/ask/limits";
 
 /**
- * Ask Kavo's agent loop: one answer to one question, streamed.
+ * Ask Kavo's agent loop.
  *
  * A manual tool loop on the Messages API (streaming), so every round can be
  * persisted, priced and booked before the next one starts:
- *   1. guards: API key, the admin kill switch, the daily dollar cap, the
- *      workspace's question quota;
- *   2. the question is stored, the whole conversation is loaded and sent
- *      exactly as stored (thinking blocks must be replayed unchanged, so the
- *      history is append-only);
+ *   1. guards: API key, the admin kill switch, the daily dollar cap, and for
+ *      a new question the workspace's question quota (assertCanAsk);
+ *   2. the whole conversation is sent exactly as stored (thinking blocks
+ *      must be replayed unchanged, so the history is append-only);
  *   3. each response is booked in the ai_usage ledger, stored, and its tool
- *      calls run (at most MAX_TOOL_ROUNDS rounds, the last one without tools
- *      so Kavo has to answer).
- * Refusals use the server-side fallback, and a refusal that survives it ends
- * the answer politely.
+ *      calls run (at most MAX_TOOL_ROUNDS rounds per question, the last one
+ *      without tools so Kavo has to answer).
+ * Netlify stops a function at 60 seconds, so runRounds starts new rounds
+ * only in a request's first 30 seconds and otherwise returns "continue":
+ * the browser calls again and the next request resumes from the stored
+ * conversation. Refusals use the server-side fallback; a refusal that
+ * survives it ends the answer politely.
  */
 
 export type AskEvent =
