@@ -22,6 +22,13 @@ import {
   X,
 } from "lucide-react";
 import { AskMarkdown } from "@/components/ask/ask-markdown";
+import {
+  findConversation,
+  loadConversations,
+  removeConversation as removeLocal,
+  saveConversation,
+  type LocalMessage,
+} from "@/lib/ask/local-store";
 import { track } from "@/lib/analytics";
 
 /**
@@ -44,8 +51,21 @@ interface AskErrorView {
 interface ConversationItem {
   id: string;
   title: string;
-  siteUrl: string | null;
-  updatedAt: string;
+  updatedAt: number;
+}
+
+/** A one-line sidebar title from the first question. */
+function titleOf(messages: ChatMessage[]): string {
+  const first = messages.find((m) => m.role === "user")?.text.replace(/\s+/g, " ").trim() ?? "";
+  if (!first) return "New conversation";
+  return first.length <= 60 ? first : `${first.slice(0, 57).trimEnd()}...`;
+}
+
+/** What is kept on the device: text and checks, never in-progress status or errors. */
+function toLocal(messages: ChatMessage[]): LocalMessage[] {
+  return messages
+    .filter((m) => m.role === "user" || m.text.trim() !== "")
+    .map((m) => (m.role === "user" ? { role: "user", text: m.text } : { role: "assistant", text: m.text, checks: m.checks }));
 }
 
 interface Quota {
@@ -105,6 +125,30 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const textarea = useRef<HTMLTextAreaElement>(null);
   const autoSent = useRef(false);
   const router = useRouter();
+  // Conversations live in this browser, under a per-person key.
+  const storageKey = useRef<string | null>(null);
+  // A local chat whose expired server copy is being replaced by a new one.
+  const replacing = useRef<string | null>(null);
+
+  const showLocal = useCallback(() => {
+    if (!storageKey.current) return;
+    setConversations(loadConversations(storageKey.current).map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt })));
+  }, []);
+
+  /** Save the conversation on this device once an answer has finished. */
+  const persist = useCallback(
+    (id: string | null, all: ChatMessage[]) => {
+      if (!storageKey.current || !id || all.length === 0) return;
+      saveConversation(
+        storageKey.current,
+        { id, title: titleOf(all), model, updatedAt: Date.now(), messages: toLocal(all) },
+        replacing.current,
+      );
+      replacing.current = null;
+      showLocal();
+    },
+    [model, showLocal],
+  );
 
   const refreshSidebar = useCallback(async () => {
     if (!signedIn) return;
@@ -112,13 +156,14 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       const res = await fetch("/api/ask/conversations", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as {
-        conversations: ConversationItem[];
+        storageKey: string;
         quota: Quota;
         questionsLeft: number;
         plan: string;
         models: ModelInfo;
       };
-      setConversations(data.conversations);
+      storageKey.current = data.storageKey;
+      showLocal();
       setQuota({ quota: data.quota, left: data.questionsLeft, plan: data.plan });
       setModels(data.models);
       // The plan's default, until the person picks one themselves.
@@ -126,7 +171,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     } catch {
       // offline: the sidebar just stays as it was
     }
-  }, [signedIn]);
+  }, [signedIn, showLocal]);
 
   // Follow the answer as it grows, unless the reader scrolled up.
   useEffect(() => {
@@ -174,7 +219,11 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           switch (line.type) {
             case "conversation":
               id = line.id;
-              setConversationId(line.id);
+              setConversationId((prev) => {
+                // A restored chat gets a new server id: the old local entry is replaced.
+                if (prev && prev !== line.id) replacing.current = prev;
+                return line.id;
+              });
               window.history.replaceState(null, "", `/ask?c=${encodeURIComponent(line.id)}`);
               break;
             case "status":
@@ -246,7 +295,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           body: JSON.stringify({
             question: q,
             ...(models.allowed.includes(model) ? { model } : {}),
-            ...(conversationId ? { conversationId } : {}),
+            ...(conversationId
+              ? {
+                  conversationId,
+                  // Used only if the server's 24-hour copy has expired.
+                  history: toLocal(messages).map((m) => ({ role: m.role, text: m.text.slice(0, 20_000) })),
+                }
+              : {}),
           }),
         });
         if (!res.ok) {
@@ -267,29 +322,35 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
       } finally {
         setBusy(false);
+        // Read the settled messages and the final id, then save them on this device.
+        setConversationId((currentId) => {
+          setMessages((all) => {
+            persist(currentId, all);
+            return all;
+          });
+          return currentId;
+        });
         void refreshSidebar();
       }
     },
-    [busy, signedIn, conversationId, readStream, continueAnswer, patchLast, refreshSidebar, router, model, models],
+    [busy, signedIn, conversationId, messages, readStream, continueAnswer, patchLast, refreshSidebar, router, model, models, persist],
   );
 
   const openConversation = useCallback(
     async (id: string) => {
       setDrawer(false);
+      const local = storageKey.current ? findConversation(storageKey.current, id) : null;
+      setConversationId(id);
+      setMessages(local ? local.messages.map((m) => (m.role === "user" ? m : { ...m })) : []);
+      if (local?.model && models.allowed.includes(local.model)) setModel(local.model);
+      window.history.replaceState(null, "", `/ask?c=${encodeURIComponent(id)}`);
+      // An answer still being written (the tab was closed mid-answer) lives
+      // only in the server's working copy: pick it up from there.
       try {
         const res = await fetch(`/api/ask/conversations/${encodeURIComponent(id)}`, { cache: "no-store" });
         if (!res.ok) return;
-        const data = (await res.json()) as {
-          messages: ChatMessage[];
-          pending: boolean;
-          conversation: { model: string | null };
-        };
-        setConversationId(id);
-        if (data.conversation.model && models.allowed.includes(data.conversation.model)) {
-          setModel(data.conversation.model);
-        }
-        setMessages(data.messages);
-        window.history.replaceState(null, "", `/ask?c=${encodeURIComponent(id)}`);
+        const data = (await res.json()) as { messages: ChatMessage[]; pending: boolean };
+        if (!local) setMessages(data.messages);
         if (data.pending) {
           setBusy(true);
           setMessages((prev) => [...prev, { role: "assistant", text: "", checks: [], status: "Still working on it" }]);
@@ -297,13 +358,17 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
             await continueAnswer(id);
           } finally {
             setBusy(false);
+            setMessages((all) => {
+              persist(id, all);
+              return all;
+            });
           }
         }
       } catch {
-        // stays on the current view
+        // offline: the local copy is shown as it is
       }
     },
-    [continueAnswer, models],
+    [continueAnswer, models, persist],
   );
 
   const newChat = useCallback(() => {
@@ -318,24 +383,27 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const removeConversation = useCallback(
     async (id: string) => {
       if (!window.confirm("Delete this conversation?")) return;
-      await fetch(`/api/ask/conversations/${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (storageKey.current) removeLocal(storageKey.current, id);
+      // The server copy may already have expired; a 404 is fine.
+      await fetch(`/api/ask/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
       if (id === conversationId) newChat();
-      void refreshSidebar();
+      showLocal();
     },
-    [conversationId, newChat, refreshSidebar],
+    [conversationId, newChat, showLocal],
   );
 
   // First load: the sidebar, a conversation from ?c=, or a question carried through sign-up (?q=).
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void refreshSidebar();
       const params = new URLSearchParams(window.location.search);
       const c = params.get("c");
-      if (c) void openConversation(c);
+      // The sidebar (and the storage key) first, so a ?c= chat opens from this device.
+      if (c) void refreshSidebar().then(() => openConversation(c));
       else if (initialQuestion && signedIn && !autoSent.current) {
         autoSent.current = true;
         void send(initialQuestion);
       } else if (initialQuestion) setInput(initialQuestion);
+      if (!c) void refreshSidebar();
     }, 0);
     return () => window.clearTimeout(timer);
     // Runs once on mount by design.
@@ -373,6 +441,11 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         <nav className="mt-4 min-h-0 flex-1 overflow-y-auto px-2" aria-label="Conversations">
           {signedIn && conversations.length === 0 ? (
             <p className="px-3 py-2 text-[13px] text-[#6B6B60]">Your conversations will appear here.</p>
+          ) : null}
+          {signedIn ? (
+            <p className="px-3 pb-2 text-[11.5px] leading-4 text-[#9C9E93]">
+              Saved privately on this device. Kavo keeps a working copy for 24 hours, then deletes it.
+            </p>
           ) : null}
           {!signedIn ? (
             <div className="mx-1 rounded-xl border border-[#151515]/10 bg-white p-4 text-[13px] leading-5 text-[#6B6B60]">

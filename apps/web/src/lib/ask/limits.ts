@@ -142,3 +142,40 @@ export function findSiteUrl(question: string): string | null {
   if (!bare) return null;
   return `https://${bare[0].replace(/[.,;:!?]+$/, "")}`;
 }
+
+/** How long the server keeps its working copy of a conversation. */
+export const SERVER_COPY_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Most of an earlier conversation, from the browser, sent back to resume it. */
+export const MAX_HISTORY_CHARS = 30_000;
+export const MAX_HISTORY_MESSAGES = 40;
+
+export interface HistoryItem {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/** Marks the restored transcript so it is never shown as the person's question. */
+export const EARLIER_OPEN = "<earlier_conversation>";
+export const EARLIER_CLOSE = "</earlier_conversation>";
+
+/**
+ * The earlier part of a conversation the browser kept, as one text block for
+ * the model: newest messages kept when it is too long, capped in size so a
+ * tampered history can never run up the bill. Null when there is nothing.
+ */
+export function earlierTranscript(history: HistoryItem[] | undefined): string | null {
+  if (!history || history.length === 0) return null;
+  const lines: string[] = [];
+  let used = 0;
+  for (const item of history.slice(-MAX_HISTORY_MESSAGES).reverse()) {
+    const text = item.text.trim();
+    if (!text) continue;
+    const line = `${item.role === "user" ? "User" : "Kavo"}: ${text}`;
+    if (used + line.length > MAX_HISTORY_CHARS) break;
+    lines.unshift(line);
+    used += line.length;
+  }
+  if (lines.length === 0) return null;
+  return `${EARLIER_OPEN}\nThe earlier part of this conversation, restored from the user's browser:\n\n${lines.join("\n\n")}\n${EARLIER_CLOSE}`;
+}
