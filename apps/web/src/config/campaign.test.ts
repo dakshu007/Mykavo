@@ -45,7 +45,7 @@ describe("Halloween every year", () => {
     const windows = campaignWindows(2026, 3);
     const t = ist("2028-10-10T00:00:00").getTime();
     expect(windows.some(([s, e]) => t >= s && t < e)).toBe(true);
-    const off = ist("2028-12-20T00:00:00").getTime();
+    const off = ist("2028-09-20T00:00:00").getTime();
     expect(windows.some(([s, e]) => off >= s && off < e)).toBe(false);
   });
 });
@@ -69,7 +69,7 @@ describe("Black Friday every year", () => {
     expect(activeCampaign(ist("2027-11-19T23:59:59"))).toBeNull();
     expect(activeCampaign(ist("2026-11-27T10:00:00"))?.id).toBe("black-friday-2026");
     expect(activeCampaign(ist("2026-12-15T23:59:59"))?.id).toBe("black-friday-2026");
-    expect(activeCampaign(ist("2026-12-16T00:00:00"))).toBeNull();
+    expect(activeCampaign(ist("2026-12-16T00:00:00"))?.id).not.toBe("black-friday-2026");
   });
 
   it("names the next run before it starts, and none once it is over", () => {
@@ -83,6 +83,45 @@ describe("Black Friday every year", () => {
     expect(campaignCovers(bf, "agency")).toBe(false);
     expect(campaignPlansLabel(bf)).toBe("Pro");
     expect(campaignPlansLabel(campaignsForYear(2026)[0]!)).toBe("Pro and Agency");
+  });
+});
+
+describe("Christmas every year", () => {
+  it("discounts every paid plan from 16 December through New Year's Day", () => {
+    const x = campaignsForYear(2026).find((c) => c.id === "christmas-2026")!;
+    expect(x).toMatchObject({
+      code: "XMAS30",
+      percent: 30,
+      cycles: 3,
+      plans: ["starter", "pro", "agency"],
+      theme: "christmas",
+      page: "/pricing",
+    });
+    expect(x.startsAt).toEqual(ist("2026-12-16T00:00:00"));
+    expect(x.endsAt).toEqual(ist("2027-01-02T00:00:00"));
+  });
+
+  it("takes over the moment Black Friday ends and runs across New Year", () => {
+    expect(activeCampaign(ist("2026-12-15T23:59:59"))?.id).toBe("black-friday-2026");
+    expect(activeCampaign(ist("2026-12-16T00:00:00"))?.id).toBe("christmas-2026");
+    expect(activeCampaign(ist("2026-12-25T12:00:00"))?.id).toBe("christmas-2026");
+    expect(activeCampaign(ist("2027-01-01T23:59:59"))?.id).toBe("christmas-2026");
+    expect(activeCampaign(ist("2027-01-02T00:00:00"))).toBeNull();
+    expect(activeCampaign(ist("2027-12-20T00:00:00"))?.id).toBe("christmas-2027");
+  });
+
+  it("covers Starter, Pro and Agency", () => {
+    const x = campaignsForYear(2026).find((c) => c.id === "christmas-2026")!;
+    expect(campaignCovers(x, "starter")).toBe(true);
+    expect(campaignCovers(x, "agency")).toBe(true);
+    expect(campaignPlansLabel(x)).toBe("Starter, Pro and Agency");
+    expect(campaignPrice(7, 30)).toBe(4.9);
+    expect(formatUsd(4.9)).toBe("$4.90");
+  });
+
+  it("gives the boot script a window that covers New Year's Day", () => {
+    const t = ist("2027-01-01T10:00:00").getTime();
+    expect(campaignWindows(2027, 1).some(([s, e]) => t >= s && t < e)).toBe(true);
   });
 });
 

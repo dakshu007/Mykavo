@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Copy, Ghost, Tag } from "lucide-react";
+import { ArrowRight, Check, Copy, Ghost, Gift } from "lucide-react";
 import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import { track } from "@/lib/analytics";
 import { campaignPlansLabel, campaignPrice, countdownParts, formatUsd, type Campaign } from "@/config/campaign";
@@ -12,8 +12,9 @@ import { PROMO_ATTR } from "@/lib/campaign-client";
  * The seasonal offer bar: one slim strip across the top of the page. It goes
  * away on its own when the offer ends; on the marketing pages it has no close
  * button, in the dashboard it can be closed (closable, Dismissible). Each campaign
- * has its own look: Halloween has bats and a bobbing ghost; Black Friday has
- * falling gold sparks, a flickering sign and a pulsing price tag. Light
+ * has its own look: Halloween has bats and a bobbing ghost; Christmas has
+ * falling snow and a red gift; Black Friday has falling gold sparks, a
+ * flickering sign and a pulsing price tag. Light
  * sweeps over both and the countdown ticks every second; all of that stops
  * for prefers-reduced-motion (globals.css).
  *
@@ -62,7 +63,7 @@ export function PromoBar({
 
   const pro = formatUsd(campaignPrice(PLAN_PRICES_USD.pro, campaign.percent));
   const bf = campaign.theme === "black-friday";
-  const accent = bf ? "#FFCF00" : "#FF7A1A";
+  const look = campaign.theme === "christmas" ? CHRISTMAS : HALLOWEEN;
 
   async function copyCode() {
     try {
@@ -103,36 +104,34 @@ export function PromoBar({
       aria-label={`${campaign.name} offer`}
       // Tells SmoothScroll its every-second updates never change page height.
       data-scroll-static={variant === "fixed" ? "" : undefined}
-      className={`${position} overflow-hidden border-b ${bf ? "border-[#FFCF00]/40 bg-[#0B0B0B]" : "border-[#FF7A1A]/40 bg-[#151515]"} text-[#F5F5F0]`}
+      className={`${position} overflow-hidden border-b ${look.border} bg-[#151515] text-[#F5F5F0]`}
     >
       {/* Glow from below. */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute inset-0 ${bf ? "bg-[radial-gradient(60%_140%_at_50%_120%,rgb(255_207_0/0.22),transparent_70%)]" : "bg-[radial-gradient(60%_140%_at_50%_120%,rgb(255_122_26/0.28),transparent_70%)]"}`}
+        className={`pointer-events-none absolute inset-0 ${look.glow}`}
       />
       {/* A band of light sweeping across. */}
       <div
         aria-hidden
-        className={`promo-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 ${bf ? "bg-[linear-gradient(100deg,transparent,rgb(255_207_0/0.14),transparent)]" : "bg-[linear-gradient(100deg,transparent,rgb(255_154_77/0.16),transparent)]"}`}
+        className={`promo-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/3 ${look.sweep}`}
       />
-      {bf ? <Sparks /> : <Bats />}
+      {look.snow ? <Snow /> : <Bats />}
 
       <div
         className={`relative mx-auto flex h-full max-w-6xl items-center justify-center gap-3 px-3 text-[13px] sm:gap-4 sm:px-5 ${closable ? "pr-10 sm:pr-10" : ""}`}
       >
-        {bf ? (
-          <span className="bf-stamp inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-[#FFCF00] px-1.5 font-mono text-[11px] font-black text-[#0B0B0B]">
-            <Tag className="size-3" aria-hidden />-{campaign.percent}%
-          </span>
-        ) : (
-          <span className="promo-bob inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-[#FF7A1A]">
+        <span className={`promo-bob inline-flex size-6 shrink-0 items-center justify-center rounded-full ${look.badge}`}>
+          {look.snow ? (
+            <Gift className="size-3.5 text-white" aria-hidden />
+          ) : (
             <Ghost className="size-3.5 text-[#151515]" aria-hidden />
-          </span>
-        )}
+          )}
+        </span>
 
         <p className="min-w-0 truncate">
           <span
-            className={`hidden font-mono text-[11px] font-bold uppercase tracking-[0.16em] md:inline ${bf ? "bf-flicker text-[#FFCF00]" : "text-[#FF9A4D]"}`}
+            className={`hidden font-mono text-[11px] font-bold uppercase tracking-[0.16em] md:inline ${look.label}`}
           >
             {campaign.name} sale ·{" "}
           </span>
@@ -150,7 +149,7 @@ export function PromoBar({
         <button
           type="button"
           onClick={copyCode}
-          style={{ borderColor: `${accent}B3`, color: bf ? "#FFE066" : "#FFB27A" }}
+          style={{ borderColor: `${look.accent}B3`, color: look.codeText }}
           className="hidden shrink-0 items-center gap-1.5 rounded-md border border-dashed px-2 py-0.5 font-mono text-[12px] font-bold tracking-wider transition-colors hover:bg-white/5 md:inline-flex"
           aria-label={`Copy code ${campaign.code}`}
         >
@@ -161,14 +160,57 @@ export function PromoBar({
         <Link prefetch={false}
           href={href}
           onClick={() => track("campaign_banner_clicked", { campaign: campaign.id, placement })}
-          className={`${bf ? "bf-glow bg-[#FFCF00] hover:bg-[#ffdb3d] text-[#0B0B0B]" : "promo-glow bg-[#FF7A1A] hover:bg-[#ff9447] text-[#151515]"} inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[12.5px] font-semibold transition-colors`}
+          className={`${look.cta} inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[12.5px] font-semibold transition-colors`}
         >
-          <span className="hidden sm:inline">{bf ? "Get the deal" : "Claim offer"}</span>
-          <span className="sm:hidden">{bf ? "Deal" : "Claim"}</span>
+          <span className="hidden sm:inline">Claim offer</span>
+          <span className="sm:hidden">Claim</span>
           <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       </div>
     </div>
+  );
+}
+
+/**
+ * The colours of the dark offer bar, per campaign. Full class names, so
+ * Tailwind keeps them.
+ */
+const HALLOWEEN = {
+  snow: false,
+  accent: "#FF7A1A",
+  codeText: "#FFB27A",
+  border: "border-[#FF7A1A]/40",
+  glow: "bg-[radial-gradient(60%_140%_at_50%_120%,rgb(255_122_26/0.28),transparent_70%)]",
+  sweep: "bg-[linear-gradient(100deg,transparent,rgb(255_154_77/0.16),transparent)]",
+  badge: "bg-[#FF7A1A]",
+  label: "text-[#FF9A4D]",
+  cta: "promo-glow bg-[#FF7A1A] hover:bg-[#ff9447] text-[#151515]",
+};
+const CHRISTMAS = {
+  snow: true,
+  accent: "#F04438",
+  codeText: "#FFB4AB",
+  border: "border-[#F04438]/40",
+  glow: "bg-[radial-gradient(60%_140%_at_50%_120%,rgb(240_68_56/0.26),transparent_70%)]",
+  sweep: "bg-[linear-gradient(100deg,transparent,rgb(255_255_255/0.10),transparent)]",
+  badge: "bg-[#F04438]",
+  label: "text-[#FF8A80]",
+  cta: "xmas-glow bg-[#F04438] hover:bg-[#ff5f54] text-white",
+};
+
+/** Christmas: snow drifting down across the bar (bf-spark motion, white flakes). */
+function Snow() {
+  return (
+    <>
+      {SPARKS.map((sp, i) => (
+        <span
+          key={i}
+          aria-hidden
+          className="bf-spark pointer-events-none absolute top-0 rounded-full bg-white/80 shadow-[0_0_4px_1px_rgb(255_255_255/0.35)]"
+          style={{ left: sp.left, width: sp.size + 1, height: sp.size + 1, ["--fall" as string]: sp.fall, ["--delay" as string]: sp.delay }}
+        />
+      ))}
+    </>
   );
 }
 
@@ -196,7 +238,7 @@ function Bats() {
   );
 }
 
-/** Black Friday: gold sparks drifting down across the bar. */
+/** Where the falling flakes start, and their pace (Snow). */
 const SPARKS = [
   { left: "6%", fall: "2.4s", delay: "0s", size: 3 },
   { left: "14%", fall: "3.1s", delay: "-1.2s", size: 2 },
@@ -207,21 +249,6 @@ const SPARKS = [
   { left: "84%", fall: "2.8s", delay: "-2.4s", size: 2 },
   { left: "93%", fall: "3.3s", delay: "-1s", size: 3 },
 ];
-
-function Sparks() {
-  return (
-    <>
-      {SPARKS.map((sp, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className="bf-spark pointer-events-none absolute top-0 rounded-full bg-[#FFCF00] shadow-[0_0_6px_1px_rgb(255_207_0/0.6)]"
-          style={{ left: sp.left, width: sp.size, height: sp.size, ["--fall" as string]: sp.fall, ["--delay" as string]: sp.delay }}
-        />
-      ))}
-    </>
-  );
-}
 
 function Countdown({ left }: { left: ReturnType<typeof countdownParts> | null }) {
   const pad = (n: number) => String(n).padStart(2, "0");
