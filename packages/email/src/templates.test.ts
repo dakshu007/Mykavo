@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  askKavoUrl,
   trialEndingEmail,
   firstAuditEmail,
   trialEndedEmail,
@@ -895,5 +896,21 @@ describe("weeklyReportEmail: a quiet week shows the work", () => {
       watched: { pages: 5, pageChecks: 35 },
     });
     expect(mail.text).toContain("MyKavo checked 5 pages on every scan, 35 page checks in all");
+  });
+});
+
+describe("askKavoUrl", () => {
+  it("opens Ask Kavo on the dashboard's own site with the changes typed in", () => {
+    const url = askKavoUrl("https://mykavo.app/dashboard/scans/1", "shop.com", [
+      { title: "Title changed", pagePath: "/pricing" },
+    ])!;
+    expect(url.startsWith("https://mykavo.app/ask?q=")).toBe(true);
+    const q = decodeURIComponent(url.split("q=")[1]!);
+    expect(q).toContain('"Title changed" (shop.com/pricing)');
+    expect(q).toContain("how do I fix them?");
+  });
+
+  it("gives no link when the dashboard URL is not a URL", () => {
+    expect(askKavoUrl("not a url", "shop.com", [])).toBeNull();
   });
 });

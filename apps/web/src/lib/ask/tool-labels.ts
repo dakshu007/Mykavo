@@ -15,6 +15,10 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Looking up your monitored websites";
     case "get_recent_changes":
       return "Reading the changes MyKavo detected";
+    case "get_change":
+      return "Reading the change MyKavo detected";
+    case "get_search_traffic":
+      return "Reading Search Console traffic";
     default:
       return "Working";
   }

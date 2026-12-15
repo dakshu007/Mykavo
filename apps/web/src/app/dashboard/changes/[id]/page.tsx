@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, Sparkles } from "lucide-react";
 import { prisma } from "@mykavo/database";
 import { freePlanGapNote } from "@mykavo/email";
 import { getWorkspacePlan } from "@/lib/limits";
@@ -230,6 +230,19 @@ export default async function ChangeDetailPage({
             status={change.status}
             canUpdateBaseline={canUpdateBaseline}
           />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#151515] px-4 py-3 text-[13.5px] text-white">
+          <Sparkles className="size-4 text-[#FFD400]" aria-hidden />
+          <span className="min-w-0 flex-1">Not sure what this means or how to fix it? Kavo can explain the cause and write the fix.</span>
+          <Link
+            href={`/ask?q=${encodeURIComponent(
+              `Explain this change MyKavo detected on ${new URL(change.website.url).hostname}${change.monitoredPage ? pathOf(change.monitoredPage.url) : ""}: "${change.title}" (change id ${change.id}). What caused it, does it matter, and how do I fix it?`,
+            )}`}
+            prefetch={false}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#FFD400] px-3.5 py-1.5 text-[13px] font-semibold text-[#151515]"
+          >
+            Ask Kavo about this <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
         </div>
         <p className="mt-4 border-t border-line pt-3 text-[13px] text-ink-secondary">
           No developer on hand?{" "}
