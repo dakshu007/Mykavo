@@ -13,6 +13,7 @@ import {
   Lock,
   Menu,
   MessageSquare,
+  Plug,
   Plus,
   Search,
   ShieldCheck,
@@ -22,6 +23,9 @@ import {
   X,
 } from "lucide-react";
 import { AskMarkdown } from "@/components/ask/ask-markdown";
+import { ProposalCard } from "@/components/ask/proposal-card";
+import { ConnectionsPanel } from "@/components/ask/connections-panel";
+import type { ProposalView } from "@/lib/ask/proposals";
 import {
   findConversation,
   loadConversations,
@@ -41,7 +45,14 @@ import { track } from "@/lib/analytics";
 
 type ChatMessage =
   | { role: "user"; text: string }
-  | { role: "assistant"; text: string; checks: string[]; status?: string; error?: AskErrorView | null };
+  | {
+      role: "assistant";
+      text: string;
+      checks: string[];
+      proposals?: ProposalView[];
+      status?: string;
+      error?: AskErrorView | null;
+    };
 
 interface AskErrorView {
   code: string;
@@ -64,8 +75,12 @@ function titleOf(messages: ChatMessage[]): string {
 /** What is kept on the device: text and checks, never in-progress status or errors. */
 function toLocal(messages: ChatMessage[]): LocalMessage[] {
   return messages
-    .filter((m) => m.role === "user" || m.text.trim() !== "")
-    .map((m) => (m.role === "user" ? { role: "user", text: m.text } : { role: "assistant", text: m.text, checks: m.checks }));
+    .filter((m) => m.role === "user" || m.text.trim() !== "" || (m.proposals?.length ?? 0) > 0)
+    .map((m) =>
+      m.role === "user"
+        ? { role: "user", text: m.text }
+        : { role: "assistant", text: m.text, checks: m.checks, ...(m.proposals?.length ? { proposals: m.proposals } : {}) },
+    );
 }
 
 interface Quota {
@@ -99,6 +114,7 @@ type StreamLine =
   | { type: "conversation"; id: string; title: string }
   | { type: "status"; text: string }
   | { type: "text"; text: string }
+  | { type: "proposal"; proposal: ProposalView }
   | { type: "done" }
   | { type: "continue" }
   | { type: "error"; code: string; message: string };
@@ -118,6 +134,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [busy, setBusy] = useState(false);
   const [quota, setQuota] = useState<{ quota: Quota; left: number; plan: string } | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [showConnections, setShowConnections] = useState(false);
   const [models, setModels] = useState<ModelInfo>(FALLBACK_MODELS);
   const [model, setModel] = useState<string>(FALLBACK_MODELS.default);
   const modelTouched = useRef(false);
@@ -229,7 +246,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
             case "status":
               patchLast((m) => {
                 const checks =
-                  /^(Auditing|Reading|Following|Looking up)/.test(line.text) && !m.checks.includes(line.text)
+                  /^(Auditing|Reading|Following|Looking up|Checking|Searching)/.test(line.text) && !m.checks.includes(line.text)
                     ? [...m.checks, line.text]
                     : m.checks;
                 return { ...m, status: line.text, checks };
@@ -237,6 +254,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               break;
             case "text":
               patchLast((m) => ({ ...m, text: m.text + line.text }));
+              break;
+            case "proposal":
+              patchLast((m) => ({ ...m, proposals: [...(m.proposals ?? []), line.proposal] }));
               break;
             case "continue":
               more = true;
@@ -414,6 +434,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
 
   return (
     <div className="flex h-svh bg-[#FBFAF3] text-[#151515]">
+      {showConnections ? <ConnectionsPanel onClose={() => setShowConnections(false)} /> : null}
       {/* Sidebar */}
       <aside
         className={`${drawer ? "fixed inset-0 z-40 flex" : "hidden"} w-full flex-col border-r border-[#151515]/10 bg-[#F3F1E6] md:static md:flex md:w-[280px] md:shrink-0`}
@@ -506,6 +527,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
             >
               Upgrade for more answers
             </Link>
+          ) : null}
+          {signedIn ? (
+            <button
+              type="button"
+              onClick={() => setShowConnections(true)}
+              className="mb-2 flex items-center gap-1.5 hover:text-[#151515]"
+            >
+              <Plug className="size-3.5" aria-hidden /> Connections
+              <BetaPill />
+            </button>
           ) : null}
           <Link href="/dashboard" prefetch={false} className="flex items-center gap-1.5 hover:text-[#151515]">
             <LayoutDashboard className="size-3.5" aria-hidden /> MyKavo dashboard
@@ -608,6 +639,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                         </ul>
                       ) : null}
                       {m.text ? <AskMarkdown text={m.text} /> : null}
+                      {m.proposals?.map((p) => (
+                        <ProposalCard key={p.id} initial={p} onAsk={(q) => void send(q)} />
+                      ))}
                       {m.status ? (
                         <p className="mt-2 flex items-center gap-2 text-[13.5px] text-[#6B6B60]" aria-live="polite">
                           <Loader2 className="size-3.5 animate-spin" aria-hidden /> {m.status}...

@@ -148,6 +148,8 @@ model Workspace {
   checkoutIntents      CheckoutIntent[]
   websiteAddons        WebsiteAddon[]
   askConversations     AskConversation[]
+  integrationCredentials IntegrationCredential[]
+  askProposals         AskProposal[]
 
   @@index([ownerId])
   @@map("workspace")
@@ -2399,4 +2401,54 @@ model AskQuestionLog {
 
   @@index([workspaceId, createdAt])
   @@map("ask_question_log")
+}
+
+/// A service a workspace connected for Ask Kavo (Beta): Cloudflare, Netlify
+/// or GitHub, by an access token the customer created with the scopes the
+/// connect screen lists. The token is encrypted (AES-256-GCM, GSC_TOKEN_KEY)
+/// and never returned to the browser or written to logs.
+model IntegrationCredential {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "cloudflare" | "netlify" | "github"
+  provider    String
+  tokenEnc    String
+  /// Who the token belongs to, as the provider reported it (shown in the UI).
+  accountLabel String?
+  connectedById String
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, provider])
+  @@map("integration_credential")
+}
+
+/// Something Kavo proposed that changes a customer's systems: a pull request
+/// with file edits, or a hosting action (purge a Cloudflare cache, redeploy a
+/// Netlify site). Nothing runs until the person approves it in the chat.
+model AskProposal {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  conversationId String?
+  /// "pull_request" | "cloudflare_purge" | "netlify_redeploy"
+  kind           String
+  title          String
+  summary        String
+  /// What to do: repo, branch and file edits for a pull request; zone or site for an action.
+  payload        Json
+  /// "pending" | "applied" | "merged" | "dismissed" | "failed"
+  status         String    @default("pending")
+  /// The pull request, once opened.
+  resultUrl      String?
+  resultNumber   Int?
+  error          String?
+  approvedById   String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+  @@map("ask_proposal")
 }

@@ -19,6 +19,22 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Reading the change MyKavo detected";
     case "get_search_traffic":
       return "Reading Search Console traffic";
+    case "list_connected_services":
+      return "Checking your connected services";
+    case "cloudflare_zone":
+      return "Reading Cloudflare settings";
+    case "netlify_site":
+      return "Reading Netlify deploys";
+    case "github_repo":
+      return "Reading the GitHub repository";
+    case "github_read_file":
+      return "Reading code on GitHub";
+    case "github_search_code":
+      return "Searching the code";
+    case "propose_pull_request":
+      return "Preparing a pull request for your approval";
+    case "propose_hosting_action":
+      return "Preparing an action for your approval";
     default:
       return "Working";
   }

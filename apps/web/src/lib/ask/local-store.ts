@@ -10,9 +10,11 @@
  * working without it.
  */
 
+import type { ProposalView } from "@/lib/ask/proposals";
+
 export type LocalMessage =
   | { role: "user"; text: string }
-  | { role: "assistant"; text: string; checks: string[] };
+  | { role: "assistant"; text: string; checks: string[]; proposals?: ProposalView[] };
 
 export interface LocalConversation {
   id: string;
