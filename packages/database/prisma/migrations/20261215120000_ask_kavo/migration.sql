@@ -31,3 +31,9 @@ CREATE INDEX "ask_message_conversationId_createdAt_idx" ON "ask_message"("conver
 
 ALTER TABLE "ask_conversation" ADD CONSTRAINT "ask_conversation_workspaceId_fkey" FOREIGN KEY ("workspaceId") REFERENCES "workspace"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "ask_message" ADD CONSTRAINT "ask_message_conversationId_fkey" FOREIGN KEY ("conversationId") REFERENCES "ask_conversation"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- Like every table, readable only by the app's own database role: with row
+-- level security on and no policies, Supabase's public API (anon and
+-- authenticated keys) sees nothing.
+ALTER TABLE "ask_conversation" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "ask_message" ENABLE ROW LEVEL SECURITY;
