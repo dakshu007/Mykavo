@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
 import { questionsLeft } from "@/lib/ask/agent";
-import { askQuotaFor } from "@/lib/ask/limits";
+import { ASK_MODELS, allowedModels, askQuotaFor, defaultModelFor } from "@/lib/ask/limits";
 import { getAskViewer, jsonError } from "@/lib/ask/server";
 
 /** The sidebar: this user's conversations, newest first, and how many questions are left. */
@@ -13,12 +13,22 @@ export async function GET() {
       where: { userId: viewer.userId, workspaceId: viewer.workspaceId },
       orderBy: { updatedAt: "desc" },
       take: 50,
-      select: { id: true, title: true, siteUrl: true, updatedAt: true },
+      select: { id: true, title: true, siteUrl: true, model: true, updatedAt: true },
     }),
     questionsLeft(viewer.workspaceId, viewer.planId),
   ]);
   return NextResponse.json(
-    { conversations, plan: viewer.planId, quota: askQuotaFor(viewer.planId), questionsLeft: left },
+    {
+      conversations,
+      plan: viewer.planId,
+      quota: askQuotaFor(viewer.planId),
+      questionsLeft: left,
+      models: {
+        all: ASK_MODELS,
+        allowed: allowedModels(viewer.planId),
+        default: defaultModelFor(viewer.planId),
+      },
+    },
     { headers: { "cache-control": "no-store" } },
   );
 }

@@ -20,7 +20,12 @@ export async function GET(_request: Request, { params }: Params) {
   const last = rows[rows.length - 1];
   return NextResponse.json(
     {
-      conversation: { id: conversation.id, title: conversation.title, siteUrl: conversation.siteUrl },
+      conversation: {
+        id: conversation.id,
+        title: conversation.title,
+        siteUrl: conversation.siteUrl,
+        model: conversation.model,
+      },
       messages: toChatMessages(rows),
       // A question still being worked on (the browser was closed mid-answer).
       pending: last ? last.role === "user" : false,

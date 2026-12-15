@@ -5,7 +5,7 @@ import { logger } from "@/lib/logger";
 import { ASK_TOOLS, runAskTool, toolActivityLabel } from "@/lib/ask/tools";
 import {
   ASK_FEATURE,
-  DEFAULT_ASK_MODEL,
+  resolveAskModel,
   MAX_TOOL_ROUNDS,
   askCostMicroUsd,
   askQuotaFor,
@@ -75,9 +75,14 @@ function getClient(): Anthropic {
   return client;
 }
 
-export function askModel(): string {
-  const raw = env.ASK_KAVO_MODEL?.trim();
-  return raw ? raw : DEFAULT_ASK_MODEL;
+/**
+ * The model one request runs on: the conversation's pick when the plan
+ * allows it (resolveAskModel), unless ASK_KAVO_MODEL is set, which overrides
+ * everything as an operator's emergency switch (cost or capacity).
+ */
+export function askModelFor(planId: string, requested: string | null | undefined): string {
+  const forced = env.ASK_KAVO_MODEL?.trim();
+  return forced ? forced : resolveAskModel(planId, requested);
 }
 
 /** What Ask Kavo has spent today (UTC), across everyone. */
@@ -211,6 +216,8 @@ export async function runRounds(params: {
   conversationId: string;
   workspaceId: string;
   plan: string;
+  /** The conversation's chosen model (checked against the plan here). */
+  model: string | null;
   emit: (event: AskEvent) => void;
   signal?: AbortSignal;
 }): Promise<RunOutcome> {
@@ -241,7 +248,7 @@ export async function runRounds(params: {
     content: r.content as unknown as Anthropic.Beta.Messages.BetaMessageParam["content"],
   }));
   let round = roundsSinceQuestion(rows);
-  const model = askModel();
+  const model = askModelFor(plan, params.model);
   emit({ type: "status", text: round === 0 ? "Thinking" : "Still working on it" });
 
   for (; round < MAX_TOOL_ROUNDS; round++) {

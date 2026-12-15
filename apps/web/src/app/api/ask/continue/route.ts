@@ -29,6 +29,13 @@ export async function POST(request: Request) {
   if (!conversation) return jsonError("That conversation was not found.", 404, "not_found");
 
   return ndjsonStream(request, (emit, signal) =>
-    runRounds({ conversationId: conversation.id, workspaceId: viewer.workspaceId, plan: viewer.planId, emit, signal }),
+    runRounds({
+      conversationId: conversation.id,
+      workspaceId: viewer.workspaceId,
+      plan: viewer.planId,
+      model: conversation.model,
+      emit,
+      signal,
+    }),
   );
 }

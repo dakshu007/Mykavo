@@ -11,7 +11,44 @@
 
 export const ASK_FEATURE = "ask_kavo";
 
-export const DEFAULT_ASK_MODEL = "claude-opus-5-5";
+/** The models Ask Kavo offers. Pro and Agency choose; every other plan is on Sonnet. */
+export const ASK_MODELS = [
+  { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis" },
+  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp" },
+] as const;
+
+export type AskModelId = (typeof ASK_MODELS)[number]["id"];
+
+/** The model priced when one is unknown (the dearest), and Pro/Agency's default. */
+export const DEFAULT_ASK_MODEL: AskModelId = "claude-opus-5-5";
+
+/** The locked model for Free and Starter. */
+export const STANDARD_ASK_MODEL: AskModelId = "claude-sonnet-5-5";
+
+/** Plans that may pick their model. */
+export function canChooseModel(planId: string): boolean {
+  return planId === "pro" || planId === "agency";
+}
+
+/** The models a plan may use, in picker order. */
+export function allowedModels(planId: string): AskModelId[] {
+  return canChooseModel(planId) ? ASK_MODELS.map((m) => m.id) : [STANDARD_ASK_MODEL];
+}
+
+/** A plan's starting model: Opus for Pro and Agency, Sonnet for everyone else. */
+export function defaultModelFor(planId: string): AskModelId {
+  return canChooseModel(planId) ? DEFAULT_ASK_MODEL : STANDARD_ASK_MODEL;
+}
+
+/**
+ * The model to run: the requested one when the plan allows it, else the
+ * plan's default. Re-checked on every request, so a downgraded plan stops
+ * getting Opus at once, even in an old conversation that picked it.
+ */
+export function resolveAskModel(planId: string, requested: string | null | undefined): AskModelId {
+  const allowed = allowedModels(planId);
+  return requested && (allowed as string[]).includes(requested) ? (requested as AskModelId) : defaultModelFor(planId);
+}
 
 /** USD per day across every user when ASK_KAVO_DAILY_BUDGET_USD is unset. */
 export const DEFAULT_DAILY_BUDGET_USD = 12;

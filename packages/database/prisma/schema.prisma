@@ -2357,6 +2357,10 @@ model AskConversation {
   title       String
   /// The website the conversation is about, when one was given.
   siteUrl     String?
+  /// The Claude model the person picked for this conversation (Pro and
+  /// Agency may choose; other plans are always on the default). Null on
+  /// conversations from before the picker: they use the plan default.
+  model       String?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   messages    AskMessage[]

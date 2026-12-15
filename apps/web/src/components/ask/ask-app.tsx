@@ -7,8 +7,10 @@ import {
   ArrowUp,
   Check,
   Globe,
+  ChevronDown,
   LayoutDashboard,
   Loader2,
+  Lock,
   Menu,
   MessageSquare,
   Plus,
@@ -51,6 +53,28 @@ interface Quota {
   questions: number;
 }
 
+interface ModelOption {
+  id: string;
+  name: string;
+  blurb: string;
+}
+
+interface ModelInfo {
+  all: ModelOption[];
+  allowed: string[];
+  default: string;
+}
+
+/** Before the plan is known (signed out, or still loading): Sonnet, Opus shown locked. */
+const FALLBACK_MODELS: ModelInfo = {
+  all: [
+    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis" },
+    { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp" },
+  ],
+  allowed: ["claude-sonnet-5-5"],
+  default: "claude-sonnet-5-5",
+};
+
 type StreamLine =
   | { type: "conversation"; id: string; title: string }
   | { type: "status"; text: string }
@@ -74,6 +98,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [busy, setBusy] = useState(false);
   const [quota, setQuota] = useState<{ quota: Quota; left: number; plan: string } | null>(null);
   const [drawer, setDrawer] = useState(false);
+  const [models, setModels] = useState<ModelInfo>(FALLBACK_MODELS);
+  const [model, setModel] = useState<string>(FALLBACK_MODELS.default);
+  const modelTouched = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const autoSent = useRef(false);
@@ -89,9 +116,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         quota: Quota;
         questionsLeft: number;
         plan: string;
+        models: ModelInfo;
       };
       setConversations(data.conversations);
       setQuota({ quota: data.quota, left: data.questionsLeft, plan: data.plan });
+      setModels(data.models);
+      // The plan's default, until the person picks one themselves.
+      if (!modelTouched.current) setModel(data.models.default);
     } catch {
       // offline: the sidebar just stays as it was
     }
@@ -212,7 +243,11 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         const res = await fetch("/api/ask/chat", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ question: q, ...(conversationId ? { conversationId } : {}) }),
+          body: JSON.stringify({
+            question: q,
+            ...(models.allowed.includes(model) ? { model } : {}),
+            ...(conversationId ? { conversationId } : {}),
+          }),
         });
         if (!res.ok) {
           let err: AskErrorView = { code: "failed", message: "Something went wrong. Please try again." };
@@ -235,7 +270,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         void refreshSidebar();
       }
     },
-    [busy, signedIn, conversationId, readStream, continueAnswer, patchLast, refreshSidebar, router],
+    [busy, signedIn, conversationId, readStream, continueAnswer, patchLast, refreshSidebar, router, model, models],
   );
 
   const openConversation = useCallback(
@@ -244,8 +279,15 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       try {
         const res = await fetch(`/api/ask/conversations/${encodeURIComponent(id)}`, { cache: "no-store" });
         if (!res.ok) return;
-        const data = (await res.json()) as { messages: ChatMessage[]; pending: boolean };
+        const data = (await res.json()) as {
+          messages: ChatMessage[];
+          pending: boolean;
+          conversation: { model: string | null };
+        };
         setConversationId(id);
+        if (data.conversation.model && models.allowed.includes(data.conversation.model)) {
+          setModel(data.conversation.model);
+        }
         setMessages(data.messages);
         window.history.replaceState(null, "", `/ask?c=${encodeURIComponent(id)}`);
         if (data.pending) {
@@ -261,7 +303,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         // stays on the current view
       }
     },
-    [continueAnswer],
+    [continueAnswer, models],
   );
 
   const newChat = useCallback(() => {
@@ -434,6 +476,12 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 busy={busy}
                 big
                 textareaRef={textarea}
+                models={models}
+                model={model}
+                onModel={(m) => {
+                  modelTouched.current = true;
+                  setModel(m);
+                }}
                 placeholder="Paste your website, e.g. yourstore.com, or ask anything..."
               />
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -507,6 +555,12 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 onSend={() => void send(input)}
                 busy={busy}
                 textareaRef={textarea}
+                models={models}
+                model={model}
+                onModel={(m) => {
+                  modelTouched.current = true;
+                  setModel(m);
+                }}
                 placeholder="Ask a follow-up, or paste another page..."
               />
               <p className="mt-2 text-center text-[11.5px] text-[#9C9E93]">
@@ -528,7 +582,13 @@ function Composer({
   big = false,
   placeholder,
   textareaRef,
+  models,
+  model,
+  onModel,
 }: {
+  models: ModelInfo;
+  model: string;
+  onModel: (id: string) => void;
   value: string;
   onChange: (v: string) => void;
   onSend: () => void;
@@ -572,6 +632,7 @@ function Composer({
         placeholder={placeholder}
         className={`${big ? "py-3 text-[16px]" : "py-2 text-[15px]"} max-h-[220px] min-w-0 flex-1 resize-none bg-transparent leading-6 outline-none placeholder:text-[#9C9E93]`}
       />
+      <ModelPicker models={models} model={model} onModel={onModel} />
       <button
         type="submit"
         disabled={busy || !value.trim()}
@@ -584,8 +645,91 @@ function Composer({
   );
 }
 
+/**
+ * Opus 5.5 or Sonnet 5.5. Models the plan doesn't include stay visible with
+ * a lock and lead to pricing: the picker doubles as the upgrade prompt.
+ */
+function ModelPicker({ models, model, onModel }: { models: ModelInfo; model: string; onModel: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const current = models.all.find((m) => m.id === model) ?? models.all.find((m) => m.id === models.default);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [open]);
+
+  return (
+    <div ref={box} className="relative shrink-0 self-end">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="inline-flex h-10 items-center gap-1 rounded-xl px-2.5 text-[12.5px] font-semibold text-[#3D3D36] transition hover:bg-[#151515]/5"
+      >
+        {current?.name ?? "Model"}
+        <ChevronDown className="size-3.5 opacity-60" aria-hidden />
+      </button>
+      {open ? (
+        <ul
+          role="listbox"
+          aria-label="Model"
+          className="absolute bottom-12 right-0 z-30 w-60 overflow-hidden rounded-xl border border-[#151515] bg-white p-1 shadow-[3px_3px_0_#151515]"
+        >
+          {models.all.map((m) => {
+            const allowed = models.allowed.includes(m.id);
+            const selected = m.id === model;
+            return (
+              <li key={m.id} role="option" aria-selected={selected} aria-disabled={!allowed}>
+                {allowed ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onModel(m.id);
+                      setOpen(false);
+                    }}
+                    className={`flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left ${selected ? "bg-[#FFF3B0]" : "hover:bg-[#F3F1E6]"}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-semibold">{m.name}</span>
+                      <span className="block text-[12px] text-[#6B6B60]">{m.blurb}</span>
+                    </span>
+                    {selected ? <Check className="mt-0.5 size-4" aria-hidden /> : null}
+                  </button>
+                ) : (
+                  <Link
+                    href="/pricing"
+                    prefetch={false}
+                    className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left opacity-80 hover:bg-[#F3F1E6]"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-[13.5px] font-semibold">
+                        {m.name}
+                        <span className="rounded-full bg-[#FFD400] px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#151515]">
+                          Pro
+                        </span>
+                      </span>
+                      <span className="block text-[12px] text-[#6B6B60]">{m.blurb}. Upgrade to unlock.</span>
+                    </span>
+                    <Lock className="mt-0.5 size-3.5 text-[#9C9E93]" aria-hidden />
+                  </Link>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function ErrorCard({ error }: { error: AskErrorView }) {
-  const upgrade = error.code === "quota";
+  const upgrade = error.code === "quota" || error.code === "model_locked";
   return (
     <div
       className={`mt-3 rounded-xl border px-4 py-3 text-[14px] ${upgrade ? "border-[#151515] bg-[#FFF8D6]" : "border-[#F04438]/30 bg-[#FFF1F0] text-[#7A271A]"}`}
