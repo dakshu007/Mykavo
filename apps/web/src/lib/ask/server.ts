@@ -13,6 +13,8 @@ export interface AskViewer {
   userId: string;
   workspaceId: string;
   planId: string;
+  /** OWNER and ADMIN may connect services and approve changes to them. */
+  canManage: boolean;
 }
 
 export async function getAskViewer(): Promise<AskViewer | null> {
@@ -21,7 +23,12 @@ export async function getAskViewer(): Promise<AskViewer | null> {
   const membership = await resolveCurrentMembership(session.user.id);
   if (!membership) return null;
   const plan = await getWorkspacePlan(membership.workspace.id);
-  return { userId: session.user.id, workspaceId: membership.workspace.id, planId: plan.id };
+  return {
+    userId: session.user.id,
+    workspaceId: membership.workspace.id,
+    planId: plan.id,
+    canManage: membership.role === "OWNER" || membership.role === "ADMIN",
+  };
 }
 
 /** A conversation of this user in this workspace, or null (never another person's). */
