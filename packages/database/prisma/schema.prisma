@@ -147,6 +147,7 @@ model Workspace {
   subscription         Subscription?
   checkoutIntents      CheckoutIntent[]
   websiteAddons        WebsiteAddon[]
+  askConversations     AskConversation[]
 
   @@index([ownerId])
   @@map("workspace")
@@ -2340,4 +2341,44 @@ model WpDraft {
 
   @@index([websiteId, status])
   @@map("wp_draft")
+}
+
+/// Ask Kavo (ask.mykavo.app): a chat with MyKavo's AI website engineer. One
+/// conversation per thread; its messages are the exact Anthropic content
+/// blocks sent and received, replayed unchanged on every turn (the model's
+/// thinking blocks must come back byte-for-byte, so rows are append-only).
+model AskConversation {
+  id          String       @id @default(cuid())
+  workspaceId String
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Who started it. No foreign key: a member who leaves does not erase the thread.
+  userId      String
+  /// Short label for the sidebar, from the first question.
+  title       String
+  /// The website the conversation is about, when one was given.
+  siteUrl     String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  messages    AskMessage[]
+
+  @@index([userId, updatedAt])
+  @@index([workspaceId, createdAt])
+  @@map("ask_conversation")
+}
+
+model AskMessage {
+  id             String          @id @default(cuid())
+  conversationId String
+  conversation   AskConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// "user" | "assistant" (the Anthropic message role).
+  role           String
+  /// Anthropic content blocks exactly as sent or received.
+  content        Json
+  /// The user's own typed questions (shown, and counted toward quotas).
+  /// False on tool-result turns, which the API needs but people never see.
+  fromPerson     Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+
+  @@index([conversationId, createdAt])
+  @@map("ask_message")
 }
