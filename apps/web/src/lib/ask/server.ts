@@ -1,0 +1,86 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@mykavo/database";
+import { getSession, resolveCurrentMembership } from "@/lib/session";
+import { getWorkspacePlan } from "@/lib/billing/subscription";
+import type { AskEvent, RunOutcome } from "@/lib/ask/agent";
+
+/**
+ * Who is asking: the signed-in user, their current workspace and its plan.
+ * Every Ask Kavo route starts here; nothing is taken from the request body
+ * but the question and a conversation id that must belong to this user.
+ */
+export interface AskViewer {
+  userId: string;
+  workspaceId: string;
+  planId: string;
+}
+
+export async function getAskViewer(): Promise<AskViewer | null> {
+  const session = await getSession();
+  if (!session) return null;
+  const membership = await resolveCurrentMembership(session.user.id);
+  if (!membership) return null;
+  const plan = await getWorkspacePlan(membership.workspace.id);
+  return { userId: session.user.id, workspaceId: membership.workspace.id, planId: plan.id };
+}
+
+/** A conversation of this user in this workspace, or null (never another person's). */
+export async function findOwnConversation(viewer: AskViewer, id: string) {
+  return prisma.askConversation.findFirst({
+    where: { id, userId: viewer.userId, workspaceId: viewer.workspaceId },
+  });
+}
+
+export function jsonError(message: string, status: number, code?: string) {
+  return NextResponse.json({ error: message, code }, { status });
+}
+
+/** One event per line, so the browser can read the answer as it is written. */
+export type StreamLine = AskEvent | { type: "conversation"; id: string; title: string } | { type: "continue" };
+
+/**
+ * Streams newline-delimited JSON. `work` emits events; when it returns
+ * "continue" a final {type:"continue"} tells the browser to call
+ * /api/ask/continue for the next rounds.
+ */
+export function ndjsonStream(
+  request: Request,
+  work: (emit: (line: StreamLine) => void, signal: AbortSignal) => Promise<RunOutcome>,
+  first?: StreamLine,
+): Response {
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      let open = true;
+      const emit = (line: StreamLine) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+        } catch {
+          open = false;
+        }
+      };
+      if (first) emit(first);
+      try {
+        const outcome = await work(emit, request.signal);
+        if (outcome === "continue") emit({ type: "continue" });
+      } catch {
+        emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
+      } finally {
+        open = false;
+        try {
+          controller.close();
+        } catch {
+          // already closed by a disconnect
+        }
+      }
+    },
+  });
+  return new Response(body, {
+    headers: {
+      "content-type": "application/x-ndjson; charset=utf-8",
+      "cache-control": "no-store",
+      "x-accel-buffering": "no",
+    },
+  });
+}

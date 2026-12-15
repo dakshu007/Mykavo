@@ -1,0 +1,22 @@
+/** Short, human labels for what Kavo is doing. No server imports: the chat UI uses it too. */
+
+/** What the chat shows while a tool runs, e.g. "Auditing example.com/pricing". */
+export function toolActivityLabel(name: string, input: unknown): string {
+  const url = typeof (input as { url?: unknown })?.url === "string" ? (input as { url: string }).url : "";
+  const short = url.replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 60);
+  switch (name) {
+    case "audit_page":
+      return short ? `Auditing ${short}` : "Auditing the page";
+    case "check_robots_txt":
+      return short ? `Reading robots.txt for ${short.split("/")[0]}` : "Reading robots.txt";
+    case "check_redirects":
+      return short ? `Following redirects from ${short}` : "Following redirects";
+    case "list_my_websites":
+      return "Looking up your monitored websites";
+    case "get_recent_changes":
+      return "Reading the changes MyKavo detected";
+    default:
+      return "Working";
+  }
+}
+

@@ -166,48 +166,88 @@ async function appendMessage(
   ]);
 }
 
-async function loadHistory(conversationId: string): Promise<Anthropic.Beta.Messages.BetaMessageParam[]> {
-  const rows = await prisma.askMessage.findMany({
-    where: { conversationId },
-    orderBy: { createdAt: "asc" },
-    select: { role: true, content: true },
-  });
-  return rows.map((r) => ({
-    role: r.role === "assistant" ? "assistant" : "user",
-    content: r.content as unknown as Anthropic.Beta.Messages.BetaMessageParam["content"],
-  }));
+/** Rounds may start until this long into a request; Netlify stops functions at 60s. */
+const ROUND_START_DEADLINE_MS = 30_000;
+
+/** Throws when Kavo may not run more model rounds right now (switch, key, daily cap). */
+async function assertCanRun(): Promise<void> {
+  if (!env.ANTHROPIC_API_KEY) throw new AskError("not_configured", "Ask Kavo is not switched on yet.");
+  if (await isAiPaused(prisma)) {
+    throw new AskError("paused", "Kavo is taking a short break. Please try again in a little while.");
+  }
+  if ((await askSpendTodayMicroUsd()) >= dailyBudgetMicroUsd(env.ASK_KAVO_DAILY_BUDGET_USD)) {
+    throw new AskError("budget", "Kavo has answered all the questions it can for today. Please come back tomorrow.");
+  }
 }
 
+/** Store a new question. The caller checks assertCanAsk first. */
+export async function addQuestion(conversationId: string, question: string): Promise<void> {
+  await appendMessage(conversationId, "user", [{ type: "text", text: question }], true);
+}
+
+/** Model rounds already used for the latest question (assistant messages after it). */
+function roundsSinceQuestion(rows: { role: string; fromPerson: boolean }[]): number {
+  let n = 0;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (rows[i]!.fromPerson) break;
+    if (rows[i]!.role === "assistant") n++;
+  }
+  return n;
+}
+
+export type RunOutcome = "done" | "continue" | "error";
+
 /**
- * Answer one question in a conversation the caller has already authorised.
- * Emits events as it goes and never throws: failures end with an error event.
+ * Work on the latest question: run model rounds (each one streamed, booked
+ * and stored before the next) until Kavo has answered, or until this request
+ * is old enough that another round might hit the 60-second function limit.
+ * Then it returns "continue" and the browser calls again; everything so far
+ * is already stored, so the next request picks up exactly where this one
+ * stopped. Never throws: failures are an error event and "error".
  */
-export async function answerQuestion(params: {
+export async function runRounds(params: {
   conversationId: string;
   workspaceId: string;
   plan: string;
-  question: string;
   emit: (event: AskEvent) => void;
   signal?: AbortSignal;
-}): Promise<void> {
+}): Promise<RunOutcome> {
   const { conversationId, workspaceId, plan, emit } = params;
+  const startedAt = Date.now();
   let anthropic: Anthropic;
   try {
     anthropic = getClient();
-    await assertCanAsk(workspaceId, plan);
+    await assertCanRun();
   } catch (err) {
     if (err instanceof AskError) emit({ type: "error", code: err.code, message: err.message });
     else emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
-    return;
+    return "error";
   }
 
-  await appendMessage(conversationId, "user", [{ type: "text", text: params.question }], true);
-  const messages = await loadHistory(conversationId);
+  const rows = await prisma.askMessage.findMany({
+    where: { conversationId },
+    orderBy: { createdAt: "asc" },
+    select: { role: true, content: true, fromPerson: true },
+  });
+  // Nothing waiting: the last message is already Kavo's answer.
+  if (rows.length === 0 || rows[rows.length - 1]!.role === "assistant") {
+    emit({ type: "done" });
+    return "done";
+  }
+  const messages: Anthropic.Beta.Messages.BetaMessageParam[] = rows.map((r) => ({
+    role: r.role === "assistant" ? "assistant" : "user",
+    content: r.content as unknown as Anthropic.Beta.Messages.BetaMessageParam["content"],
+  }));
+  let round = roundsSinceQuestion(rows);
   const model = askModel();
-  emit({ type: "status", text: "Thinking" });
+  emit({ type: "status", text: round === 0 ? "Thinking" : "Still working on it" });
 
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    if (params.signal?.aborted) return;
+  for (; round < MAX_TOOL_ROUNDS; round++) {
+    if (params.signal?.aborted) return "error";
+    if (Date.now() - startedAt > ROUND_START_DEADLINE_MS) {
+      emit({ type: "status", text: "Still working on it" });
+      return "continue";
+    }
     const lastRound = round === MAX_TOOL_ROUNDS - 1;
 
     let message: Anthropic.Beta.Messages.BetaMessage;
@@ -235,7 +275,7 @@ export async function answerQuestion(params: {
       stream.on("text", (delta) => emit({ type: "text", text: delta }));
       message = await stream.finalMessage();
     } catch (err) {
-      if (params.signal?.aborted) return;
+      if (params.signal?.aborted) return "error";
       logger.error("ask: model call failed", {
         conversationId,
         status: err instanceof Anthropic.APIError ? err.status : undefined,
@@ -249,7 +289,7 @@ export async function answerQuestion(params: {
           ? "Kavo is very busy right now. Please try again in a minute."
           : "Kavo could not finish that answer. Please try again.",
       });
-      return;
+      return "error";
     }
 
     const refused = message.stop_reason === "refusal";
@@ -264,16 +304,16 @@ export async function answerQuestion(params: {
         code: "refused",
         message: "Kavo can't help with that request. Try asking about your website's SEO, pages or tracking.",
       });
-      return;
+      return "error";
     }
 
     const toolUses = message.content.filter(
       (b): b is Anthropic.Beta.Messages.BetaToolUseBlock => b.type === "tool_use",
     );
-    if (toolUses.length === 0 || message.stop_reason === "end_turn") break;
+    if (toolUses.length === 0) break;
     if (message.stop_reason === "max_tokens") {
       emit({ type: "error", code: "failed", message: "That answer ran too long. Try asking about one page at a time." });
-      return;
+      return "error";
     }
 
     const results: Anthropic.Beta.Messages.BetaToolResultBlockParam[] = await Promise.all(
@@ -291,8 +331,10 @@ export async function answerQuestion(params: {
     // All results of a round go back in one user message.
     await appendMessage(conversationId, "user", results);
     messages.push({ role: "user", content: results });
+    emit({ type: "text", text: "\n\n" });
     emit({ type: "status", text: "Writing the answer" });
   }
 
   emit({ type: "done" });
+  return "done";
 }

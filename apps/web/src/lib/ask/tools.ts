@@ -21,6 +21,7 @@ import {
   ROBOTS_TEST_AGENTS,
 } from "@/lib/tools/robots-txt";
 import { SAFE_FETCH_USER_MESSAGES } from "@/lib/tools/user-messages";
+export { toolActivityLabel } from "@/lib/ask/tool-labels";
 
 /**
  * Ask Kavo's tools: what the model may look at. Every website fetch goes
@@ -108,26 +109,6 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     eager_input_streaming: true,
   },
 ];
-
-/** What the chat shows while a tool runs, e.g. "Auditing example.com/pricing". */
-export function toolActivityLabel(name: string, input: unknown): string {
-  const url = typeof (input as { url?: unknown })?.url === "string" ? (input as { url: string }).url : "";
-  const short = url.replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 60);
-  switch (name) {
-    case "audit_page":
-      return short ? `Auditing ${short}` : "Auditing the page";
-    case "check_robots_txt":
-      return short ? `Reading robots.txt for ${short.split("/")[0]}` : "Reading robots.txt";
-    case "check_redirects":
-      return short ? `Following redirects from ${short}` : "Following redirects";
-    case "list_my_websites":
-      return "Looking up your monitored websites";
-    case "get_recent_changes":
-      return "Reading the changes MyKavo detected";
-    default:
-      return "Working";
-  }
-}
 
 function ok(value: unknown): AskToolResult {
   let content = JSON.stringify(value);
