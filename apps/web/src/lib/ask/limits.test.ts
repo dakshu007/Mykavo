@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allowedModels,
+  canChooseModel,
   askCostMicroUsd,
   defaultModelFor,
   resolveAskModel,
@@ -77,21 +78,36 @@ describe("conversation helpers", () => {
 });
 
 describe("model choice", () => {
-  it("lets Pro and Agency choose Opus or Sonnet, defaulting to Opus", () => {
+  it("lets Pro and Agency choose Haiku, Sonnet or Opus, defaulting to Opus", () => {
     for (const plan of ["pro", "agency"]) {
-      expect(allowedModels(plan)).toEqual(["claude-opus-5-5", "claude-sonnet-5-5"]);
+      expect(allowedModels(plan)).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
       expect(defaultModelFor(plan)).toBe("claude-opus-5-5");
-      expect(resolveAskModel(plan, "claude-sonnet-5-5")).toBe("claude-sonnet-5-5");
+      expect(resolveAskModel(plan, "claude-haiku-5-5")).toBe("claude-haiku-5-5");
       expect(resolveAskModel(plan, null)).toBe("claude-opus-5-5");
+      expect(canChooseModel(plan)).toBe(true);
     }
   });
 
-  it("locks Free and Starter to Sonnet, whatever they ask for", () => {
-    for (const plan of ["free", "starter", "unknown"]) {
-      expect(allowedModels(plan)).toEqual(["claude-sonnet-5-5"]);
-      expect(resolveAskModel(plan, "claude-opus-5-5")).toBe("claude-sonnet-5-5");
-      expect(resolveAskModel(plan, undefined)).toBe("claude-sonnet-5-5");
+  it("gives Starter Haiku and Sonnet, defaulting to Sonnet, never Opus", () => {
+    expect(allowedModels("starter")).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"]);
+    expect(defaultModelFor("starter")).toBe("claude-sonnet-5-5");
+    expect(resolveAskModel("starter", "claude-haiku-5-5")).toBe("claude-haiku-5-5");
+    expect(resolveAskModel("starter", "claude-opus-5-5")).toBe("claude-sonnet-5-5");
+  });
+
+  it("locks Free (and unknown plans) to Haiku, whatever they ask for", () => {
+    for (const plan of ["free", "unknown"]) {
+      expect(allowedModels(plan)).toEqual(["claude-haiku-5-5"]);
+      expect(resolveAskModel(plan, "claude-opus-5-5")).toBe("claude-haiku-5-5");
+      expect(resolveAskModel(plan, "claude-sonnet-5-5")).toBe("claude-haiku-5-5");
+      expect(resolveAskModel(plan, undefined)).toBe("claude-haiku-5-5");
+      expect(canChooseModel(plan)).toBe(false);
     }
+  });
+
+  it("prices Haiku on its long-prompt rate card above 100K prompt tokens", () => {
+    expect(askCostMicroUsd("claude-haiku-5-5", { inputTokens: 10_000, outputTokens: 1_000 })).toBe(1_500);
+    expect(askCostMicroUsd("claude-haiku-5-5", { inputTokens: 120_000, outputTokens: 1_000 })).toBe(62_500);
   });
 
   it("ignores a model that isn't offered", () => {

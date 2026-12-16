@@ -115,7 +115,8 @@ export function ActionsMenu({
           aria-label={label}
           onKeyDown={onMenuKey}
           style={{ top: place.top, bottom: place.bottom, right: place.right }}
-          className="fixed z-[60] w-48 rounded-xl border border-[#151515] bg-white p-1 shadow-[3px_3px_0_#151515]"
+          className="fixed z-[60] max-h-[70svh] w-56 overflow-y-auto overscroll-contain rounded-xl border border-[#151515] bg-white p-1 shadow-[3px_3px_0_#151515]"
+          data-lenis-prevent
         >
           {actions.map((a) => (
             <button

@@ -13,6 +13,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { BRANDS, BrandTile } from "@/components/ask/brand-logos";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { BetaPill } from "@/components/ask/ask-sidebar";
 
@@ -182,23 +183,35 @@ export function EmptyState({
         ))}
       </div>
 
-      <div className="mt-6 flex flex-col items-start gap-2 rounded-xl border border-dashed border-[#151515]/20 px-4 py-3 text-[13px] leading-5 text-[#6B6B60] sm:flex-row sm:items-center">
-        <Plug className="size-4 shrink-0 text-[#151515]" aria-hidden />
-        <p className="min-w-0 flex-1">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[#151515]">
-            Connections <BetaPill />
-          </span>{" "}
-          Connect Cloudflare, Netlify, GitHub and more, and Kavo can check them too and propose fixes you approve.
-        </p>
-        {signedIn ? (
-          <button
-            type="button"
-            onClick={onConnections}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-semibold text-[#151515] hover:bg-[#151515]/5"
-          >
-            Set up <ArrowRight className="size-3.5" aria-hidden />
-          </button>
-        ) : null}
+      <div className="mt-6 rounded-xl border border-[#151515]/12 bg-white px-4 py-3.5">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1.5 text-[13.5px] font-semibold text-[#151515]">
+              <Plug className="size-3.5 shrink-0" aria-hidden /> Connections <BetaPill />
+            </p>
+            <p className="mt-0.5 text-[12.5px] leading-5 text-[#6B6B60]">
+              Connect your host, DNS, code or site builder. Kavo checks them too and proposes fixes you approve.
+            </p>
+          </div>
+          {signedIn ? (
+            <button
+              type="button"
+              onClick={onConnections}
+              data-tour="connections-inline"
+              className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-[#151515] bg-white px-3 py-1.5 text-[12.5px] font-semibold shadow-[2px_2px_0_#151515] transition hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515] motion-reduce:hover:translate-y-0 sm:self-center"
+            >
+              Set up <ArrowRight className="size-3.5" aria-hidden />
+            </button>
+          ) : null}
+        </div>
+        <ul className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Services Kavo connects to">
+          {Object.entries(BRANDS).map(([id, b]) => (
+            <li key={id} title={b.name}>
+              <BrandTile provider={id} size={26} />
+              <span className="sr-only">{b.name}</span>
+            </li>
+          ))}
+        </ul>
       </div>
 
       <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[12.5px] text-[#9C9E93]">

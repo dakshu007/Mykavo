@@ -16,6 +16,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { BrandTile } from "@/components/ask/brand-logos";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { useModKey } from "@/components/ask/ask-shortcuts";
@@ -87,6 +88,7 @@ export function AskSidebar({
     <aside
       className={`${open ? "fixed inset-0 z-40 flex" : "hidden"} w-full flex-col border-r border-[#151515]/10 bg-[#F3F1E6] md:static md:flex md:w-[280px] md:shrink-0`}
       aria-label="Ask Kavo"
+      data-lenis-prevent={open ? true : undefined}
     >
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
         <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight" prefetch={false}>
@@ -141,7 +143,7 @@ export function AskSidebar({
           ) : null}
         </div>
       ) : null}
-      <nav className="mt-3 min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label="Conversations">
+      <nav className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3" aria-label="Conversations" data-lenis-prevent>
         {signedIn && conversations.length === 0 ? (
           <p className="px-3 py-2 text-[13px] text-[#6B6B60]">Your conversations will appear here.</p>
         ) : null}
@@ -215,9 +217,19 @@ export function AskSidebar({
           </Link>
         ) : null}
         {signedIn ? (
-          <button type="button" onClick={onConnections} className="mb-2 flex items-center gap-1.5 hover:text-[#151515]">
+          <button
+            type="button"
+            onClick={onConnections}
+            data-tour="connections"
+            className="mb-2 flex w-full items-center gap-2 rounded-lg border border-[#151515]/10 bg-white px-2.5 py-2 text-[13px] font-semibold text-[#151515] transition hover:border-[#151515]/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515]"
+          >
             <Plug className="size-3.5" aria-hidden /> Connections
             <BetaPill />
+            <span className="ml-auto flex gap-0.5" aria-hidden>
+              {["github", "netlify", "cloudflare"].map((p) => (
+                <BrandTile key={p} provider={p} size={20} />
+              ))}
+            </span>
           </button>
         ) : null}
         <div className="flex items-center justify-between gap-2">

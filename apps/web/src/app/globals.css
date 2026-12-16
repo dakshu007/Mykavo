@@ -1171,6 +1171,18 @@ html[data-promo="black-friday"] body:has([data-landing-nav])::before {
 .ask-step { animation: ask-in 0.22s ease-out both; }
 .ask-pop { animation: ask-in 0.18s ease-out both; }
 
+/* A new message settles in: a short rise and fade. */
+@keyframes ask-msg { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ask-msg-in { animation: ask-msg 0.28s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* The mic while dictating: a soft ring that breathes outwards. */
+@keyframes ask-mic { 0% { box-shadow: 0 0 0 0 rgba(217, 45, 32, 0.45); } 100% { box-shadow: 0 0 0 9px rgba(217, 45, 32, 0); } }
+.ask-mic-ring { animation: ask-mic 1.3s ease-out infinite; }
+
+/* The welcome tour's highlight around the control it points at. */
+@keyframes ask-tour { 0%, 100% { box-shadow: 0 0 0 3px rgba(255, 212, 0, 0.35); } 50% { box-shadow: 0 0 0 7px rgba(255, 212, 0, 0.12); } }
+.ask-tour-ring { animation: ask-tour 1.8s ease-in-out infinite; }
+
 /* The "Audit again" chip row scrolls sideways on small screens, without a bar. */
 .ask-chips { scrollbar-width: none; }
 .ask-chips::-webkit-scrollbar { display: none; }
@@ -1178,7 +1190,7 @@ html[data-promo="black-friday"] body:has([data-landing-nav])::before {
 @media (prefers-reduced-motion: reduce) {
   .ask-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
   .ask-streaming > :is(ul, ol):last-child > li:last-child::after { animation: none; }
-  .ask-step, .ask-pop { animation: none; }
+  .ask-step, .ask-pop, .ask-msg-in, .ask-mic-ring, .ask-tour-ring { animation: none; }
 }
 
 /* "Download report" (ask-print.tsx): only the report sheet is printed. */

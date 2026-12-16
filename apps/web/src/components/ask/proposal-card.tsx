@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Check, ExternalLink, GitPullRequest, Loader2, RefreshCw, Trash2, X, Zap } from "lucide-react";
+import { BrandTile } from "@/components/ask/brand-logos";
+import { KavoLoader } from "@/components/ask/kavo-loader";
 import type { ProposalView } from "@/lib/ask/proposals";
 
 /**
@@ -26,6 +28,14 @@ const ACTION_HEADINGS: Record<string, string> = {
   render_redeploy: "Render",
   webflow_publish: "Webflow",
 };
+/** The service a proposal acts on, for its logo. */
+function providerOf(view: ProposalView): string | null {
+  if (view.kind === "gitlab_merge_request" || view.host === "gitlab") return "gitlab";
+  if (view.kind === "pull_request") return "github";
+  const m = /^(cloudflare|netlify|vercel|render|webflow)_/.exec(view.kind);
+  return m ? m[1] : null;
+}
+
 export function ProposalCard({
   initial,
   onAsk,
@@ -80,6 +90,7 @@ export function ProposalCard({
   const isPr = view.kind === "pull_request" || view.kind === "gitlab_merge_request";
   const isGitlab = view.kind === "gitlab_merge_request" || view.host === "gitlab";
   const noun = isGitlab ? "merge request" : "pull request";
+  const provider = providerOf(view);
   const approveLabel = isPr ? `Approve and open ${noun}` : (APPROVE_LABELS[view.kind] ?? "Approve");
   const heading = isPr
     ? isGitlab
@@ -92,9 +103,18 @@ export function ProposalCard({
   return (
     <div className="my-4 overflow-hidden rounded-2xl border border-[#151515] bg-white shadow-[3px_3px_0_#151515]">
       <div className="flex items-start gap-3 border-b border-[#151515]/10 px-4 py-3">
-        <span className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#151515] text-[#FFD400]">
-          {isPr ? <GitPullRequest className="size-4" aria-hidden /> : <Zap className="size-4" aria-hidden />}
-        </span>
+        {provider ? (
+          <span className="relative mt-0.5 shrink-0">
+            <BrandTile provider={provider} size={36} />
+            <span className="absolute -bottom-1 -right-1 inline-flex size-[18px] items-center justify-center rounded-md border border-white bg-[#151515] text-[#FFD400]">
+              {isPr ? <GitPullRequest className="size-2.5" aria-hidden /> : <Zap className="size-2.5" aria-hidden />}
+            </span>
+          </span>
+        ) : (
+          <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#151515] text-[#FFD400]">
+            {isPr ? <GitPullRequest className="size-4" aria-hidden /> : <Zap className="size-4" aria-hidden />}
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#6B6B60]">
             {heading} · {view.target} · <StatusText status={view.status} />
@@ -123,7 +143,7 @@ export function ProposalCard({
                     <span className="text-[12.5px] text-[#6B6B60]">{f.reason}</span>
                   </div>
                   {f.preview.map((p, i) => (
-                    <div key={i} className="grid gap-px bg-[#151515]/10 sm:grid-cols-2">
+                    <div key={i} className="grid gap-px bg-[#151515]/10 sm:grid-cols-2" data-lenis-prevent>
                       {p.before ? (
                         <pre className="overflow-x-auto bg-[#FFF1F0] p-2 font-mono text-[11.5px] leading-5 text-[#7A271A]">{p.before}</pre>
                       ) : null}
@@ -167,7 +187,7 @@ export function ProposalCard({
 
         {view.status === "applying" || view.status === "merging" ? (
           <span className="inline-flex items-center gap-2 text-[13px] text-[#6B6B60]">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden /> Working on it...
+            <KavoLoader size={20} /> Working on it...
           </span>
         ) : null}
 

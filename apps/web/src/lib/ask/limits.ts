@@ -11,10 +11,16 @@
 
 export const ASK_FEATURE = "ask_kavo";
 
-/** The models Ask Kavo offers. Pro and Agency choose; every other plan is on Sonnet. */
+/**
+ * The models Ask Kavo offers, fastest first. Each plan unlocks a set:
+ * Free has Haiku, Starter adds Sonnet, Pro and Agency add Opus.
+ * `minPlan` is the cheapest plan that unlocks the model (shown on locked
+ * models in the picker).
+ */
 export const ASK_MODELS = [
-  { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis" },
-  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp" },
+  { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest answers", minPlan: "free" },
+  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "starter" },
+  { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis", minPlan: "pro" },
 ] as const;
 
 export type AskModelId = (typeof ASK_MODELS)[number]["id"];
@@ -22,28 +28,37 @@ export type AskModelId = (typeof ASK_MODELS)[number]["id"];
 /** The model priced when one is unknown (the dearest), and Pro/Agency's default. */
 export const DEFAULT_ASK_MODEL: AskModelId = "claude-opus-5-5";
 
-/** The locked model for Free and Starter. */
-export const STANDARD_ASK_MODEL: AskModelId = "claude-sonnet-5-5";
+/** Models with no server-side refusal fallback (the request must not ask for one). */
+export const NO_FALLBACK_MODELS: ReadonlySet<string> = new Set(["claude-haiku-5-5"]);
 
-/** Plans that may pick their model. */
+/** Plans that may pick between more than one model. */
 export function canChooseModel(planId: string): boolean {
-  return planId === "pro" || planId === "agency";
+  return allowedModels(planId).length > 1;
 }
 
 /** The models a plan may use, in picker order. */
 export function allowedModels(planId: string): AskModelId[] {
-  return canChooseModel(planId) ? ASK_MODELS.map((m) => m.id) : [STANDARD_ASK_MODEL];
+  switch (planId) {
+    case "pro":
+    case "agency":
+      return ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
+    case "starter":
+      return ["claude-haiku-5-5", "claude-sonnet-5-5"];
+    default:
+      return ["claude-haiku-5-5"];
+  }
 }
 
-/** A plan's starting model: Opus for Pro and Agency, Sonnet for everyone else. */
+/** A plan's starting model: its best one. Opus for Pro and Agency, Sonnet for Starter, Haiku for Free. */
 export function defaultModelFor(planId: string): AskModelId {
-  return canChooseModel(planId) ? DEFAULT_ASK_MODEL : STANDARD_ASK_MODEL;
+  const allowed = allowedModels(planId);
+  return allowed[allowed.length - 1]!;
 }
 
 /**
  * The model to run: the requested one when the plan allows it, else the
  * plan's default. Re-checked on every request, so a downgraded plan stops
- * getting Opus at once, even in an old conversation that picked it.
+ * getting a model at once, even in an old conversation that picked it.
  */
 export function resolveAskModel(planId: string, requested: string | null | undefined): AskModelId {
   const allowed = allowedModels(planId);
@@ -105,6 +120,9 @@ const PRICES: Record<string, ModelPrice> = {
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01 },
 };
 
+const HAIKU_LONG_PROMPT_TOKENS = 100_000;
+const HAIKU_LONG_PROMPT_PRICE: ModelPrice = { input: 0.5, output: 2.5, cacheRead: 0.05 };
+
 export interface AskUsage {
   inputTokens: number;
   outputTokens: number;
@@ -118,7 +136,10 @@ export interface AskUsage {
  * fallback, a new id) is priced as Opus, the dearest, never as free.
  */
 export function askCostMicroUsd(model: string, usage: AskUsage): number {
-  const price = PRICES[model] ?? PRICES[DEFAULT_ASK_MODEL]!;
+  let price = PRICES[model] ?? PRICES[DEFAULT_ASK_MODEL]!;
+  // Haiku 5.5 has a second rate card for prompts over 100K tokens.
+  const promptTokens = usage.inputTokens + (usage.cacheCreationTokens ?? 0) + (usage.cacheReadTokens ?? 0);
+  if (model === "claude-haiku-5-5" && promptTokens > HAIKU_LONG_PROMPT_TOKENS) price = HAIKU_LONG_PROMPT_PRICE;
   return Math.ceil(
     usage.inputTokens * price.input +
       usage.outputTokens * price.output +

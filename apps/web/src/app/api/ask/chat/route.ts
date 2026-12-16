@@ -4,6 +4,7 @@ import { rateLimit } from "@/lib/security/rate-limit";
 import { AskError, addQuestion, assertCanAsk, purgeExpiredConversations, runRounds } from "@/lib/ask/agent";
 import {
   allowedModels,
+  ASK_MODELS,
   conversationTitle,
   earlierTranscript,
   findSiteUrl,
@@ -58,7 +59,9 @@ export async function POST(request: Request) {
   // Opus is a Pro and Agency feature: refuse it plainly rather than quietly
   // answering with another model.
   if (input.model && !(allowedModels(viewer.planId) as string[]).includes(input.model)) {
-    return jsonError("Opus 5.5 is available on the Pro and Agency plans.", 402, "model_locked");
+    const locked = ASK_MODELS.find((m) => m.id === input.model);
+    const where = locked?.minPlan === "pro" ? "the Pro and Agency plans" : "the Starter plan and above";
+    return jsonError(`${locked?.name ?? "That model"} is available on ${where}.`, 402, "model_locked");
   }
 
   // Server copies are working copies: anything idle for 24 hours goes.
