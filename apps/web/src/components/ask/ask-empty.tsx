@@ -103,7 +103,7 @@ export function EmptyState({
   return (
     <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-center px-4 py-10 sm:px-5 sm:py-12">
       <div className="mx-auto mb-5">
-        <KavoMark size={64} thinking className="kavo-mark-calm" />
+        <KavoMark size={64} />
       </div>
       <div className="mx-auto mb-5 inline-flex items-center gap-2 rounded-full border border-[#151515]/15 bg-white px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B6B60]">
         <span className="size-1.5 rounded-full bg-[#12B76A]" aria-hidden /> Your website&apos;s AI engineer

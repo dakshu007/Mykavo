@@ -2,7 +2,7 @@
  * Kavo at work: the yellow "K" bursts into glowing dots, forms a star and
  * reassembles (a 10 second SMIL loop that runs inside <img> and shows a
  * still mark when the person prefers reduced motion). Used wherever Kavo is
- * thinking or loading; the static KavoMark eye stays the brand mark.
+ * thinking or loading; the static MyKavo logo (KavoMark) stays the brand mark.
  *
  * The art is yellow on transparent, so it sits on an ink tile: next to the
  * cream UI that reads clearly at every size and matches the KavoMark tile.
