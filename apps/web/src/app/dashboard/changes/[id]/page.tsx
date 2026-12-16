@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ExternalLink, Sparkles } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { KavoMark } from "@/components/ask/kavo-mark";
 import { prisma } from "@mykavo/database";
 import { freePlanGapNote } from "@mykavo/email";
 import { getWorkspacePlan } from "@/lib/limits";
@@ -232,7 +233,7 @@ export default async function ChangeDetailPage({
           />
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#151515] px-4 py-3 text-[13.5px] text-white">
-          <Sparkles className="size-4 text-[#FFD400]" aria-hidden />
+          <KavoMark size={24} className="ring-1 ring-white/15 rounded-lg" />
           <span className="min-w-0 flex-1">Not sure what this means or how to fix it? Kavo can explain the cause and write the fix.</span>
           <Link
             href={`/ask?q=${encodeURIComponent(

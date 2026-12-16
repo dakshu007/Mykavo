@@ -1,9 +1,38 @@
 /** Short, human labels for what Kavo is doing. No server imports: the chat UI uses it too. */
 
+// Every label starts with Checking, Reading, Searching, Looking up, Auditing,
+// Following or Preparing: the chat turns those into check chips.
+const VERCEL_LABELS: Record<string, string> = {
+  projects: "Looking up your Vercel projects",
+  deployments: "Reading Vercel deployments",
+  domains: "Checking Vercel domains",
+  build_error: "Reading the Vercel build log",
+};
+const SHOPIFY_LABELS: Record<string, string> = {
+  shop: "Checking your Shopify store",
+  themes: "Looking up your Shopify themes",
+  asset: "Reading your Shopify theme code",
+  pages: "Reading your Shopify pages",
+  redirects: "Reading your Shopify redirects",
+};
+const WORDPRESS_LABELS: Record<string, string> = {
+  info: "Checking your WordPress site",
+  pages: "Reading your WordPress pages",
+  posts: "Reading your WordPress posts",
+  plugins: "Checking your WordPress plugins",
+  settings: "Checking your WordPress settings",
+};
+const WEBFLOW_LABELS: Record<string, string> = {
+  sites: "Looking up your Webflow sites",
+  site: "Checking your Webflow publishing",
+  pages: "Reading your Webflow pages",
+};
+
 /** What the chat shows while a tool runs, e.g. "Auditing example.com/pricing". */
 export function toolActivityLabel(name: string, input: unknown): string {
   const url = typeof (input as { url?: unknown })?.url === "string" ? (input as { url: string }).url : "";
   const short = url.replace(/^https?:\/\//, "").replace(/\/$/, "").slice(0, 60);
+  const what = typeof (input as { what?: unknown })?.what === "string" ? (input as { what: string }).what : "";
   switch (name) {
     case "audit_page":
       return short ? `Auditing ${short}` : "Auditing the page";
@@ -31,8 +60,26 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Reading code on GitHub";
     case "github_search_code":
       return "Searching the code";
+    case "vercel_project":
+      return VERCEL_LABELS[what] ?? "Reading Vercel deployments";
+    case "gitlab_repo":
+      return "Reading the GitLab project";
+    case "gitlab_read_file":
+      return "Reading code on GitLab";
+    case "gitlab_search_code":
+      return "Searching the code on GitLab";
+    case "shopify_store":
+      return SHOPIFY_LABELS[what] ?? "Reading your Shopify store";
+    case "wordpress_site":
+      return WORDPRESS_LABELS[what] ?? "Reading your WordPress site";
+    case "webflow_site":
+      return WEBFLOW_LABELS[what] ?? "Reading your Webflow site";
+    case "render_service":
+      return what === "services" ? "Looking up your Render services" : "Reading Render deploys";
     case "propose_pull_request":
-      return "Preparing a pull request for your approval";
+      return (input as { host?: unknown } | null)?.host === "gitlab"
+        ? "Preparing a merge request for your approval"
+        : "Preparing a pull request for your approval";
     case "propose_hosting_action":
       return "Preparing an action for your approval";
     default:

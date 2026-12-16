@@ -5,10 +5,27 @@ import { Check, ExternalLink, GitPullRequest, Loader2, RefreshCw, Trash2, X, Zap
 import type { ProposalView } from "@/lib/ask/proposals";
 
 /**
- * A change Kavo proposed, waiting for the person: a pull request (with each
- * file's before and after) or a hosting action. Nothing happens until they
- * press Approve; a pull request goes live only when they merge it.
+ * A change Kavo proposed, waiting for the person: a GitHub pull request or a
+ * GitLab merge request (with each file's before and after), or a hosting
+ * action. Nothing happens until they press Approve; code goes live only when
+ * they merge it.
  */
+
+const APPROVE_LABELS: Record<string, string> = {
+  cloudflare_purge: "Approve and purge cache",
+  netlify_redeploy: "Approve and redeploy",
+  vercel_redeploy: "Approve and redeploy",
+  render_redeploy: "Approve and redeploy",
+  webflow_publish: "Approve and publish",
+};
+
+const ACTION_HEADINGS: Record<string, string> = {
+  cloudflare_purge: "Cloudflare",
+  netlify_redeploy: "Netlify",
+  vercel_redeploy: "Vercel",
+  render_redeploy: "Render",
+  webflow_publish: "Webflow",
+};
 export function ProposalCard({
   initial,
   onAsk,
@@ -60,8 +77,17 @@ export function ProposalCard({
     }
   }
 
-  const isPr = view.kind === "pull_request";
-  const approveLabel = isPr ? "Approve and open pull request" : view.kind === "cloudflare_purge" ? "Approve and purge cache" : "Approve and redeploy";
+  const isPr = view.kind === "pull_request" || view.kind === "gitlab_merge_request";
+  const isGitlab = view.kind === "gitlab_merge_request" || view.host === "gitlab";
+  const noun = isGitlab ? "merge request" : "pull request";
+  const approveLabel = isPr ? `Approve and open ${noun}` : (APPROVE_LABELS[view.kind] ?? "Approve");
+  const heading = isPr
+    ? isGitlab
+      ? "Merge request"
+      : "Pull request"
+    : ACTION_HEADINGS[view.kind]
+      ? `${ACTION_HEADINGS[view.kind]} action`
+      : "Hosting action";
 
   return (
     <div className="my-4 overflow-hidden rounded-2xl border border-[#151515] bg-white shadow-[3px_3px_0_#151515]">
@@ -71,7 +97,7 @@ export function ProposalCard({
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#6B6B60]">
-            {isPr ? "Pull request" : "Hosting action"} · {view.target} · <StatusText status={view.status} />
+            {heading} · {view.target} · <StatusText status={view.status} />
           </p>
           <p className="mt-0.5 text-[15px] font-semibold leading-6 text-[#151515]">{view.title}</p>
           <p className="mt-1 whitespace-pre-wrap text-[13.5px] leading-6 text-[#3D3D36]">{view.summary.slice(0, 1_200)}</p>
@@ -154,14 +180,14 @@ export function ProposalCard({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-full border border-[#151515] px-3.5 py-2 text-[13px] font-semibold"
               >
-                View pull request <ExternalLink className="size-3.5" aria-hidden />
+                View {noun} <ExternalLink className="size-3.5" aria-hidden />
               </a>
             ) : null}
             <button
               type="button"
               onClick={() =>
                 onAsk(
-                  `Check the deploy preview for the pull request you opened (${view.resultUrl ?? view.title}) and confirm each fix works before I merge it.`,
+                  `Check the deploy preview for the ${noun} you opened (${view.resultUrl ?? view.title}) and confirm each fix works before I merge it.`,
                 )
               }
               className="inline-flex items-center gap-1.5 rounded-full border border-[#151515]/20 px-3.5 py-2 text-[13px] font-semibold text-[#3D3D36]"
@@ -172,7 +198,7 @@ export function ProposalCard({
               type="button"
               disabled={working !== null}
               onClick={() => {
-                if (window.confirm("Merge this pull request? If your site deploys from this branch, the changes go live.")) void act("merge");
+                if (window.confirm(`Merge this ${noun}? If your site deploys from this branch, the changes go live.`)) void act("merge");
               }}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#12B76A] px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
             >
@@ -184,7 +210,7 @@ export function ProposalCard({
 
         {view.status === "applied" && !isPr ? (
           <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#05603A]">
-            <Check className="size-4" aria-hidden /> Done
+            <Check className="size-4" aria-hidden /> {view.kind === "webflow_publish" ? "Publishing started" : view.kind === "cloudflare_purge" ? "Done" : "Deploy started"}
           </span>
         ) : null}
 

@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
-import { tokenFor } from "@/lib/ask/connections";
+import { credentialFor, tokenFor } from "@/lib/ask/connections";
 import { claim, authorizeProposal } from "@/lib/ask/proposal-server";
 import {
+  ACTION_PROVIDER,
   ApplyError,
+  isActionKind,
+  openMergeRequest,
   openPullRequest,
   runHostingAction,
   toView,
@@ -16,7 +19,7 @@ import { logger } from "@/lib/logger";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Approve a proposal: open the pull request, or run the hosting action. */
+/** Approve a proposal: open the pull or merge request, or run the hosting action. */
 export const maxDuration = 60;
 
 export async function POST(_request: Request, { params }: Params) {
@@ -29,20 +32,26 @@ export async function POST(_request: Request, { params }: Params) {
   }
 
   try {
-    if (proposal.kind === "pull_request") {
-      const gh = await tokenFor(viewer.workspaceId, "github");
-      if (!gh) throw new ApplyError("GitHub is no longer connected.");
-      const pr = await openPullRequest(gh, proposal.id, proposal.title, proposal.summary, proposal.payload as unknown as PullRequestPayload);
+    if (proposal.kind === "pull_request" || proposal.kind === "gitlab_merge_request") {
+      const isGitlab = proposal.kind === "gitlab_merge_request";
+      const token = await tokenFor(viewer.workspaceId, isGitlab ? "gitlab" : "github");
+      if (!token) throw new ApplyError(`${isGitlab ? "GitLab" : "GitHub"} is no longer connected.`);
+      const payload = proposal.payload as unknown as PullRequestPayload;
+      const opened = isGitlab
+        ? await openMergeRequest(token, proposal.id, proposal.title, proposal.summary, payload)
+        : await openPullRequest(token, proposal.id, proposal.title, proposal.summary, payload);
       await prisma.askProposal.update({
         where: { id },
-        data: { status: "applied", resultUrl: pr.url, resultNumber: pr.number, approvedById: viewer.userId, error: null },
+        data: { status: "applied", resultUrl: opened.url, resultNumber: opened.number, approvedById: viewer.userId, error: null },
       });
-    } else {
-      const provider = proposal.kind === "cloudflare_purge" ? "cloudflare" : "netlify";
-      const token = await tokenFor(viewer.workspaceId, provider);
-      if (!token) throw new ApplyError(`${label(provider)} is no longer connected.`);
-      await runHostingAction(proposal.kind as "cloudflare_purge" | "netlify_redeploy", token, proposal.payload as unknown as ActionPayload);
+    } else if (isActionKind(proposal.kind)) {
+      const provider = ACTION_PROVIDER[proposal.kind];
+      const credential = await credentialFor(viewer.workspaceId, provider);
+      if (!credential) throw new ApplyError(`${label(provider)} is no longer connected.`);
+      await runHostingAction(proposal.kind, credential, proposal.payload as unknown as ActionPayload);
       await prisma.askProposal.update({ where: { id }, data: { status: "applied", approvedById: viewer.userId, error: null } });
+    } else {
+      throw new ApplyError("This kind of change is not supported.");
     }
   } catch (err) {
     const message =

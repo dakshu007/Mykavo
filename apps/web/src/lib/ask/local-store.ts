@@ -12,9 +12,20 @@
 
 import type { ProposalView } from "@/lib/ask/proposals";
 
+export type AnswerFeedback = "up" | "down";
+
 export type LocalMessage =
   | { role: "user"; text: string }
-  | { role: "assistant"; text: string; checks: string[]; proposals?: ProposalView[] };
+  | {
+      role: "assistant";
+      text: string;
+      checks: string[];
+      proposals?: ProposalView[];
+      /** The person's thumbs up or down, kept only on this device. */
+      feedback?: AnswerFeedback;
+      /** True when the person stopped the answer before it finished. */
+      stopped?: boolean;
+    };
 
 export interface LocalConversation {
   id: string;
@@ -22,6 +33,10 @@ export interface LocalConversation {
   model: string | null;
   updatedAt: number;
   messages: LocalMessage[];
+  /** Kept at the top of the sidebar. Optional: older saves have none. */
+  pinned?: boolean;
+  /** True once the person renamed it, so later saves keep their title. */
+  renamed?: boolean;
 }
 
 const PREFIX = "mykavo-ask:";
@@ -64,11 +79,47 @@ function write(storageKey: string, list: LocalConversation[]): void {
   }
 }
 
-/** Insert or update one conversation. `replaces` drops an older id it supersedes. */
+/**
+ * Insert or update one conversation. `replaces` drops an older id it
+ * supersedes. A pin or a name the person gave it carries over, so saving a
+ * new answer never undoes them.
+ */
 export function saveConversation(storageKey: string, conversation: LocalConversation, replaces?: string | null): void {
-  const others = loadConversations(storageKey).filter((c) => c.id !== conversation.id && c.id !== replaces);
-  const trimmed = { ...conversation, messages: conversation.messages.slice(-MAX_MESSAGES) };
+  const all = loadConversations(storageKey);
+  const previous = all.find((c) => c.id === conversation.id) ?? (replaces ? all.find((c) => c.id === replaces) : undefined);
+  const others = all.filter((c) => c.id !== conversation.id && c.id !== replaces);
+  const trimmed: LocalConversation = { ...conversation, messages: conversation.messages.slice(-MAX_MESSAGES) };
+  if (previous?.pinned && trimmed.pinned === undefined) trimmed.pinned = true;
+  if (previous?.renamed && !trimmed.renamed) {
+    trimmed.title = previous.title;
+    trimmed.renamed = true;
+  }
   write(storageKey, [trimmed, ...others]);
+}
+
+/** Change one saved conversation in place, without moving it in the list. */
+function update(storageKey: string, id: string, fn: (c: LocalConversation) => LocalConversation): void {
+  const all = loadConversations(storageKey);
+  if (!all.some((c) => c.id === id)) return;
+  write(
+    storageKey,
+    all.map((c) => (c.id === id ? fn(c) : c)),
+  );
+}
+
+export function setPinned(storageKey: string, id: string, pinned: boolean): void {
+  update(storageKey, id, (c) => ({ ...c, pinned }));
+}
+
+/** A blank name puts the automatic title back on the next save. */
+export function renameConversation(storageKey: string, id: string, title: string): void {
+  const clean = title.replace(/\s+/g, " ").trim().slice(0, 120);
+  update(storageKey, id, (c) => (clean ? { ...c, title: clean, renamed: true } : { ...c, renamed: false }));
+}
+
+/** Replace the messages of a saved conversation, keeping its place and time. */
+export function replaceMessages(storageKey: string, id: string, messages: LocalMessage[]): void {
+  update(storageKey, id, (c) => ({ ...c, messages: messages.slice(-MAX_MESSAGES) }));
 }
 
 export function removeConversation(storageKey: string, id: string): void {
@@ -80,4 +131,59 @@ export function removeConversation(storageKey: string, id: string): void {
 
 export function findConversation(storageKey: string, id: string): LocalConversation | null {
   return loadConversations(storageKey).find((c) => c.id === id) ?? null;
+}
+
+/* Recent sites: the domains this person asked about, newest first. */
+
+const SITES_PREFIX = "mykavo-ask-sites:";
+const MAX_SITES = 8;
+
+export function loadRecentSites(storageKey: string): string[] {
+  try {
+    const raw = window.localStorage.getItem(`${SITES_PREFIX}${storageKey}`);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((s): s is string => typeof s === "string" && s.length > 0 && s.length < 254).slice(0, MAX_SITES);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRecentSites(storageKey: string, sites: readonly string[]): void {
+  try {
+    window.localStorage.setItem(`${SITES_PREFIX}${storageKey}`, JSON.stringify(sites.slice(0, MAX_SITES)));
+  } catch {
+    // storage full or blocked: recent sites are a convenience
+  }
+}
+
+export function clearRecentSites(storageKey: string): void {
+  try {
+    window.localStorage.removeItem(`${SITES_PREFIX}${storageKey}`);
+  } catch {
+    // nothing to do
+  }
+}
+
+/* An unsent question, so a reload or a closed tab does not lose it. */
+
+const DRAFT_PREFIX = "mykavo-ask-draft:";
+
+export function loadDraft(storageKey: string): string {
+  try {
+    return window.localStorage.getItem(`${DRAFT_PREFIX}${storageKey}`)?.slice(0, 4000) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveDraft(storageKey: string, text: string): void {
+  try {
+    const key = `${DRAFT_PREFIX}${storageKey}`;
+    if (text.trim()) window.localStorage.setItem(key, text.slice(0, 4000));
+    else window.localStorage.removeItem(key);
+  } catch {
+    // storage blocked: the draft just is not kept
+  }
 }
