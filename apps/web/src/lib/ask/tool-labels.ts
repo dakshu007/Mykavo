@@ -76,6 +76,8 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return WEBFLOW_LABELS[what] ?? "Reading your Webflow site";
     case "render_service":
       return what === "services" ? "Looking up your Render services" : "Reading Render deploys";
+    case "check_deploy_readiness":
+      return "Checking if the repo can deploy safely";
     case "propose_pull_request":
       return (input as { host?: unknown } | null)?.host === "gitlab"
         ? "Preparing a merge request for your approval"

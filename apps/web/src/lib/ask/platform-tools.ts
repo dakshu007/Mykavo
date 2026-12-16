@@ -45,16 +45,18 @@ export function isShopifyAssetKey(key: string): boolean {
 
 // ---------- Vercel ----------
 
-interface VercelProject {
+export interface VercelProject {
   id: string;
   name: string;
   framework?: string | null;
   link?: { type?: string; org?: string; repo?: string; projectNamespace?: string; projectName?: string; productionBranch?: string };
+  /** createDeployments "disabled" turns off Git deployments (previews included). */
+  gitProviderOptions?: { createDeployments?: string };
   targets?: { production?: { alias?: string[]; url?: string } };
   alias?: { domain?: string }[];
 }
 
-interface VercelDeployment {
+export interface VercelDeployment {
   uid: string;
   url?: string;
   state?: string;
@@ -67,7 +69,7 @@ interface VercelDeployment {
   meta?: Record<string, string | undefined>;
 }
 
-function vercelRepo(p: VercelProject): string | null {
+export function vercelRepo(p: VercelProject): string | null {
   const l = p.link;
   if (!l) return null;
   if (l.org && l.repo) return `${l.type ?? "git"}:${l.org}/${l.repo}`;
@@ -75,7 +77,7 @@ function vercelRepo(p: VercelProject): string | null {
   return null;
 }
 
-async function vercelProjects(cred: Credential, fetchImpl?: FetchLike): Promise<VercelProject[]> {
+export async function vercelProjects(cred: Credential, fetchImpl?: FetchLike): Promise<VercelProject[]> {
   const data = await providerFetch<{ projects?: VercelProject[] }>("vercel", cred.token, vercelPath("/v10/projects?limit=50", cred.team), { fetchImpl });
   return data.projects ?? [];
 }
@@ -229,13 +231,16 @@ async function vercelBuildError(ctx: ToolCtx, cred: Credential, id: string): Pro
 
 // ---------- GitLab ----------
 
-interface GlProject {
+export interface GlProject {
   id: number;
   path_with_namespace: string;
   default_branch?: string | null;
   visibility?: string;
   web_url?: string;
   description?: string | null;
+  archived?: boolean;
+  /** The token's role: 30 (Developer) and up can push a branch. */
+  permissions?: { project_access?: { access_level?: number } | null; group_access?: { access_level?: number } | null };
 }
 
 export async function gitlabProject(token: string, path: string, fetchImpl?: FetchLike): Promise<GlProject> {

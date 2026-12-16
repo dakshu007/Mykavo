@@ -549,7 +549,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
     url: "https://github.com/settings/personal-access-tokens/new",
     steps: [
       "Fine-grained token. Repository access: only the repositories Kavo should fix.",
-      "Permissions: Contents > Read and write, Pull requests > Read and write, Metadata > Read.",
+      "Permissions: Contents > Read and write, Pull requests > Read and write, Commit statuses > Read (lets Kavo wait for checks and deploy previews before merging), Metadata > Read.",
     ],
   },
   vercel: {

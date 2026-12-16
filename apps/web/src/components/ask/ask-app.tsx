@@ -101,8 +101,27 @@ type StreamLine =
   | { type: "text"; text: string }
   | { type: "proposal"; proposal: ProposalView }
   | { type: "done" }
-  | { type: "continue" }
+  | { type: "rewind"; chars: number }
+  | { type: "continue"; slow?: boolean }
   | { type: "error"; code: string; message: string };
+
+/** What one streamed response ended with. */
+interface StreamEnd {
+  id: string | null;
+  /** The server asked to be called again for the rest. */
+  more: boolean;
+  /** The last round ran out of time and will be redone. */
+  slow: boolean;
+  /** A final "done" or "error" arrived; false means the connection dropped mid-answer. */
+  settled: boolean;
+  /** Characters streamed since the last status line: the unfinished step's text, redone after a drop. */
+  tail: number;
+}
+
+/** Requests one answer may take; each one is a short server call. */
+const MAX_CONTINUES = 14;
+/** Dropped connections in a row before Kavo gives up and offers a retry. */
+const MAX_DROPS = 3;
 
 const AUDIT_COMMAND = SLASH_COMMANDS.find((c) => c.id === "audit")!;
 
@@ -272,13 +291,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     });
   }, []);
 
-  /** Read one streamed response. Returns the conversation id and whether more is coming. */
+  /** Read one streamed response: the conversation id, and how it ended. */
   const readStream = useCallback(
-    async (res: Response): Promise<{ id: string | null; more: boolean }> => {
+    async (res: Response): Promise<StreamEnd> => {
       let id: string | null = null;
       let more = false;
+      let slow = false;
+      let settled = false;
+      let tail = 0;
       const reader = res.body?.getReader();
-      if (!reader) return { id, more };
+      if (!reader) return { id, more, slow, settled, tail };
       const decoder = new TextDecoder();
       let buffer = "";
       for (;;) {
@@ -307,6 +329,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               window.history.replaceState(null, "", `/ask?c=${encodeURIComponent(line.id)}`);
               break;
             case "status":
+              tail = 0;
               patchLast((m) => {
                 const checks =
                   /^(Auditing|Reading|Following|Looking up|Checking|Searching)/.test(line.text) && !m.checks.includes(line.text)
@@ -316,48 +339,107 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               });
               break;
             case "text":
+              tail += line.text.length;
               patchLast((m) => ({ ...m, text: m.text + line.text }));
               break;
             case "proposal":
               patchLast((m) => ({ ...m, proposals: [...(m.proposals ?? []), line.proposal] }));
               break;
+            case "rewind": {
+              tail = 0;
+              // The round was cut short and will be written again: drop its text.
+              const chars = Math.max(0, line.chars);
+              patchLast((m) => ({ ...m, text: m.text.slice(0, Math.max(0, m.text.length - chars)) }));
+              break;
+            }
             case "continue":
               more = true;
+              slow = Boolean(line.slow);
               break;
             case "done":
+              settled = true;
               patchLast((m) => ({ ...m, status: undefined }));
               break;
             case "error":
+              settled = true;
               patchLast((m) => ({ ...m, status: undefined, error: { code: line.code, message: line.message } }));
               break;
           }
         }
       }
-      return { id, more };
+      return { id, more, slow, settled, tail };
     },
     [patchLast],
   );
 
-  /** Keep asking for the rest of a long answer until it is complete (or the person stops it). */
+  /**
+   * Keep asking for the rest of a long answer until it is complete, the
+   * person stops it, or it clearly cannot finish. Picks up after a dropped
+   * connection too (the server keeps every finished step), so an answer is
+   * never left hanging on "Writing the answer".
+   */
+  /** After a dropped connection, remove the unfinished step's text: the server redoes that step. */
+  const trimTail = useCallback(
+    (chars: number) => {
+      if (chars > 0) patchLast((m) => ({ ...m, text: m.text.slice(0, Math.max(0, m.text.length - chars)) }));
+    },
+    [patchLast],
+  );
+
   const continueAnswer = useCallback(
-    async (id: string, signal: AbortSignal) => {
-      for (let i = 0; i < 6; i++) {
+    async (id: string, signal: AbortSignal, from?: Pick<StreamEnd, "slow" | "settled">) => {
+      let slowRun = from?.slow ? 1 : 0;
+      let drops = from && !from.settled && !from.slow ? 1 : 0;
+      const giveUp = (message: string) =>
+        patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message } }));
+      for (let i = 0; i < MAX_CONTINUES; i++) {
         if (signal.aborted) return;
-        const res = await fetch("/api/ask/continue", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ conversationId: id }),
-          signal,
-        });
-        if (!res.ok) {
-          patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Kavo lost the thread. Ask again." } }));
+        if (drops > 0) {
+          patchLast((m) => ({ ...m, status: "Reconnecting" }));
+          await new Promise((r) => setTimeout(r, 1_200 * drops));
+          if (signal.aborted) return;
+        }
+        let end: StreamEnd;
+        try {
+          const res = await fetch("/api/ask/continue", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ conversationId: id, ...(slowRun > 0 ? { slow: slowRun } : {}) }),
+            signal,
+          });
+          if (!res.ok) {
+            let message = "Kavo lost the thread. Please ask again.";
+            try {
+              const body = (await res.json()) as { error?: string };
+              if (body.error) message = body.error;
+            } catch {
+              // keep the generic message
+            }
+            giveUp(message);
+            return;
+          }
+          end = await readStream(res);
+        } catch (err) {
+          if (signal.aborted) throw err;
+          end = { id, more: false, slow: false, settled: false, tail: 0 };
+        }
+        if (end.settled) return;
+        if (end.more) {
+          drops = 0;
+          slowRun = end.slow ? slowRun + 1 : 0;
+          continue;
+        }
+        // Neither finished nor asked for more: the connection dropped.
+        trimTail(end.tail);
+        drops += 1;
+        if (drops > MAX_DROPS) {
+          giveUp("Kavo lost the connection. Your progress is saved, so try again.");
           return;
         }
-        const { more } = await readStream(res);
-        if (!more) return;
       }
+      giveUp("This answer took too many steps. Try asking about one page or one fix at a time.");
     },
-    [patchLast, readStream],
+    [patchLast, readStream, trimTail],
   );
 
   /** Remember the sites named in a question, for "Audit again". */
@@ -425,9 +507,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           patchLast((m) => ({ ...m, status: undefined, error: err }));
           return;
         }
-        const { id, more } = await readStream(res);
-        const cid = id ?? conversationId;
-        if (more && cid) await continueAnswer(cid, controller.signal);
+        const end = await readStream(res);
+        const cid = end.id ?? conversationId;
+        if (!end.settled) {
+          if (!end.more) trimTail(end.tail);
+          if (cid) await continueAnswer(cid, controller.signal, end);
+          else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
+        }
       } catch {
         if (controller.signal.aborted) patchLast((m) => ({ ...m, status: undefined, stopped: true }));
         else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
@@ -453,6 +539,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       messages,
       readStream,
       continueAnswer,
+      trimTail,
       patchLast,
       refreshSidebar,
       router,

@@ -43,7 +43,11 @@ export function jsonError(message: string, status: number, code?: string) {
 }
 
 /** One event per line, so the browser can read the answer as it is written. */
-export type StreamLine = AskEvent | { type: "conversation"; id: string; title: string } | { type: "continue" };
+export type StreamLine =
+  | AskEvent
+  | { type: "conversation"; id: string; title: string }
+  /** More to come: call /api/ask/continue. `slow` when the last round ran out of time. */
+  | { type: "continue"; slow?: boolean };
 
 /**
  * Streams newline-delimited JSON. `work` emits events; when it returns
@@ -71,6 +75,7 @@ export function ndjsonStream(
       try {
         const outcome = await work(emit, request.signal);
         if (outcome === "continue") emit({ type: "continue" });
+        else if (outcome === "slow") emit({ type: "continue", slow: true });
       } catch {
         emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
       } finally {
