@@ -1137,21 +1137,7 @@ html[data-promo="black-friday"] body:has([data-landing-nav])::before {
   }
 }
 
-/* Ask Kavo mark: the spark pupil turns and pulses while Kavo works. */
-@keyframes kavo-spark {
-  0% { transform: rotate(0deg) scale(1); }
-  50% { transform: rotate(45deg) scale(0.78); }
-  100% { transform: rotate(90deg) scale(1); }
-}
-.kavo-spark-thinking { animation: kavo-spark 1.1s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) {
-  .kavo-spark-thinking { animation: none; }
-}
-
 /* Ask Kavo chat (components/ask). */
-/* The empty state's mark: the spark turns slowly, a calm "ready" signal. */
-.kavo-mark-calm .kavo-spark-thinking { animation-duration: 3.6s; }
-
 /* A blinking caret after the last words while an answer streams in. */
 @keyframes ask-caret { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
 .ask-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
