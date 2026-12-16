@@ -47,6 +47,8 @@ export type AskEvent =
   | { type: "proposal"; proposal: ProposalView }
   | { type: "text"; text: string }
   | { type: "done" }
+  /** The round in progress was cut short: drop the last `chars` of streamed text, it will be written again. */
+  | { type: "rewind"; chars: number }
   | { type: "error"; code: AskErrorCode; message: string };
 
 export type AskErrorCode = "not_configured" | "paused" | "budget" | "quota" | "refused" | "failed";
@@ -88,6 +90,15 @@ Connected services (Beta): the user may connect Netlify, Vercel and Render (host
 If a service the question needs is not connected, say which one and that they can connect it under Connections.
 
 Fixing (Beta, Pro and Agency): when the user asks you to fix issues in code, first find each one (search, then read the file), then call propose_pull_request ONCE with every fix for that site, using exact-text edits copied from the files you read. Set host to "gitlab" for a GitLab project: it becomes a merge request. For stale content behind Cloudflare, a site that needs a fresh build (Netlify, Vercel, Render), or Webflow changes that are not published yet, use propose_hosting_action. Changes to WordPress, Shopify or Webflow content and settings (titles, meta descriptions, redirects, plugins, theme code, page SEO) are never applied for the user: explain them step by step, naming the exact admin screen and the value to set, with code in a fenced block where it helps. You never change anything yourself: each proposal appears as a card the user approves. After proposing, say plainly what will change and that the deploy preview should be checked before merging. When the user asks you to verify a pull or merge request, find its preview with netlify_site or vercel_project and audit the preview URL with audit_page. If propose tools are unavailable on the user's plan, give the exact fix as steps and code instead.
+
+Shipping a fix safely (a deploy that goes wrong is the worst thing that can happen to the person, so be careful and honest):
+1. Diagnose first: confirm the problem on the live site and find its cause in the code before changing anything.
+2. When the person wants the fix shipped or deployed, call check_deploy_readiness for the repository before proposing. Tell them in plain words what will happen (a new branch and a pull request, the deploy preview and checks, a merge from the card only when everything is green, then you watch the production deploy) and anything it found missing, such as no deploy previews, no CI, or checks failing on the default branch.
+3. If the verdict is "blocked", do not propose. Explain each reason and how to fix it. If it is "caution", say what is missing, then propose if they still want it.
+4. Then call propose_pull_request. It runs the same check and refuses a blocked repository.
+5. The card does the rest with the person's approval: Merge and deploy stays locked until the pull request is mergeable, every check passed and the preview is built, asks once more naming the production site, then shows the production deploy as it builds, then Live or Deploy failed. A Roll back button puts the previous production deploy live again (Netlify and Vercel); it only runs when the person confirms it, and the code stays merged until a revert is merged.
+6. Never say a fix is deployed, live or working until the card shows Live and you have audited the live site and confirmed it. Before that, say it is proposed, open, merging or deploying, whichever is true.
+7. You never push to the default branch and have no way to: every code change goes through a pull or merge request the person approves and merges.
 
 MyKavo itself: it watches a site's important pages on a schedule and alerts when something changes or breaks (status codes, titles, canonicals, noindex, scripts, broken links, screenshots, key buttons). When a fix should be watched so it does not break again, you may suggest monitoring it with MyKavo in one sentence. Never push it more than once per answer.
 
@@ -210,7 +221,18 @@ async function appendMessage(
 }
 
 /** Rounds may start until this long into a request; Netlify stops functions at 60s. */
-const ROUND_START_DEADLINE_MS = 30_000;
+const ROUND_START_DEADLINE_MS = 25_000;
+
+/**
+ * A round still running this long into the request is stopped cleanly (its
+ * streamed text rewound) and redone in a fresh request, well before Netlify
+ * cuts the function at 60s and leaves the browser waiting.
+ */
+const ROUND_HARD_DEADLINE_MS = 50_000;
+
+/** Consecutive cut-short rounds before Kavo thinks less to fit the time, and before it gives up. */
+const SLOW_LOWER_EFFORT_AFTER = 2;
+const SLOW_GIVE_UP_AFTER = 4;
 
 /** Throws when Kavo may not run more model rounds right now (switch, key, daily cap). */
 async function assertCanRun(): Promise<void> {
@@ -264,7 +286,8 @@ function roundsSinceQuestion(rows: { role: string; fromPerson: boolean }[]): num
   return n;
 }
 
-export type RunOutcome = "done" | "continue" | "error";
+/** "slow": the round ran out of time and must be redone in a fresh request. */
+export type RunOutcome = "done" | "continue" | "slow" | "error";
 
 /**
  * Work on the latest question: run model rounds (each one streamed, booked
@@ -282,9 +305,20 @@ export async function runRounds(params: {
   model: string | null;
   emit: (event: AskEvent) => void;
   signal?: AbortSignal;
+  /** How many requests in a row ended with this round cut short (sent back by the browser). */
+  slow?: number;
 }): Promise<RunOutcome> {
   const { conversationId, workspaceId, plan, emit } = params;
   const startedAt = Date.now();
+  const slow = Math.max(0, Math.min(params.slow ?? 0, 10));
+  if (slow >= SLOW_GIVE_UP_AFTER) {
+    emit({
+      type: "error",
+      code: "failed",
+      message: "This one is taking Kavo too long to finish. Try asking about one page or one fix at a time.",
+    });
+    return "error";
+  }
   let anthropic: Anthropic;
   try {
     anthropic = getClient();
@@ -322,8 +356,14 @@ export async function runRounds(params: {
     const lastRound = round === MAX_TOOL_ROUNDS - 1;
 
     let message: Anthropic.Beta.Messages.BetaMessage;
+    // Stops this round cleanly before the function limit (see ROUND_HARD_DEADLINE_MS).
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), Math.max(1_000, ROUND_HARD_DEADLINE_MS - (Date.now() - startedAt)));
+    const roundSignal = params.signal ? AbortSignal.any([params.signal, deadline.signal]) : deadline.signal;
+    let roundChars = 0;
+    let stream: ReturnType<typeof anthropic.beta.messages.stream> | null = null;
     try {
-      const stream = anthropic.beta.messages.stream(
+      stream = anthropic.beta.messages.stream(
         {
           model,
           max_tokens: 32_000,
@@ -332,7 +372,8 @@ export async function runRounds(params: {
           // The last round has no tools, so Kavo must answer with what it has.
           ...(lastRound ? { tool_choice: { type: "none" as const } } : {}),
           thinking: { type: "adaptive" },
-          output_config: { effort: "medium" },
+          // After repeated cut-short rounds, think less so the round fits the time.
+          output_config: { effort: slow >= SLOW_LOWER_EFFORT_AFTER ? "low" : "medium" },
           // Caches the growing conversation, so each round pays full price
           // only for what is new.
           cache_control: { type: "ephemeral" },
@@ -343,12 +384,23 @@ export async function runRounds(params: {
             : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
           messages,
         },
-        { signal: params.signal },
+        { signal: roundSignal },
       );
-      stream.on("text", (delta) => emit({ type: "text", text: delta }));
+      stream.on("text", (delta: string) => {
+        roundChars += delta.length;
+        emit({ type: "text", text: delta });
+      });
       message = await stream.finalMessage();
     } catch (err) {
       if (params.signal?.aborted) return "error";
+      if (deadline.signal.aborted) {
+        // Out of time: the tokens used so far are still billed, so book them.
+        const partial = stream?.currentMessage;
+        if (partial) await bookUsage({ workspaceId, plan, message: partial, outcome: "unusable" }).catch(() => undefined);
+        if (roundChars > 0) emit({ type: "rewind", chars: roundChars });
+        emit({ type: "status", text: "Still working on it" });
+        return "slow";
+      }
       logger.error("ask: model call failed", {
         conversationId,
         status: err instanceof Anthropic.APIError ? err.status : undefined,
@@ -363,6 +415,8 @@ export async function runRounds(params: {
           : "Kavo could not finish that answer. Please try again.",
       });
       return "error";
+    } finally {
+      clearTimeout(timer);
     }
 
     const refused = message.stop_reason === "refusal";

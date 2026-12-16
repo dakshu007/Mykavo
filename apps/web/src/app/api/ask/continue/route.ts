@@ -10,7 +10,11 @@ import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/li
  */
 export const maxDuration = 60;
 
-const bodySchema = z.object({ conversationId: z.string().trim().min(1).max(64) });
+const bodySchema = z.object({
+  conversationId: z.string().trim().min(1).max(64),
+  /** Requests in a row that ended with the round cut short (the browser counts them). */
+  slow: z.number().int().min(0).max(10).optional(),
+});
 
 export async function POST(request: Request) {
   const viewer = await getAskViewer();
@@ -36,6 +40,7 @@ export async function POST(request: Request) {
       model: conversation.model,
       emit,
       signal,
+      slow: input.slow,
     }),
   );
 }
