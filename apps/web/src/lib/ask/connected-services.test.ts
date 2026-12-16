@@ -4,7 +4,7 @@ const create = vi.fn();
 vi.mock("@mykavo/database", () => ({
   prisma: { askProposal: { create: (a: unknown) => create(a) } },
 }));
-vi.mock("@/lib/ask/connections", () => ({ tokenFor: async () => null }));
+vi.mock("@/lib/ask/connections", () => ({ tokenFor: async () => null, credentialFor: async () => null }));
 
 import { identify, ProviderError, type FetchLike } from "@/lib/ask/providers";
 import { runProviderTool, safeRepoPath } from "@/lib/ask/provider-tools";

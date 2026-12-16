@@ -1,69 +1,52 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  ArrowUp,
-  Check,
-  Globe,
-  ChevronDown,
-  LayoutDashboard,
-  Loader2,
-  Lock,
-  Menu,
-  MessageSquare,
-  Plug,
-  Plus,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  TrendingDown,
-  X,
-} from "lucide-react";
-import { AskMarkdown } from "@/components/ask/ask-markdown";
-import { ProposalCard } from "@/components/ask/proposal-card";
+import { ArrowDown, Download, Menu, Pin, PinOff, Plus, RotateCcw } from "lucide-react";
 import { ConnectionsPanel } from "@/components/ask/connections-panel";
+import { Composer, type ModelInfo } from "@/components/ask/ask-composer";
+import { EmptyState } from "@/components/ask/ask-empty";
+import { ActionsMenu } from "@/components/ask/ask-menu";
+import { AssistantMessage, UserMessage, type AskErrorView, type AssistantView } from "@/components/ask/ask-message";
+import { PrintSheet, type PrintReport } from "@/components/ask/ask-print";
+import { isTypingTarget, ShortcutsDialog } from "@/components/ask/ask-shortcuts";
+import { AskSidebar, BetaPill, type QuotaView } from "@/components/ask/ask-sidebar";
 import type { ProposalView } from "@/lib/ask/proposals";
 import {
+  clearRecentSites,
   findConversation,
   loadConversations,
+  loadDraft,
+  loadRecentSites,
   removeConversation as removeLocal,
+  renameConversation,
   saveConversation,
+  saveDraft,
+  saveRecentSites,
+  setPinned,
+  type AnswerFeedback,
+  type LocalConversation,
   type LocalMessage,
 } from "@/lib/ask/local-store";
+import { applySlashCommand, SLASH_COMMANDS } from "@/lib/ask/ui-commands";
+import { conversationToMarkdown, downloadTextFile, exportFileName } from "@/lib/ask/ui-export";
+import { extractDomains, mergeRecentSites } from "@/lib/ask/ui-sites";
+import { dropLastTurn, lastUserIndex, questionFor, siteFor } from "@/lib/ask/ui-thread";
 import { track } from "@/lib/analytics";
 
 /**
  * Ask Kavo: the chat. A sidebar of past conversations, the thread, and one
  * composer. Answers stream in as Kavo writes them; while it inspects a site
- * the checks it runs appear above the answer. Long answers arrive over
+ * the checks it runs appear as a live timeline. Long answers arrive over
  * several requests (functions stop at 60s): the stream ends with
- * {type:"continue"} and this page asks for the rest straight away.
+ * {type:"continue"} and this page asks for the rest straight away. Stop
+ * (or Esc) aborts the request and keeps what was written so far.
+ *
+ * Everything the person keeps (conversations, pins, names, thumbs, recent
+ * sites, an unsent draft) lives in this browser only.
  */
 
-type ChatMessage =
-  | { role: "user"; text: string }
-  | {
-      role: "assistant";
-      text: string;
-      checks: string[];
-      proposals?: ProposalView[];
-      status?: string;
-      error?: AskErrorView | null;
-    };
-
-interface AskErrorView {
-  code: string;
-  message: string;
-}
-
-interface ConversationItem {
-  id: string;
-  title: string;
-  updatedAt: number;
-}
+type ChatMessage = { role: "user"; text: string } | AssistantView;
 
 /** A one-line sidebar title from the first question. */
 function titleOf(messages: ChatMessage[]): string {
@@ -72,32 +55,22 @@ function titleOf(messages: ChatMessage[]): string {
   return first.length <= 60 ? first : `${first.slice(0, 57).trimEnd()}...`;
 }
 
-/** What is kept on the device: text and checks, never in-progress status or errors. */
+/** What is kept on the device: text, checks and the person's thumbs, never in-progress status or errors. */
 function toLocal(messages: ChatMessage[]): LocalMessage[] {
   return messages
     .filter((m) => m.role === "user" || m.text.trim() !== "" || (m.proposals?.length ?? 0) > 0)
     .map((m) =>
       m.role === "user"
         ? { role: "user", text: m.text }
-        : { role: "assistant", text: m.text, checks: m.checks, ...(m.proposals?.length ? { proposals: m.proposals } : {}) },
+        : {
+            role: "assistant",
+            text: m.text,
+            checks: m.checks,
+            ...(m.proposals?.length ? { proposals: m.proposals } : {}),
+            ...(m.feedback ? { feedback: m.feedback } : {}),
+            ...(m.stopped ? { stopped: true } : {}),
+          },
     );
-}
-
-interface Quota {
-  kind: "lifetime" | "daily";
-  questions: number;
-}
-
-interface ModelOption {
-  id: string;
-  name: string;
-  blurb: string;
-}
-
-interface ModelInfo {
-  all: ModelOption[];
-  allowed: string[];
-  default: string;
 }
 
 /** Before the plan is known (signed out, or still loading): Sonnet, Opus shown locked. */
@@ -119,24 +92,33 @@ type StreamLine =
   | { type: "continue" }
   | { type: "error"; code: string; message: string };
 
-const SUGGESTIONS = [
-  { icon: Search, label: "Audit my homepage", prompt: "Audit my homepage and tell me what to fix first: " },
-  { icon: TrendingDown, label: "Why did my traffic drop?", prompt: "My website traffic dropped. What changed and what should I check? My site is " },
-  { icon: ShieldCheck, label: "Is Google blocked?", prompt: "Can Google crawl and index my site? Check robots.txt, noindex and canonicals on " },
-  { icon: Sparkles, label: "Check my tracking", prompt: "Are my analytics and tag manager tags installed correctly on " },
-];
+const AUDIT_COMMAND = SLASH_COMMANDS.find((c) => c.id === "audit")!;
+
+function prefersReducedMotion(): boolean {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
 
 export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initialQuestion: string | null }) {
-  const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [saved, setSaved] = useState<LocalConversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInputState] = useState("");
   const [busy, setBusy] = useState(false);
-  const [quota, setQuota] = useState<{ quota: Quota; left: number; plan: string } | null>(null);
+  const [quota, setQuota] = useState<QuotaView | null>(null);
   const [drawer, setDrawer] = useState(false);
   const [showConnections, setShowConnections] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [models, setModels] = useState<ModelInfo>(FALLBACK_MODELS);
   const [model, setModel] = useState<string>(FALLBACK_MODELS.default);
+  const [recentSites, setRecentSites] = useState<string[]>([]);
+  const [editingLast, setEditingLast] = useState(false);
+  const [report, setReport] = useState<PrintReport | null>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
   const modelTouched = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -146,19 +128,49 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const storageKey = useRef<string | null>(null);
   // A local chat whose expired server copy is being replaced by a new one.
   const replacing = useRef<string | null>(null);
+  // The request for the answer being written, so Stop can cancel it.
+  const abortRef = useRef<AbortController | null>(null);
+  // Follow the answer as it grows only while the reader is at the bottom.
+  const stick = useRef(true);
+  // Chats deleted while an answer was still arriving: never saved again.
+  const deleted = useRef(new Set<string>());
+  const draftRestored = useRef(false);
+  const noticeTimer = useRef<number | null>(null);
+
+  const announce = useCallback((text: string) => {
+    setNotice(text);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 2400);
+  }, []);
+
+  /** The composer's text, kept on this device until it is sent. */
+  const setInput = useCallback((value: string) => {
+    setInputState(value);
+    if (storageKey.current) saveDraft(storageKey.current, value);
+  }, []);
+
+  const focusComposer = useCallback(() => {
+    const el = textarea.current;
+    if (!el) return;
+    el.focus();
+    window.requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
+  }, []);
 
   const showLocal = useCallback(() => {
     if (!storageKey.current) return;
-    setConversations(loadConversations(storageKey.current).map((c) => ({ id: c.id, title: c.title, updatedAt: c.updatedAt })));
+    setSaved(loadConversations(storageKey.current));
+    setRecentSites(loadRecentSites(storageKey.current));
   }, []);
 
-  /** Save the conversation on this device once an answer has finished. */
+  /** Save the conversation on this device. `touch` moves it to the top as just used. */
   const persist = useCallback(
-    (id: string | null, all: ChatMessage[]) => {
-      if (!storageKey.current || !id || all.length === 0) return;
+    (id: string | null, all: ChatMessage[], touch = true) => {
+      const key = storageKey.current;
+      if (!key || !id || all.length === 0 || deleted.current.has(id)) return;
+      const existing = touch ? null : findConversation(key, id);
       saveConversation(
-        storageKey.current,
-        { id, title: titleOf(all), model, updatedAt: Date.now(), messages: toLocal(all) },
+        key,
+        { id, title: titleOf(all), model, updatedAt: existing?.updatedAt ?? Date.now(), messages: toLocal(all) },
         replacing.current,
       );
       replacing.current = null;
@@ -174,13 +186,18 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       if (!res.ok) return;
       const data = (await res.json()) as {
         storageKey: string;
-        quota: Quota;
+        quota: QuotaView["quota"];
         questionsLeft: number;
         plan: string;
         models: ModelInfo;
       };
       storageKey.current = data.storageKey;
       showLocal();
+      if (!draftRestored.current) {
+        draftRestored.current = true;
+        const draft = initialQuestion ? "" : loadDraft(data.storageKey);
+        if (draft) setInputState((prev) => prev || draft);
+      }
       setQuota({ quota: data.quota, left: data.questionsLeft, plan: data.plan });
       setModels(data.models);
       // The plan's default, until the person picks one themselves.
@@ -188,26 +205,36 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     } catch {
       // offline: the sidebar just stays as it was
     }
-  }, [signedIn, showLocal]);
+  }, [signedIn, showLocal, initialQuestion]);
 
   // Follow the answer as it grows, unless the reader scrolled up.
   useEffect(() => {
     const el = scroller.current;
-    if (!el) return;
-    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 160;
-    if (nearBottom) el.scrollTop = el.scrollHeight;
+    if (el && stick.current && messages.length > 0) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
-  const patchLast = useCallback(
-    (fn: (m: Extract<ChatMessage, { role: "assistant" }>) => Extract<ChatMessage, { role: "assistant" }>) => {
-      setMessages((prev) => {
-        const last = prev[prev.length - 1];
-        if (!last || last.role !== "assistant") return prev;
-        return [...prev.slice(0, -1), fn(last)];
-      });
-    },
-    [],
-  );
+  const onScroll = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+    stick.current = near;
+    setAtBottom(near);
+  }, []);
+
+  const scrollToLatest = useCallback(() => {
+    const el = scroller.current;
+    if (!el) return;
+    stick.current = true;
+    el.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, []);
+
+  const patchLast = useCallback((fn: (m: AssistantView) => AssistantView) => {
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      if (!last || last.role !== "assistant") return prev;
+      return [...prev.slice(0, -1), fn(last)];
+    });
+  }, []);
 
   /** Read one streamed response. Returns the conversation id and whether more is coming. */
   const readStream = useCallback(
@@ -275,14 +302,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     [patchLast],
   );
 
-  /** Keep asking for the rest of a long answer until it is complete. */
+  /** Keep asking for the rest of a long answer until it is complete (or the person stops it). */
   const continueAnswer = useCallback(
-    async (id: string) => {
+    async (id: string, signal: AbortSignal) => {
       for (let i = 0; i < 6; i++) {
+        if (signal.aborted) return;
         const res = await fetch("/api/ask/continue", {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ conversationId: id }),
+          signal,
         });
         if (!res.ok) {
           patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Kavo lost the thread. Ask again." } }));
@@ -295,8 +324,22 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     [patchLast, readStream],
   );
 
+  /** Remember the sites named in a question, for "Audit again". */
+  const rememberSites = useCallback((question: string) => {
+    const key = storageKey.current;
+    const found = extractDomains(question);
+    if (!key || found.length === 0) return;
+    const next = mergeRecentSites(loadRecentSites(key), found);
+    saveRecentSites(key, next);
+    setRecentSites(next);
+  }, []);
+
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
+
   const send = useCallback(
-    async (question: string) => {
+    async (question: string, opts?: { replaceLast?: boolean }) => {
       const q = question.trim();
       if (!q || busy) return;
       if (!signedIn) {
@@ -304,22 +347,32 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         router.push(`/signup?next=${encodeURIComponent(`/ask?q=${encodeURIComponent(q)}`)}`);
         return;
       }
+      // Retry, or a sent edit: the last question and its answer make way for the new one.
+      const replacing = opts?.replaceLast ?? editingLast;
+      const base = replacing ? dropLastTurn(messages) : messages;
+      const controller = new AbortController();
+      abortRef.current = controller;
+      stick.current = true;
       setBusy(true);
       setInput("");
-      setMessages((prev) => [...prev, { role: "user", text: q }, { role: "assistant", text: "", checks: [], status: "Thinking" }]);
+      setEditingLast(false);
+      setMessages([...base, { role: "user", text: q }, { role: "assistant", text: "", checks: [], status: "Thinking" }]);
+      rememberSites(q);
       track("ask_kavo_question", { first: conversationId ? 0 : 1 });
       try {
         const res = await fetch("/api/ask/chat", {
           method: "POST",
           headers: { "content-type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             question: q,
             ...(models.allowed.includes(model) ? { model } : {}),
             ...(conversationId
               ? {
                   conversationId,
+                  ...(replacing ? { replaceLastTurn: true } : {}),
                   // Used only if the server's 24-hour copy has expired.
-                  history: toLocal(messages).map((m) => ({ role: m.role, text: m.text.slice(0, 20_000) })),
+                  history: toLocal(base).map((m) => ({ role: m.role, text: m.text.slice(0, 20_000) })),
                 }
               : {}),
           }),
@@ -337,10 +390,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           return;
         }
         const { id, more } = await readStream(res);
-        if (more && (id ?? conversationId)) await continueAnswer((id ?? conversationId)!);
+        const cid = id ?? conversationId;
+        if (more && cid) await continueAnswer(cid, controller.signal);
       } catch {
-        patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
+        if (controller.signal.aborted) patchLast((m) => ({ ...m, status: undefined, stopped: true }));
+        else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
       } finally {
+        abortRef.current = null;
         setBusy(false);
         // Read the settled messages and the final id, then save them on this device.
         setConversationId((currentId) => {
@@ -353,12 +409,32 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         void refreshSidebar();
       }
     },
-    [busy, signedIn, conversationId, messages, readStream, continueAnswer, patchLast, refreshSidebar, router, model, models, persist],
+    [
+      busy,
+      signedIn,
+      editingLast,
+      conversationId,
+      messages,
+      readStream,
+      continueAnswer,
+      patchLast,
+      refreshSidebar,
+      router,
+      model,
+      models,
+      persist,
+      setInput,
+      rememberSites,
+    ],
   );
 
   const openConversation = useCallback(
     async (id: string) => {
+      if (busy) return;
       setDrawer(false);
+      setEditingLast(false);
+      stick.current = true;
+      setAtBottom(true);
       const local = storageKey.current ? findConversation(storageKey.current, id) : null;
       setConversationId(id);
       setMessages(local ? local.messages.map((m) => (m.role === "user" ? m : { ...m })) : []);
@@ -372,11 +448,17 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         const data = (await res.json()) as { messages: ChatMessage[]; pending: boolean };
         if (!local) setMessages(data.messages);
         if (data.pending) {
+          const controller = new AbortController();
+          abortRef.current = controller;
           setBusy(true);
           setMessages((prev) => [...prev, { role: "assistant", text: "", checks: [], status: "Still working on it" }]);
           try {
-            await continueAnswer(id);
+            await continueAnswer(id, controller.signal);
+          } catch {
+            if (controller.signal.aborted) patchLast((m) => ({ ...m, status: undefined, stopped: true }));
+            else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
           } finally {
+            abortRef.current = null;
             setBusy(false);
             setMessages((all) => {
               persist(id, all);
@@ -388,7 +470,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         // offline: the local copy is shown as it is
       }
     },
-    [continueAnswer, models, persist],
+    [busy, continueAnswer, models, persist, patchLast],
   );
 
   const newChat = useCallback(() => {
@@ -396,21 +478,118 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     setConversationId(null);
     setMessages([]);
     setDrawer(false);
+    setEditingLast(false);
+    stick.current = true;
+    setAtBottom(true);
     window.history.replaceState(null, "", "/ask");
     textarea.current?.focus();
   }, [busy]);
 
   const removeConversation = useCallback(
     async (id: string) => {
-      if (!window.confirm("Delete this conversation?")) return;
       if (storageKey.current) removeLocal(storageKey.current, id);
+      if (id === conversationId) {
+        if (busy) {
+          deleted.current.add(id);
+          stop();
+        }
+        setConversationId(null);
+        setMessages([]);
+        setEditingLast(false);
+        window.history.replaceState(null, "", "/ask");
+      }
+      showLocal();
+      announce("Conversation deleted.");
       // The server copy may already have expired; a 404 is fine.
       await fetch(`/api/ask/conversations/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined);
-      if (id === conversationId) newChat();
+    },
+    [busy, conversationId, showLocal, stop, announce],
+  );
+
+  const pinConversation = useCallback(
+    (id: string, pinned: boolean) => {
+      if (!storageKey.current) return;
+      setPinned(storageKey.current, id, pinned);
+      showLocal();
+      announce(pinned ? "Pinned to the top." : "Unpinned.");
+    },
+    [showLocal, announce],
+  );
+
+  const renameSaved = useCallback(
+    (id: string, title: string) => {
+      if (!storageKey.current) return;
+      renameConversation(storageKey.current, id, title);
       showLocal();
     },
-    [conversationId, newChat, showLocal],
+    [showLocal],
   );
+
+  const exportConversation = useCallback(
+    (id: string) => {
+      const local = storageKey.current ? findConversation(storageKey.current, id) : null;
+      const current =
+        id === conversationId && messages.length > 0
+          ? { title: local?.title ?? titleOf(messages), updatedAt: Date.now(), messages: toLocal(messages) }
+          : null;
+      const conversation = current ?? local;
+      if (!conversation) return;
+      const ok = downloadTextFile(exportFileName(conversation.title, conversation.updatedAt), conversationToMarkdown(conversation));
+      announce(ok ? "Exported as Markdown." : "Your browser blocked the download.");
+    },
+    [conversationId, messages, announce],
+  );
+
+  const retry = useCallback(() => {
+    const i = lastUserIndex(messages);
+    if (i >= 0) void send(messages[i].text, { replaceLast: true });
+  }, [messages, send]);
+
+  const editLast = useCallback(() => {
+    if (busy) return;
+    const i = lastUserIndex(messages);
+    if (i < 0) return;
+    setInput(messages[i].text);
+    setEditingLast(true);
+    focusComposer();
+  }, [busy, messages, setInput, focusComposer]);
+
+  const cancelEdit = useCallback(() => {
+    setEditingLast(false);
+    setInput("");
+  }, [setInput]);
+
+  const setFeedback = useCallback(
+    (index: number, value: AnswerFeedback | undefined) => {
+      const apply = (list: ChatMessage[]) =>
+        list.map((m, i) => (i === index && m.role === "assistant" ? { ...m, feedback: value } : m));
+      setMessages(apply);
+      // While an answer is arriving, the save at its end includes this.
+      if (!busy) persist(conversationId, apply(messages), false);
+      if (value) announce(value === "up" ? "Thanks for the feedback." : "Thanks. Noted on this device.");
+    },
+    [busy, conversationId, messages, persist, announce],
+  );
+
+  const openReport = useCallback(
+    (index: number) => {
+      const m = messages[index];
+      if (!m || m.role !== "assistant" || !m.text) return;
+      setReport({ question: questionFor(messages, index), answer: m.text, checks: m.checks, site: siteFor(messages, index) });
+    },
+    [messages],
+  );
+  const closeReport = useCallback(() => setReport(null), []);
+
+  const onModel = useCallback((m: string) => {
+    modelTouched.current = true;
+    setModel(m);
+  }, []);
+
+  const clearSites = useCallback(() => {
+    if (storageKey.current) clearRecentSites(storageKey.current);
+    setRecentSites([]);
+  }, []);
 
   // First load: the sidebar, a conversation from ?c=, or a question carried through sign-up (?q=).
   useEffect(() => {
@@ -422,7 +601,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       else if (initialQuestion && signedIn && !autoSent.current) {
         autoSent.current = true;
         void send(initialQuestion);
-      } else if (initialQuestion) setInput(initialQuestion);
+      } else if (initialQuestion) setInputState(initialQuestion);
       if (!c) void refreshSidebar();
     }, 0);
     return () => window.clearTimeout(timer);
@@ -430,252 +609,201 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, "?" lists shortcuts.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || showConnections || showShortcuts) return;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        newChat();
+        return;
+      }
+      if (e.key === "Escape" && busy) {
+        e.preventDefault();
+        stop();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || isTypingTarget(e.target)) return;
+      if (e.key === "/") {
+        e.preventDefault();
+        focusComposer();
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShowShortcuts(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts]);
+
   const empty = messages.length === 0;
+  const lastUser = lastUserIndex(messages);
+  const current = conversationId ? saved.find((c) => c.id === conversationId) : undefined;
+  const threadTitle = current?.title ?? titleOf(messages);
+  const site = recentSites[0] ?? null;
+
+  const composer = (big: boolean) => (
+    <Composer
+      value={input}
+      onChange={setInput}
+      onSend={() => void send(input)}
+      onStop={stop}
+      onEditLast={empty ? undefined : editLast}
+      onCancelEdit={cancelEdit}
+      editing={editingLast}
+      busy={busy}
+      big={big}
+      textareaRef={textarea}
+      models={models}
+      model={model}
+      onModel={onModel}
+      site={site}
+      placeholder={big ? "Paste your website, e.g. yourstore.com, or ask anything..." : "Ask a follow-up, or paste another page..."}
+    />
+  );
 
   return (
-    <div className="flex h-svh bg-[#FBFAF3] text-[#151515]">
+    <div className="ask-app flex h-svh bg-[#FBFAF3] text-[#151515]">
       {showConnections ? <ConnectionsPanel onClose={() => setShowConnections(false)} /> : null}
-      {/* Sidebar */}
-      <aside
-        className={`${drawer ? "fixed inset-0 z-40 flex" : "hidden"} w-full flex-col border-r border-[#151515]/10 bg-[#F3F1E6] md:static md:flex md:w-[280px] md:shrink-0`}
-      >
-        <div className="flex items-center justify-between px-4 pb-2 pt-4">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight" prefetch={false}>
-            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-[#151515] text-[#FFD400]">
-              <Sparkles className="size-4" aria-hidden />
-            </span>
-            Ask Kavo
-            <BetaPill />
-          </Link>
-          <button type="button" className="rounded-md p-1.5 md:hidden" onClick={() => setDrawer(false)} aria-label="Close">
-            <X className="size-5" aria-hidden />
-          </button>
-        </div>
-        <div className="px-3 pt-2">
-          <button
-            type="button"
-            onClick={newChat}
-            className="flex w-full items-center gap-2 rounded-xl border border-[#151515] bg-white px-3 py-2.5 text-[14px] font-semibold shadow-[2px_2px_0_#151515] transition hover:-translate-y-px"
-          >
-            <Plus className="size-4" aria-hidden /> New conversation
-          </button>
-        </div>
-        <nav className="mt-4 min-h-0 flex-1 overflow-y-auto px-2" aria-label="Conversations">
-          {signedIn && conversations.length === 0 ? (
-            <p className="px-3 py-2 text-[13px] text-[#6B6B60]">Your conversations will appear here.</p>
-          ) : null}
-          {signedIn ? (
-            <p className="px-3 pb-2 text-[11.5px] leading-4 text-[#9C9E93]">
-              Saved privately on this device. Kavo keeps a working copy for 24 hours, then deletes it.
-            </p>
-          ) : null}
-          {!signedIn ? (
-            <div className="mx-1 rounded-xl border border-[#151515]/10 bg-white p-4 text-[13px] leading-5 text-[#6B6B60]">
-              <p className="font-semibold text-[#151515]">Your first audit is free.</p>
-              <p className="mt-1">Sign up to ask Kavo about your site and keep your conversations.</p>
-              <div className="mt-3 flex gap-2">
-                <Link
-                  href="/signup?next=%2Fask"
-                  prefetch={false}
-                  rel="nofollow"
-                  className="rounded-lg bg-[#151515] px-3 py-1.5 font-semibold text-[#FFD400]"
-                >
-                  Start free
-                </Link>
-                <Link href="/login?next=%2Fask" prefetch={false} rel="nofollow" className="rounded-lg px-3 py-1.5 font-semibold text-[#151515]">
-                  Log in
-                </Link>
-              </div>
-            </div>
-          ) : null}
-          {conversations.map((c) => (
-            <div
-              key={c.id}
-              className={`group flex items-center rounded-lg ${c.id === conversationId ? "bg-white shadow-sm" : "hover:bg-white/60"}`}
-            >
-              <button
-                type="button"
-                onClick={() => void openConversation(c.id)}
-                className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-[13.5px]"
-              >
-                <MessageSquare className="size-3.5 shrink-0 text-[#9C9E93]" aria-hidden />
-                <span className="truncate">{c.title}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => void removeConversation(c.id)}
-                className="mr-1 rounded p-1 text-[#9C9E93] opacity-0 transition hover:text-[#B42318] group-hover:opacity-100"
-                aria-label={`Delete ${c.title}`}
-              >
-                <Trash2 className="size-3.5" aria-hidden />
-              </button>
-            </div>
-          ))}
-        </nav>
-        <div className="border-t border-[#151515]/10 p-3 text-[12.5px] text-[#6B6B60]">
-          {quota ? (
-            <p className="mb-2">
-              <span className="font-semibold text-[#151515]">{quota.left}</span>{" "}
-              {quota.quota.kind === "daily" ? "questions left today" : "free questions left"}
-            </p>
-          ) : null}
-          {quota && quota.plan === "free" ? (
-            <Link
-              href="/pricing"
-              prefetch={false}
-              className="mb-2 flex items-center justify-center rounded-lg bg-[#FFD400] px-3 py-2 text-[13px] font-semibold text-[#151515]"
-            >
-              Upgrade for more answers
-            </Link>
-          ) : null}
-          {signedIn ? (
-            <button
-              type="button"
-              onClick={() => setShowConnections(true)}
-              className="mb-2 flex items-center gap-1.5 hover:text-[#151515]"
-            >
-              <Plug className="size-3.5" aria-hidden /> Connections
-              <BetaPill />
-            </button>
-          ) : null}
-          <Link href="/dashboard" prefetch={false} className="flex items-center gap-1.5 hover:text-[#151515]">
-            <LayoutDashboard className="size-3.5" aria-hidden /> MyKavo dashboard
-          </Link>
-        </div>
-      </aside>
+      {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
+      {report ? <PrintSheet report={report} onDone={closeReport} /> : null}
+
+      <AskSidebar
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        signedIn={signedIn}
+        conversations={saved}
+        activeId={conversationId}
+        onOpen={(id) => void openConversation(id)}
+        onNew={newChat}
+        onPin={pinConversation}
+        onRename={renameSaved}
+        onDelete={(id) => void removeConversation(id)}
+        onExport={exportConversation}
+        onConnections={() => setShowConnections(true)}
+        onShortcuts={() => setShowShortcuts(true)}
+        quota={quota}
+      />
 
       {/* Thread */}
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b border-[#151515]/10 px-4 py-3 md:hidden">
-          <button type="button" onClick={() => setDrawer(true)} className="rounded-md p-1.5" aria-label="Conversations">
+        <header
+          className={`${empty ? "md:hidden" : ""} flex min-h-[52px] items-center gap-1.5 border-b border-[#151515]/10 px-3 py-2 md:px-5`}
+        >
+          <button type="button" onClick={() => setDrawer(true)} className="rounded-md p-1.5 md:hidden" aria-label="Conversations">
             <Menu className="size-5" aria-hidden />
           </button>
-          <span className="flex items-center gap-1.5 font-semibold">
-            Ask Kavo <BetaPill />
-          </span>
-          <button type="button" onClick={newChat} className="ml-auto rounded-md p-1.5" aria-label="New conversation">
-            <Plus className="size-5" aria-hidden />
-          </button>
+          {empty ? (
+            <span className="flex items-center gap-1.5 font-semibold">
+              Ask Kavo <BetaPill />
+            </span>
+          ) : (
+            <h1 className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
+              {current?.pinned ? <Pin className="size-3.5 shrink-0" aria-label="Pinned" /> : null}
+              <span className="truncate">{threadTitle}</span>
+            </h1>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            {!empty && current ? (
+              <ActionsMenu
+                label="Conversation options"
+                actions={[
+                  {
+                    label: current.pinned ? "Unpin" : "Pin to top",
+                    icon: current.pinned ? PinOff : Pin,
+                    onSelect: () => pinConversation(current.id, !current.pinned),
+                  },
+                  { label: "Export as Markdown", icon: Download, onSelect: () => exportConversation(current.id) },
+                ]}
+              />
+            ) : null}
+            <button
+              type="button"
+              onClick={newChat}
+              disabled={busy}
+              className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-[13px] font-semibold hover:bg-[#151515]/5 disabled:opacity-40 md:px-2.5"
+              aria-label="New conversation"
+            >
+              <Plus className="size-5 md:size-4" aria-hidden />
+              <span className="hidden md:inline">New</span>
+            </button>
+          </div>
         </header>
 
-        <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" data-lenis-prevent>
-          {empty ? (
-            <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-5 py-12">
-              <div className="mx-auto mb-6 inline-flex items-center gap-2 rounded-full border border-[#151515]/15 bg-white px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#6B6B60]">
-                <span className="size-1.5 rounded-full bg-[#12B76A]" aria-hidden /> Your website&apos;s AI engineer
-              </div>
-              <h1 className="text-center text-[34px] font-semibold leading-[1.1] tracking-tight sm:text-[46px]">
-                What can Kavo fix on
-                <br />
-                <span className="relative inline-block">
-                  <span aria-hidden className="absolute inset-x-[-4px] bottom-[8%] top-[18%] -rotate-1 rounded-md bg-[#FFD400]" />
-                  <span className="relative">your website today?</span>
-                </span>
-              </h1>
-              <p className="mx-auto mt-4 max-w-xl text-center text-[15.5px] leading-7 text-[#6B6B60]">
-                Paste your site. Kavo audits it live, shows you exactly what&apos;s broken with the evidence, and writes
-                the fix. Then ask it anything.
-              </p>
-              <Composer
-                value={input}
-                onChange={setInput}
-                onSend={() => void send(input)}
-                busy={busy}
-                big
-                textareaRef={textarea}
-                models={models}
-                model={model}
-                onModel={(m) => {
-                  modelTouched.current = true;
-                  setModel(m);
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" data-lenis-prevent>
+            {empty ? (
+              <EmptyState
+                composer={composer(true)}
+                recentSites={recentSites}
+                signedIn={signedIn}
+                onPrompt={(prompt) => {
+                  setInput(site && prompt.endsWith(" ") ? `${prompt}${site}` : prompt);
+                  focusComposer();
                 }}
-                placeholder="Paste your website, e.g. yourstore.com, or ask anything..."
+                onSite={(s) => {
+                  setInput(applySlashCommand(AUDIT_COMMAND, s));
+                  focusComposer();
+                }}
+                onClearSites={clearSites}
+                onConnections={() => setShowConnections(true)}
               />
-              <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                {SUGGESTIONS.map((s) => (
-                  <button
-                    key={s.label}
-                    type="button"
-                    onClick={() => {
-                      setInput(s.prompt);
-                      textarea.current?.focus();
-                    }}
-                    className="flex items-center gap-2.5 rounded-xl border border-[#151515]/10 bg-white px-3.5 py-3 text-left text-[14px] transition hover:border-[#151515]/30 hover:shadow-sm"
-                  >
-                    <s.icon className="size-4 shrink-0 text-[#6B6B60]" aria-hidden />
-                    {s.label}
-                  </button>
-                ))}
+            ) : (
+              <div className="mx-auto max-w-3xl px-4 pb-8 pt-4 sm:px-5 sm:pt-6">
+                {messages.map((m, i) =>
+                  m.role === "user" ? (
+                    <UserMessage key={i} text={m.text} onEdit={i === lastUser && !busy ? editLast : undefined} />
+                  ) : (
+                    <AssistantMessage
+                      key={i}
+                      message={m}
+                      isLast={i === messages.length - 1}
+                      thinking={busy && i === messages.length - 1}
+                      streaming={busy && i === messages.length - 1 && Boolean(m.text) && !m.error}
+                      onAsk={(q) => void send(q)}
+                      onRetry={!busy && lastUser >= 0 && i === messages.length - 1 ? retry : undefined}
+                      onFeedback={(v) => setFeedback(i, v)}
+                      onReport={() => openReport(i)}
+                    />
+                  ),
+                )}
               </div>
-              <p className="mt-8 flex items-center justify-center gap-1.5 text-center text-[12.5px] text-[#9C9E93]">
-                <Globe className="size-3.5" aria-hidden /> Kavo checks public pages only and never logs in to your site.
-              </p>
-            </div>
-          ) : (
-            <div className="mx-auto max-w-3xl px-5 pb-8 pt-6">
-              {messages.map((m, i) =>
-                m.role === "user" ? (
-                  <div key={i} className="my-5 flex justify-end">
-                    <div className="max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-[#151515] px-4 py-2.5 text-[15px] leading-6 text-white">
-                      {m.text}
-                    </div>
-                  </div>
-                ) : (
-                  <div key={i} className="my-5 flex gap-3">
-                    <span className="mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#151515] text-[#FFD400]">
-                      <Sparkles className="size-3.5" aria-hidden />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      {m.checks.length > 0 ? (
-                        <ul className="mb-2 flex flex-wrap gap-1.5">
-                          {m.checks.map((c) => (
-                            <li
-                              key={c}
-                              className="inline-flex items-center gap-1 rounded-full border border-[#151515]/10 bg-white px-2.5 py-0.5 text-[12px] text-[#6B6B60]"
-                            >
-                              <Check className="size-3 text-[#12B76A]" aria-hidden /> {c}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : null}
-                      {m.text ? <AskMarkdown text={m.text} /> : null}
-                      {m.proposals?.map((p) => (
-                        <ProposalCard key={p.id} initial={p} onAsk={(q) => void send(q)} />
-                      ))}
-                      {m.status ? (
-                        <p className="mt-2 flex items-center gap-2 text-[13.5px] text-[#6B6B60]" aria-live="polite">
-                          <Loader2 className="size-3.5 animate-spin" aria-hidden /> {m.status}...
-                        </p>
-                      ) : null}
-                      {m.error ? <ErrorCard error={m.error} /> : null}
-                      {i === messages.length - 1 && !busy && !m.status && !m.error && m.text ? (
-                        <FollowUps onPick={(q) => void send(q)} />
-                      ) : null}
-                    </div>
-                  </div>
-                ),
-              )}
-            </div>
-          )}
+            )}
+          </div>
+          {!empty && !atBottom ? (
+            <button
+              type="button"
+              onClick={scrollToLatest}
+              className="ask-pop absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#151515] bg-white px-3.5 py-1.5 text-[12.5px] font-semibold shadow-[2px_2px_0_#151515] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515]"
+            >
+              <ArrowDown className="size-3.5" aria-hidden />
+              {busy ? "Kavo is writing" : "Jump to latest"}
+            </button>
+          ) : null}
         </div>
 
         {!empty ? (
-          <div className="border-t border-[#151515]/10 bg-[#FBFAF3] px-4 pb-4 pt-3">
+          <div className="border-t border-[#151515]/10 bg-[#FBFAF3] px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
             <div className="mx-auto max-w-3xl">
-              <Composer
-                value={input}
-                onChange={setInput}
-                onSend={() => void send(input)}
-                busy={busy}
-                textareaRef={textarea}
-                models={models}
-                model={model}
-                onModel={(m) => {
-                  modelTouched.current = true;
-                  setModel(m);
-                }}
-                placeholder="Ask a follow-up, or paste another page..."
-              />
+              {!busy && !input && !editingLast && recentSites.length > 0 ? (
+                <div className="ask-chips mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <span className="shrink-0 text-[11.5px] text-[#9C9E93]">Audit again:</span>
+                  {recentSites.slice(0, 4).map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      onClick={() => {
+                        setInput(`Audit ${s} again and tell me what changed since the last check.`);
+                        focusComposer();
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#151515]/15 bg-white px-2.5 py-1 text-[12px] font-medium text-[#3D3D36] transition hover:border-[#151515] hover:text-[#151515]"
+                    >
+                      <RotateCcw className="size-3" aria-hidden /> {s}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+              {composer(false)}
               <p className="mt-2 text-center text-[11.5px] text-[#9C9E93]">
                 Kavo can make mistakes. Check important changes before you apply them.
               </p>
@@ -683,222 +811,17 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           </div>
         ) : null}
       </main>
-    </div>
-  );
-}
 
-function Composer({
-  value,
-  onChange,
-  onSend,
-  busy,
-  big = false,
-  placeholder,
-  textareaRef,
-  models,
-  model,
-  onModel,
-}: {
-  models: ModelInfo;
-  model: string;
-  onModel: (id: string) => void;
-  value: string;
-  onChange: (v: string) => void;
-  onSend: () => void;
-  busy: boolean;
-  big?: boolean;
-  placeholder: string;
-  textareaRef: React.RefObject<HTMLTextAreaElement | null>;
-}) {
-  // Grow with the text, up to a limit.
-  useEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 220)}px`;
-  }, [value, textareaRef]);
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSend();
-      }}
-      className={`${big ? "mt-8" : ""} flex items-end gap-2 rounded-2xl border border-[#151515] bg-white p-2 pl-4 shadow-[3px_3px_0_#151515] focus-within:shadow-[3px_3px_0_#FFD400,3px_3px_0_1px_#151515]`}
-    >
-      <label htmlFor="ask-kavo-input" className="sr-only">
-        Ask Kavo
-      </label>
-      <textarea
-        id="ask-kavo-input"
-        ref={textareaRef}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            onSend();
-          }
-        }}
-        rows={1}
-        maxLength={4000}
-        placeholder={placeholder}
-        className={`${big ? "py-3 text-[16px]" : "py-2 text-[15px]"} max-h-[220px] min-w-0 flex-1 resize-none bg-transparent leading-6 outline-none placeholder:text-[#9C9E93]`}
-      />
-      <ModelPicker models={models} model={model} onModel={onModel} />
-      <button
-        type="submit"
-        disabled={busy || !value.trim()}
-        className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#151515] text-[#FFD400] transition disabled:opacity-30"
-        aria-label="Send"
-      >
-        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ArrowUp className="size-4" aria-hidden />}
-      </button>
-    </form>
-  );
-}
-
-function BetaPill() {
-  return (
-    <span className="rounded-full border border-[#151515]/20 bg-[#FFF3B0] px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#151515]">
-      Beta
-    </span>
-  );
-}
-
-/** One-click next steps under Kavo's latest answer. */
-const FOLLOW_UPS = [
-  {
-    label: "Check my fix",
-    question: "I've applied the fixes. Check the page again now and tell me which issues are fixed and which still need work.",
-  },
-  {
-    label: "Explain it for my client",
-    question:
-      "Rewrite your findings as a short, friendly note I can send to my client: no jargon, what was wrong, why it matters for their business, and what we're doing about it.",
-  },
-  {
-    label: "What should I fix first?",
-    question: "Give me a prioritised to-do list from this conversation: the single most important fix first, with how long each will take.",
-  },
-];
-
-function FollowUps({ onPick }: { onPick: (question: string) => void }) {
-  return (
-    <div className="mt-4 flex flex-wrap gap-2">
-      {FOLLOW_UPS.map((f) => (
-        <button
-          key={f.label}
-          type="button"
-          onClick={() => onPick(f.question)}
-          className="rounded-full border border-[#151515]/15 bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#3D3D36] transition hover:border-[#151515]/40 hover:text-[#151515]"
+      <p className="sr-only" role="status" aria-live="polite">
+        {notice ?? ""}
+      </p>
+      {notice ? (
+        <div
+          aria-hidden
+          className="ask-pop pointer-events-none fixed left-1/2 top-3 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-[#151515] px-4 py-2 text-[13px] font-medium text-white shadow-[2px_2px_0_#FFD400]"
         >
-          {f.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Opus 5.5 or Sonnet 5.5. Models the plan doesn't include stay visible with
- * a lock and lead to pricing: the picker doubles as the upgrade prompt.
- */
-function ModelPicker({ models, model, onModel }: { models: ModelInfo; model: string; onModel: (id: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  const current = models.all.find((m) => m.id === model) ?? models.all.find((m) => m.id === models.default);
-
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [open]);
-
-  return (
-    <div ref={box} className="relative shrink-0 self-end">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        className="inline-flex h-10 items-center gap-1 rounded-xl px-2.5 text-[12.5px] font-semibold text-[#3D3D36] transition hover:bg-[#151515]/5"
-      >
-        {current?.name ?? "Model"}
-        <ChevronDown className="size-3.5 opacity-60" aria-hidden />
-      </button>
-      {open ? (
-        <ul
-          role="listbox"
-          aria-label="Model"
-          className="absolute bottom-12 right-0 z-30 w-60 overflow-hidden rounded-xl border border-[#151515] bg-white p-1 shadow-[3px_3px_0_#151515]"
-        >
-          {models.all.map((m) => {
-            const allowed = models.allowed.includes(m.id);
-            const selected = m.id === model;
-            return (
-              <li key={m.id} role="option" aria-selected={selected} aria-disabled={!allowed}>
-                {allowed ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onModel(m.id);
-                      setOpen(false);
-                    }}
-                    className={`flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left ${selected ? "bg-[#FFF3B0]" : "hover:bg-[#F3F1E6]"}`}
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13.5px] font-semibold">{m.name}</span>
-                      <span className="block text-[12px] text-[#6B6B60]">{m.blurb}</span>
-                    </span>
-                    {selected ? <Check className="mt-0.5 size-4" aria-hidden /> : null}
-                  </button>
-                ) : (
-                  <Link
-                    href="/pricing"
-                    prefetch={false}
-                    className="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left opacity-80 hover:bg-[#F3F1E6]"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-[13.5px] font-semibold">
-                        {m.name}
-                        <span className="rounded-full bg-[#FFD400] px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#151515]">
-                          Pro
-                        </span>
-                      </span>
-                      <span className="block text-[12px] text-[#6B6B60]">{m.blurb}. Upgrade to unlock.</span>
-                    </span>
-                    <Lock className="mt-0.5 size-3.5 text-[#9C9E93]" aria-hidden />
-                  </Link>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
-function ErrorCard({ error }: { error: AskErrorView }) {
-  const upgrade = error.code === "quota" || error.code === "model_locked";
-  return (
-    <div
-      className={`mt-3 rounded-xl border px-4 py-3 text-[14px] ${upgrade ? "border-[#151515] bg-[#FFF8D6]" : "border-[#F04438]/30 bg-[#FFF1F0] text-[#7A271A]"}`}
-      role="alert"
-    >
-      <p>{error.message}</p>
-      {upgrade ? (
-        <Link
-          href="/pricing"
-          prefetch={false}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#151515] px-4 py-1.5 text-[13px] font-semibold text-[#FFD400]"
-        >
-          See plans
-        </Link>
+          {notice}
+        </div>
       ) : null}
     </div>
   );

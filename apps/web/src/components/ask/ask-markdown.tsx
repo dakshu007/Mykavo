@@ -15,9 +15,17 @@ import { Check, Copy } from "lucide-react";
 function CodeBlock({ children }: { children: React.ReactNode }) {
   const [copied, setCopied] = useState(false);
   const text = extractText(children);
+  const language = languageOf(children);
   return (
     <div className="group relative my-4">
-      <pre className="overflow-x-auto rounded-xl border border-[#151515]/10 bg-[#151515] p-4 text-[13px] leading-6 text-[#E9EBDF]">
+      {language ? (
+        <span className="pointer-events-none absolute left-4 top-2 font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#9C9E93]">
+          {language}
+        </span>
+      ) : null}
+      <pre
+        className={`overflow-x-auto rounded-xl border border-[#151515]/10 bg-[#151515] p-4 text-[13px] leading-6 text-[#E9EBDF] ${language ? "pt-8" : ""}`}
+      >
         {children}
       </pre>
       <button
@@ -39,6 +47,19 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
       </button>
     </div>
   );
+}
+
+/** "html" from the code element's "language-html" class, if it has one. */
+function languageOf(node: React.ReactNode): string | null {
+  const first = Array.isArray(node) ? node[0] : node;
+  if (first && typeof first === "object" && "props" in first) {
+    const cls = (first as { props: { className?: unknown } }).props.className;
+    if (typeof cls === "string") {
+      const m = /language-([\w+#-]{1,20})/.exec(cls);
+      if (m) return m[1];
+    }
+  }
+  return null;
 }
 
 function extractText(node: React.ReactNode): string {
@@ -89,9 +110,10 @@ const components: Components = {
   hr: () => <hr className="my-6 border-[#151515]/10" />,
 };
 
-export function AskMarkdown({ text }: { text: string }) {
+/** `streaming` shows a blinking caret after the last words while the answer arrives. */
+export function AskMarkdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
   return (
-    <div className="text-[15px] text-[#2A2A25]">
+    <div className={`ask-answer break-words text-[15px] text-[#2A2A25] ${streaming ? "ask-streaming" : ""}`}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {text}
       </ReactMarkdown>

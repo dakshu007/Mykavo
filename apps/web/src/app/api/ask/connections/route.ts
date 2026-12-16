@@ -2,13 +2,15 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { connect, disconnect, listConnections } from "@/lib/ask/connections";
-import { PROVIDERS, ProviderError, TOKEN_HELP, isProvider, label } from "@/lib/ask/providers";
+import { CONNECT_FIELDS, PROVIDER_GROUPS, PROVIDERS, ProviderError, TOKEN_HELP, isProvider, label } from "@/lib/ask/providers";
 import { getAskViewer, jsonError } from "@/lib/ask/server";
 import { logger } from "@/lib/logger";
 
 /**
- * Ask Kavo (Beta) connections: Cloudflare, Netlify and GitHub, by access
- * token. Owners and admins connect and disconnect; tokens never come back.
+ * Ask Kavo (Beta) connections: hosting (Netlify, Vercel, Render), DNS and CDN
+ * (Cloudflare), code (GitHub, GitLab) and site builders (WordPress, Shopify,
+ * Webflow), by access token plus, for some, a site address and username.
+ * Owners and admins connect and disconnect; secrets never come back.
  */
 
 export async function GET() {
@@ -18,10 +20,12 @@ export async function GET() {
   return NextResponse.json(
     {
       canManage: viewer.canManage,
+      groups: PROVIDER_GROUPS.map((g) => ({ title: g.title, providers: g.providers })),
       providers: PROVIDERS.map((p) => ({
         provider: p,
         name: label(p),
         help: TOKEN_HELP[p],
+        fields: CONNECT_FIELDS[p],
         connection: connections.find((c) => c.provider === p) ?? null,
       })),
     },
@@ -30,8 +34,10 @@ export async function GET() {
 }
 
 const connectSchema = z.object({
-  provider: z.string(),
+  provider: z.string().max(40),
   token: z.string().trim().min(10).max(500),
+  site: z.string().trim().max(300).optional(),
+  user: z.string().trim().max(200).optional(),
 });
 
 export async function POST(request: Request) {
@@ -48,20 +54,29 @@ export async function POST(request: Request) {
     return jsonError("Paste the access token.", 400, "invalid");
   }
   if (!isProvider(input.provider)) return jsonError("Unknown service.", 400, "invalid");
+  const provider = input.provider;
+  // Every field the service's form marks required must be filled in.
+  const missing = CONNECT_FIELDS[provider].find((f) => f.required && f.name !== "token" && !input[f.name]);
+  if (missing) return jsonError(`Enter the ${missing.label.toLowerCase()}.`, 400, "invalid");
+  const usesField = (name: "site" | "user") => CONNECT_FIELDS[provider].some((f) => f.name === name);
 
   try {
     const connection = await connect({
       workspaceId: viewer.workspaceId,
       userId: viewer.userId,
-      provider: input.provider,
-      token: input.token,
+      provider,
+      credential: {
+        token: input.token,
+        ...(usesField("site") && input.site ? { site: input.site } : {}),
+        ...(usesField("user") && input.user ? { user: input.user } : {}),
+      },
     });
     return NextResponse.json({ connection });
   } catch (err) {
     if (err instanceof ProviderError) {
-      return jsonError(`${label(err.provider)} didn't accept that token. ${err.message}`, 400, "refused");
+      return jsonError(`Could not connect ${label(err.provider)}. ${err.message}`, 400, "refused");
     }
-    // Never log the token: only the provider and the error message.
+    // Never log the credential: only the provider and the error message.
     logger.error("ask: connect failed", {
       provider: input.provider,
       error: err instanceof Error ? err.message : String(err),

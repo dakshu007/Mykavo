@@ -1,21 +1,17 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { tokenFor } from "@/lib/ask/connections";
-import { ProviderError, label, providerFetch, type FetchLike, type Provider } from "@/lib/ask/providers";
+import { PLATFORM_TOOLS, runPlatformTool, summarizePlatform } from "@/lib/ask/platform-tools";
+import { PROVIDERS, ProviderError, label, providerFetch, type FetchLike, type Provider } from "@/lib/ask/providers";
+import { MAX_FILE_CHARS, credentialOf, fail, notConnected, ok, type ProviderToolResult, type ToolCtx } from "@/lib/ask/tool-kit";
 
 /**
  * Ask Kavo (Beta) tools that read the customer's connected services:
- * Cloudflare, Netlify, GitHub. Read-only: changes are only ever proposed
- * (see proposals.ts) and run after the person approves them.
+ * Cloudflare, Netlify and GitHub here, and Vercel, GitLab, Shopify,
+ * WordPress, Webflow and Render in platform-tools.ts. Read-only: changes are
+ * only ever proposed (see proposals.ts) and run after the person approves them.
  */
 
-export interface ProviderToolResult {
-  content: string;
-  isError: boolean;
-}
-
-const MAX_CHARS = 14_000;
-const MAX_FILE_CHARS = 40_000;
+export type { ProviderToolResult } from "@/lib/ask/tool-kit";
 
 /** owner/name, the only repository form accepted. */
 export const REPO_PATTERN = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
@@ -29,27 +25,11 @@ export function safeRepoPath(path: string): string | null {
   return p;
 }
 
-function ok(value: unknown, cap = MAX_CHARS): ProviderToolResult {
-  let content = JSON.stringify(value);
-  if (content.length > cap) content = JSON.stringify({ truncated: true, partial: content.slice(0, cap - 200) });
-  return { content, isError: false };
-}
-
-function fail(message: string): ProviderToolResult {
-  return { content: JSON.stringify({ error: message }), isError: true };
-}
-
-function notConnected(provider: Provider): ProviderToolResult {
-  return fail(
-    `${label(provider)} is not connected. The user can connect it in Ask Kavo: open Connections in the sidebar and paste a ${label(provider)} access token.`,
-  );
-}
-
 export const PROVIDER_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "list_connected_services",
     description:
-      "List the services this user connected (Cloudflare, Netlify, GitHub) and what each can see: Cloudflare domains, Netlify sites and GitHub repositories. Call it first when the user asks to diagnose or fix things across their hosting, DNS or code.",
+      "List the services this user connected and what each can see: Netlify sites, Vercel projects, Render services, Cloudflare domains, GitHub and GitLab repositories, the WordPress site, the Shopify store and Webflow sites. Call it first when the user asks to diagnose or fix things across their hosting, DNS, code or site builder.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -114,20 +94,15 @@ export const PROVIDER_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     },
     eager_input_streaming: true,
   },
+  ...PLATFORM_TOOLS,
 ];
 
 export const PROVIDER_TOOL_NAMES = new Set(PROVIDER_TOOLS.map((t) => t.name));
 
-interface Ctx {
-  workspaceId: string;
-  fetchImpl?: FetchLike;
-  /** Tests inject tokens; production reads the encrypted credential. */
-  tokens?: Partial<Record<Provider, string | null>>;
-}
+type Ctx = ToolCtx;
 
 async function token(ctx: Ctx, provider: Provider): Promise<string | null> {
-  if (ctx.tokens && provider in ctx.tokens) return ctx.tokens[provider] ?? null;
-  return tokenFor(ctx.workspaceId, provider);
+  return (await credentialOf(ctx, provider))?.token ?? null;
 }
 
 interface CfZone {
@@ -138,33 +113,47 @@ interface CfZone {
   name_servers?: string[];
 }
 
-async function listServices(ctx: Ctx): Promise<ProviderToolResult> {
-  const out: Record<string, unknown> = {};
-  const cf = await token(ctx, "cloudflare");
-  if (cf) {
-    const zones = await providerFetch<{ result: CfZone[] }>("cloudflare", cf, "/zones?per_page=50", { fetchImpl: ctx.fetchImpl });
-    out.cloudflare = { domains: zones.result.map((z) => ({ domain: z.name, status: z.status })) };
-  } else out.cloudflare = "not connected";
-  const nf = await token(ctx, "netlify");
-  if (nf) {
+/** What one of the original three services can see. */
+async function summarizeCore(provider: Provider, tok: string, fetchImpl?: FetchLike): Promise<unknown> {
+  if (provider === "cloudflare") {
+    const zones = await providerFetch<{ result: CfZone[] }>("cloudflare", tok, "/zones?per_page=50", { fetchImpl });
+    return { domains: zones.result.map((z) => ({ domain: z.name, status: z.status })) };
+  }
+  if (provider === "netlify") {
     const sites = await providerFetch<
       { name: string; url: string; custom_domain: string | null; build_settings?: { repo_url?: string } }[]
-    >("netlify", nf, "/sites?filter=all&per_page=50", { fetchImpl: ctx.fetchImpl });
-    out.netlify = {
+    >("netlify", tok, "/sites?filter=all&per_page=50", { fetchImpl });
+    return {
       sites: sites.map((s) => ({ name: s.name, url: s.url, customDomain: s.custom_domain, repo: s.build_settings?.repo_url ?? null })),
     };
-  } else out.netlify = "not connected";
-  const gh = await token(ctx, "github");
-  if (gh) {
-    const repos = await providerFetch<{ full_name: string; default_branch: string; private: boolean }[]>(
-      "github",
-      gh,
-      "/user/repos?per_page=50&sort=updated",
-      { fetchImpl: ctx.fetchImpl },
-    );
-    out.github = { repositories: repos.map((r) => ({ repo: r.full_name, defaultBranch: r.default_branch, private: r.private })) };
-  } else out.github = "not connected";
-  return ok(out);
+  }
+  const repos = await providerFetch<{ full_name: string; default_branch: string; private: boolean }[]>(
+    "github",
+    tok,
+    "/user/repos?per_page=50&sort=updated",
+    { fetchImpl },
+  );
+  return { repositories: repos.map((r) => ({ repo: r.full_name, defaultBranch: r.default_branch, private: r.private })) };
+}
+
+/** Every service, side by side; one that fails says why without hiding the others. */
+async function listServices(ctx: Ctx): Promise<ProviderToolResult> {
+  const entries = await Promise.all(
+    PROVIDERS.map(async (provider): Promise<[string, unknown]> => {
+      try {
+        const cred = await credentialOf(ctx, provider);
+        if (!cred) return [provider, "not connected"];
+        const summary =
+          provider === "cloudflare" || provider === "netlify" || provider === "github"
+            ? await summarizeCore(provider, cred.token, ctx.fetchImpl)
+            : await summarizePlatform(provider, cred, ctx.fetchImpl);
+        return [provider, summary];
+      } catch (err) {
+        return [provider, { error: err instanceof ProviderError ? err.message : "Could not be read right now." }];
+      }
+    }),
+  );
+  return ok(Object.fromEntries(entries));
 }
 
 const CF_SETTINGS = [
@@ -392,7 +381,7 @@ export async function runProviderTool(name: string, input: unknown, ctx: Ctx): P
         return p.success ? await githubSearchCode(ctx, p.data.repo, p.data.query) : fail("Invalid input: repo and query are required.");
       }
       default:
-        return fail(`Unknown tool ${name}.`);
+        return await runPlatformTool(name, input, ctx);
     }
   } catch (err) {
     if (err instanceof ProviderError) return fail(`${label(err.provider)}: ${err.message}`);

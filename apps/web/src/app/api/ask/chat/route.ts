@@ -11,6 +11,7 @@ import {
   MAX_QUESTION_CHARS,
 } from "@/lib/ask/limits";
 import { logger } from "@/lib/logger";
+import { closeOpenToolCalls, discardLastTurn } from "@/lib/ask/turns";
 import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
 
 /** Ask Kavo a question: a new conversation, or the next question in one. Streams the answer. */
@@ -29,6 +30,8 @@ const bodySchema = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().max(20_000) }))
     .max(MAX_HISTORY_MESSAGES * 2)
     .optional(),
+  /** Retry or a sent edit: drop the last question and its answer first. */
+  replaceLastTurn: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -71,6 +74,9 @@ export async function POST(request: Request) {
     return jsonError("That conversation has expired. Start a new one.", 404, "not_found");
   }
   if (conversation) {
+    if (input.replaceLastTurn) await discardLastTurn(conversation.id);
+    // An answer stopped mid-check leaves tool calls without results.
+    await closeOpenToolCalls(conversation.id);
     if (input.model && input.model !== conversation.model) {
       conversation = await prisma.askConversation.update({
         where: { id: conversation.id },
