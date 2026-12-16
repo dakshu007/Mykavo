@@ -66,17 +66,19 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     [["Shift", "Enter"], "New line"],
     [["Up"], "Edit your last question (empty box)"],
     [["Esc"], "Stop Kavo while it answers"],
+    [["Esc"], "Stop dictating (mic on)"],
     [["?"], "Show these shortcuts"],
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 sm:items-center" role="presentation">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 p-4 sm:items-center" role="presentation" data-lenis-prevent>
       <div
         ref={box}
         role="dialog"
         aria-modal="true"
         aria-labelledby="ask-shortcuts-title"
-        className="w-full max-w-sm rounded-2xl border border-[#151515] bg-[#FBFAF3] p-5 shadow-[4px_4px_0_#151515]"
+        className="max-h-[88svh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-[#151515] bg-[#FBFAF3] p-5 shadow-[4px_4px_0_#151515]"
+        data-lenis-prevent
       >
         <div className="mb-3 flex items-center gap-2">
           <Keyboard className="size-4" aria-hidden />

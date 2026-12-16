@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowDown, Download, Menu, Pin, PinOff, Plus, RotateCcw } from "lucide-react";
+import { ArrowDown, Download, FileDown, Globe, Menu, Pin, PinOff, Plug, Plus, Radar, RotateCcw } from "lucide-react";
 import { ConnectionsPanel } from "@/components/ask/connections-panel";
 import { Composer, type ModelInfo } from "@/components/ask/ask-composer";
 import { EmptyState } from "@/components/ask/ask-empty";
@@ -11,6 +11,7 @@ import { AssistantMessage, UserMessage, type AskErrorView, type AssistantView } 
 import { PrintSheet, type PrintReport } from "@/components/ask/ask-print";
 import { isTypingTarget, ShortcutsDialog } from "@/components/ask/ask-shortcuts";
 import { AskSidebar, BetaPill, type QuotaView } from "@/components/ask/ask-sidebar";
+import { WelcomeTour } from "@/components/ask/ask-tour";
 import type { ProposalView } from "@/lib/ask/proposals";
 import {
   clearRecentSites,
@@ -30,9 +31,19 @@ import {
 } from "@/lib/ask/local-store";
 import { applySlashCommand, SLASH_COMMANDS } from "@/lib/ask/ui-commands";
 import { conversationToMarkdown, downloadTextFile, exportFileName } from "@/lib/ask/ui-export";
-import { extractDomains, mergeRecentSites } from "@/lib/ask/ui-sites";
+import {
+  loadChecklistState,
+  saveChecklistState,
+  ticksFor,
+  withoutConversation,
+  withTick,
+  type ChecklistState,
+} from "@/lib/ask/ui-checklist";
+import { hideWatch, loadHiddenWatch, markTourSeen, tourSeen } from "@/lib/ask/ui-prefs";
+import { extractDomains, mergeRecentSites, monitorHref } from "@/lib/ask/ui-sites";
 import { dropLastTurn, lastUserIndex, questionFor, siteFor } from "@/lib/ask/ui-thread";
 import { track } from "@/lib/analytics";
+import { readConsent } from "@/lib/consent";
 
 /**
  * Ask Kavo: the chat. A sidebar of past conversations, the thread, and one
@@ -43,7 +54,7 @@ import { track } from "@/lib/analytics";
  * (or Esc) aborts the request and keeps what was written so far.
  *
  * Everything the person keeps (conversations, pins, names, thumbs, recent
- * sites, an unsent draft) lives in this browser only.
+ * sites, an unsent draft, fix-list ticks, the tour) lives in this browser only.
  */
 
 type ChatMessage = { role: "user"; text: string } | AssistantView;
@@ -73,14 +84,15 @@ function toLocal(messages: ChatMessage[]): LocalMessage[] {
     );
 }
 
-/** Before the plan is known (signed out, or still loading): Sonnet, Opus shown locked. */
+/** Before the plan is known (signed out, or still loading): Haiku, the others shown locked. */
 const FALLBACK_MODELS: ModelInfo = {
   all: [
-    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis" },
-    { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp" },
+    { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest answers", minPlan: "free" },
+    { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "starter" },
+    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis", minPlan: "pro" },
   ],
-  allowed: ["claude-sonnet-5-5"],
-  default: "claude-sonnet-5-5",
+  allowed: ["claude-haiku-5-5"],
+  default: "claude-haiku-5-5",
 };
 
 type StreamLine =
@@ -119,6 +131,11 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [report, setReport] = useState<PrintReport | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
+  const [checkState, setCheckState] = useState<ChecklistState>({});
+  const [hiddenWatch, setHiddenWatch] = useState<string[]>([]);
+  const [showTour, setShowTour] = useState(false);
+  const [tourPending, setTourPending] = useState(false);
+  const tourChecked = useRef(false);
   const modelTouched = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -162,6 +179,18 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     setRecentSites(loadRecentSites(storageKey.current));
   }, []);
 
+  /** Tick or untick one item of a fix list, kept on this device. */
+  const toggleCheck = useCallback(
+    (answerIndex: number, key: string, ticked: boolean) => {
+      const sk = storageKey.current;
+      if (!sk || !conversationId) return;
+      const next = withTick(checkState, conversationId, answerIndex, key, ticked);
+      setCheckState(next);
+      saveChecklistState(sk, next);
+    },
+    [checkState, conversationId],
+  );
+
   /** Save the conversation on this device. `touch` moves it to the top as just used. */
   const persist = useCallback(
     (id: string | null, all: ChatMessage[], touch = true) => {
@@ -193,6 +222,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       };
       storageKey.current = data.storageKey;
       showLocal();
+      setCheckState(loadChecklistState(data.storageKey));
+      setHiddenWatch(loadHiddenWatch(data.storageKey));
+      // First visit on this device: a short tour, once the first screen has settled.
+      if (!tourChecked.current) {
+        tourChecked.current = true;
+        if (!initialQuestion && !new URLSearchParams(window.location.search).get("c") && !tourSeen()) setTourPending(true);
+      }
       if (!draftRestored.current) {
         draftRestored.current = true;
         const draft = initialQuestion ? "" : loadDraft(data.storageKey);
@@ -487,7 +523,15 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
 
   const removeConversation = useCallback(
     async (id: string) => {
-      if (storageKey.current) removeLocal(storageKey.current, id);
+      if (storageKey.current) {
+        removeLocal(storageKey.current, id);
+        const sk = storageKey.current;
+        setCheckState((prev) => {
+          const next = withoutConversation(prev, id);
+          if (next !== prev) saveChecklistState(sk, next);
+          return next;
+        });
+      }
       if (id === conversationId) {
         if (busy) {
           deleted.current.add(id);
@@ -586,6 +630,20 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     setModel(m);
   }, []);
 
+  const endTour = useCallback(() => {
+    markTourSeen();
+    setShowTour(false);
+  }, []);
+
+  const hideWatchSite = useCallback(
+    (site: string) => {
+      if (storageKey.current) setHiddenWatch(hideWatch(storageKey.current, site));
+      else setHiddenWatch((prev) => [site, ...prev]);
+      announce("Okay, Kavo won't suggest that again.");
+    },
+    [announce],
+  );
+
   const clearSites = useCallback(() => {
     if (storageKey.current) clearRecentSites(storageKey.current);
     setRecentSites([]);
@@ -609,10 +667,27 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The welcome tour waits for the first screen to settle and for the cookie banner to be answered,
+  // so the two never stack on top of each other.
+  useEffect(() => {
+    if (!tourPending) return;
+    let tries = 0;
+    const timer = window.setInterval(() => {
+      tries += 1;
+      if (tries > 120) window.clearInterval(timer);
+      // The banner shows a moment after load when consent is still open; give it that moment.
+      if (document.querySelector(".cookie-banner") || (readConsent() === null && tries < 4)) return;
+      window.clearInterval(timer);
+      setTourPending(false);
+      setShowTour(true);
+    }, 900);
+    return () => window.clearInterval(timer);
+  }, [tourPending]);
+
   // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, "?" lists shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || showConnections || showShortcuts) return;
+      if (e.defaultPrevented || showConnections || showShortcuts || report) return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         newChat();
@@ -634,13 +709,25 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts]);
+  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, report]);
 
   const empty = messages.length === 0;
   const lastUser = lastUserIndex(messages);
   const current = conversationId ? saved.find((c) => c.id === conversationId) : undefined;
   const threadTitle = current?.title ?? titleOf(messages);
   const site = recentSites[0] ?? null;
+  // The site this conversation is about: offered for monitoring under the latest answer.
+  const threadSite = empty ? null : siteFor(messages, messages.length);
+  const watchSite = signedIn && threadSite && !hiddenWatch.includes(threadSite) ? threadSite : null;
+  const convTicks = conversationId ? ticksFor(checkState, conversationId) : {};
+  let lastAnswer = -1;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.role === "assistant" && m.text && !m.status) {
+      lastAnswer = i;
+      break;
+    }
+  }
 
   const composer = (big: boolean) => (
     <Composer
@@ -667,6 +754,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       {showConnections ? <ConnectionsPanel onClose={() => setShowConnections(false)} /> : null}
       {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
       {report ? <PrintSheet report={report} onDone={closeReport} /> : null}
+      {showTour && empty && !showConnections && !showShortcuts ? <WelcomeTour onDone={endTour} /> : null}
 
       <AskSidebar
         open={drawer}
@@ -688,7 +776,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       {/* Thread */}
       <main className="flex min-w-0 flex-1 flex-col">
         <header
-          className={`${empty ? "md:hidden" : ""} flex min-h-[52px] items-center gap-1.5 border-b border-[#151515]/10 px-3 py-2 md:px-5`}
+          className={`${empty ? "md:hidden" : ""} sticky top-0 z-20 flex min-h-[56px] items-center gap-1.5 border-b border-[#151515]/10 bg-[#FBFAF3]/95 px-3 py-2 md:px-5`}
         >
           <button type="button" onClick={() => setDrawer(true)} className="rounded-md p-1.5 md:hidden" aria-label="Conversations">
             <Menu className="size-5" aria-hidden />
@@ -698,12 +786,32 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               Ask Kavo <BetaPill />
             </span>
           ) : (
-            <h1 className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
-              {current?.pinned ? <Pin className="size-3.5 shrink-0" aria-label="Pinned" /> : null}
-              <span className="truncate">{threadTitle}</span>
-            </h1>
+            <div className="min-w-0">
+              <h1 className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold leading-5">
+                {current?.pinned ? <Pin className="size-3.5 shrink-0" aria-label="Pinned" /> : null}
+                <span className="truncate">{threadTitle}</span>
+              </h1>
+              {threadSite ? (
+                <p className="flex min-w-0 items-center gap-1 text-[11.5px] leading-4 text-[#6B6B60]">
+                  <Globe className="size-3 shrink-0" aria-hidden />
+                  <span className="truncate">{threadSite}</span>
+                  {busy ? <span className="shrink-0 text-[#9C9E93]">· Kavo is working</span> : null}
+                </p>
+              ) : null}
+            </div>
           )}
           <div className="ml-auto flex shrink-0 items-center gap-0.5">
+            {signedIn ? (
+              <button
+                type="button"
+                onClick={() => setShowConnections(true)}
+                data-tour="connections-header"
+                className="rounded-md p-1.5 text-[#3D3D36] hover:bg-[#151515]/5 hover:text-[#151515] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515] md:hidden"
+                aria-label="Connections"
+              >
+                <Plug className="size-[18px]" aria-hidden />
+              </button>
+            ) : null}
             {!empty && current ? (
               <ActionsMenu
                 label="Conversation options"
@@ -713,7 +821,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                     icon: current.pinned ? PinOff : Pin,
                     onSelect: () => pinConversation(current.id, !current.pinned),
                   },
+                  ...(lastAnswer >= 0
+                    ? [{ label: "Report of latest answer", icon: FileDown, onSelect: () => openReport(lastAnswer) }]
+                    : []),
                   { label: "Export as Markdown", icon: Download, onSelect: () => exportConversation(current.id) },
+                  ...(threadSite
+                    ? [{ label: `Monitor ${threadSite}`, icon: Radar, onSelect: () => router.push(monitorHref(threadSite)) }]
+                    : []),
                 ]}
               />
             ) : null}
@@ -764,6 +878,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                       onRetry={!busy && lastUser >= 0 && i === messages.length - 1 ? retry : undefined}
                       onFeedback={(v) => setFeedback(i, v)}
                       onReport={() => openReport(i)}
+                      checklist={
+                        conversationId
+                          ? { ticks: convTicks[i], onToggle: (key, ticked) => toggleCheck(i, key, ticked) }
+                          : undefined
+                      }
+                      watchSite={i === messages.length - 1 ? watchSite : null}
+                      onHideWatch={watchSite ? () => hideWatchSite(watchSite) : undefined}
                     />
                   ),
                 )}
@@ -786,7 +907,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           <div className="border-t border-[#151515]/10 bg-[#FBFAF3] px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
             <div className="mx-auto max-w-3xl">
               {!busy && !input && !editingLast && recentSites.length > 0 ? (
-                <div className="ask-chips mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                <div className="ask-chips mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5" data-lenis-prevent>
                   <span className="shrink-0 text-[11.5px] text-[#9C9E93]">Audit again:</span>
                   {recentSites.slice(0, 4).map((s) => (
                     <button

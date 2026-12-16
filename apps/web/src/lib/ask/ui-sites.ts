@@ -66,3 +66,13 @@ export function mergeRecentSites(existing: readonly string[], added: readonly st
   }
   return out;
 }
+
+/**
+ * Where "Monitor this site with MyKavo" goes: the add-website wizard,
+ * prefilled with the site's https address (it validates it again).
+ */
+export function monitorHref(site: string): string {
+  const host = site.trim().toLowerCase().replace(/^https?:\/\//, "").split(/[/?#]/)[0] ?? "";
+  if (!host) return "/dashboard/websites/new";
+  return `/dashboard/websites/new?url=${encodeURIComponent(`https://${host}`)}`;
+}
