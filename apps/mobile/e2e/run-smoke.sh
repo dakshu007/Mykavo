@@ -65,6 +65,12 @@ run_flow() {
   echo "::endgroup::"
   if [ $rc -ne 0 ]; then
     fail "Maestro flow ${name} failed (exit ${rc}); see maestro/${name} and screens/after-${name}.png"
+    # What was on screen, in the job log (artifacts are not always reachable).
+    echo "--- on screen after ${name} failed (text | content-desc) ---"
+    if adb shell uiautomator dump /sdcard/fail.xml >/dev/null 2>&1; then
+      adb shell cat /sdcard/fail.xml | tr '>' '\n' | grep -oE '(text|content-desc)="[^"]+"' | head -80
+    fi
+    echo "--- end ---"
   else
     note "flow ${name}: passed"
   fi
