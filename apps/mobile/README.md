@@ -12,7 +12,8 @@ It signs into the SAME backend as the website (Better Auth cookie sessions, incl
 - `src/lib/api.ts` - typed API client; `src/lib/live.ts` - the polling/focus/foreground live-sync hook
 - `src/components/` - UI kit (cards, badges, buttons) matching the web dashboard components
 - `src/lib/push.ts` - push permissions, Expo token registration, tap-to-route (pure routing in `push-route.ts` so it is unit-testable)
-- `src/app/` - expo-router screens: `login` (gold v4 style, 2FA), `(tabs)` Overview / Websites / Changes / Scans / Settings, plus `website/[id]`, `website/new` (add a site), `change/[id]`, `scan/[id]`
+- `src/app/` - expo-router screens: `login` (2FA), `(tabs)` Ask Kavo / Home (Overview) / Changes / Websites in the bar, with Scans / Settings / Command Center reached from the menu, plus `website/[id]`, `website/new` (add a site, `?url=` prefills), `change/[id]`, `scan/[id]`
+- `src/lib/ask/` + `src/components/ask/` - Ask Kavo (Beta), see below
 
 ## Run it
 
@@ -35,7 +36,7 @@ variables on the WEB app (they gate the API, not the phone):
 
 | Screen | Where | Allowlist |
 | --- | --- | --- |
-| **Usage** | sixth tab in the floating bar | `ADMIN_EMAILS` |
+| **Command Center** | the menu (round button beside the bar) | `ADMIN_EMAILS` |
 | **Users** | Settings → Admin → Users | `ADMIN_EMAILS` |
 | **Tracking** (list and per-person detail) | Settings → Admin → Tracking | `ADMIN_EMAILS` |
 | **App requests** (approve / decline) | Settings → Admin → App requests | `ADMIN_EMAILS` |
@@ -62,14 +63,57 @@ editor, and `/api/mobile/blog/[id]` accepts a status and nothing else, so the
 phone cannot overwrite a post's body. Writing stays in the web editor, which
 the screen links out to.
 
-### Adding a tab
+### The floating bar and adding a tab
 
-The floating pill fits six 48dp items on a 360dp phone and shrinks to 44dp
-past that. `FloatingTabBar` takes an explicit `hiddenTabs` prop — do NOT rely
-on expo-router's `href: null` to hide a tab from it. That option hides a
-screen from react-navigation's own bar and leaves the route in
-`state.routes`, so a custom bar draws it anyway; that bug shipped the Usage
-tab to every non-admin until it was caught by counting tabs in a real build.
+The bar (`src/components/tab-bar.tsx`) draws exactly the routes in
+`BAR_TABS`: Ask Kavo, Home, Changes, Websites. Every other tab route stays
+registered (URLs and push links keep working) and is reached from the app
+menu (`src/components/app-menu.tsx`), opened by the round button beside the
+bar and the menu button in each tab header. To add a bar tab, add it to
+`BAR_TABS` and to `SWIPE_ROUTES` in `src/app/(tabs)/_layout.tsx`; four or
+five tabs fit a 360dp phone at 44dp or more each (`tab-geometry.test.ts`).
+
+Hold and sweep: press and hold the bar, slide, lift. The gestures are
+Reanimated worklets running on the UI thread and calling the pure geometry
+in `src/lib/tab-geometry.ts` (every function there is a worklet); JS only
+hears about a haptic tick per tab crossed and the final navigation. The
+glass is expo-glass-effect's GlassView where the OS has liquid glass (iOS
+26+); elsewhere (Android) `src/components/glass.tsx` draws a translucent
+tint, hairline and top sheen with an outset `boxShadow` - no live blur,
+which on Android costs a full-screen pass every frame.
+
+## Ask Kavo (Beta)
+
+The same chat as mykavo.app/ask, against the web's own `/api/ask/*` routes
+with the session cookie, so conversations, proposals and approvals are
+shared with the web. Entry points: the first tab, `mykavo://ask`,
+`https://mykavo.app/ask` (Android App Link; `?q=` prefills, `?c=` opens a
+chat kept on this phone) and "Ask Kavo about this" on a change.
+
+- Streaming: `expo/fetch` (React Native's fetch buffers bodies) reads the
+  NDJSON stream. `src/lib/ask/stream.ts` holds the web's rules - continue
+  requests, slow-round counting, reconnect after a drop with the unfinished
+  step trimmed, and a give-up message - so a status never hangs. Tested.
+- Rendering: streamed text is applied to a ref and flushed to React every
+  ~64ms; only the last message changes identity, and every row is memoised.
+  Answers are parsed by `src/lib/ask/markdown.ts` (a small, tested parser:
+  headings, lists, task lists, code, tables, quotes, the four
+  `> [!CRITICAL|WARNING|TIP|OK]` callouts, links limited to http(s)/mailto).
+- Storage: conversations, fix-list ticks, the draft and the chosen model
+  live on the phone in AsyncStorage under the server's per-person
+  `storageKey` (an index entry plus one entry per chat, because Android
+  refuses single values much past 2MB). Rules in `local-store-core.ts`.
+- Proposals: `src/components/ask/proposal-card.tsx` keeps the web's safety
+  gate - nothing happens until Approve, Merge is enabled only when the
+  server's `live.pr.gate.ok` is true and asks once more naming the site,
+  the production deploy is polled, and rollback is behind a confirm.
+- Connections are shown in the Chats sheet; connecting one (tokens) is done
+  on mykavo.app. No voice input: SDK 57 has no speech-to-text without a new
+  native module.
+- App Links: Android verifies `https://mykavo.app/ask` against
+  `https://mykavo.app/.well-known/assetlinks.json` (signing certificate
+  SHA-256 for `app.mykavo.mobile`). Until the web serves it, the link opens
+  in the browser (or asks), and `mykavo://ask` still opens the app.
 
 ---
 

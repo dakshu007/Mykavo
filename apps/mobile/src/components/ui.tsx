@@ -195,6 +195,161 @@ export function StatTile({
   );
 }
 
+/**
+ * Large page title, left-aligned under the floating header (the reference's
+ * "All tasks"). Optional trailing node for a small action.
+ */
+export function LargeTitle({ children, trailing }: { children: string; trailing?: ReactNode }) {
+  const { palette } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 }}>
+      <Text accessibilityRole="header" style={[type.display, { color: palette.ink, flex: 1 }]} numberOfLines={2}>
+        {children}
+      </Text>
+      {trailing}
+    </View>
+  );
+}
+
+/**
+ * Rounded-square thumbnail for list rows: a tinted tile with an icon or a
+ * letter. `tone` picks a status tint so a row can say "critical" at a glance.
+ */
+export function Thumb({
+  children,
+  tone = "neutral",
+  size = 56,
+}: {
+  children: ReactNode;
+  tone?: "neutral" | "gold" | "critical" | "warning" | "success" | "ink";
+  size?: number;
+}) {
+  const { palette } = useTheme();
+  const bg: Record<typeof tone, string> = {
+    neutral: palette.surface,
+    gold: palette.primarySoft,
+    critical: palette.criticalSoft,
+    warning: palette.warningSoft,
+    success: palette.successSoft,
+    ink: palette.ink,
+  };
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius.thumb,
+        backgroundColor: bg[tone],
+        borderWidth: tone === "neutral" ? 1 : 0,
+        borderColor: palette.line,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {children}
+    </View>
+  );
+}
+
+/**
+ * A list row in the reference style: thumbnail, a large title, one line of
+ * quiet metadata, and an optional trailing node. No card around it - rows
+ * sit straight on the canvas with generous spacing.
+ */
+export function ListRow({
+  thumb,
+  title,
+  meta,
+  below,
+  trailing,
+  onPress,
+  accessibilityLabel,
+}: {
+  thumb?: ReactNode;
+  title: string;
+  meta?: ReactNode;
+  /** Extra content under the meta line (chips, badges). */
+  below?: ReactNode;
+  trailing?: ReactNode;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+}) {
+  const { palette } = useTheme();
+  const reducedMotion = useReducedMotion();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 16,
+        paddingVertical: 12,
+        paddingHorizontal: 4,
+        borderRadius: 20,
+        backgroundColor: pressed ? palette.surface : "transparent",
+        transform: [{ scale: pressed && !reducedMotion ? 0.99 : 1 }],
+      })}
+    >
+      {thumb}
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 18, lineHeight: 24, color: palette.ink }} numberOfLines={1}>
+          {title}
+        </Text>
+        {typeof meta === "string" ? (
+          <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: palette.inkSecondary }} numberOfLines={1}>
+            {meta}
+          </Text>
+        ) : (
+          meta
+        )}
+        {below}
+      </View>
+      {trailing}
+    </Pressable>
+  );
+}
+
+/** The big round floating action button (bottom right, above the bar). */
+export function Fab({
+  onPress,
+  label,
+  children,
+  bottom,
+}: {
+  onPress: () => void;
+  label: string;
+  children: ReactNode;
+  bottom: number;
+}) {
+  const { palette, theme } = useTheme();
+  const reducedMotion = useReducedMotion();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        position: "absolute",
+        right: 18,
+        bottom,
+        width: 68,
+        height: 68,
+        borderRadius: 34,
+        backgroundColor: palette.primary,
+        alignItems: "center",
+        justifyContent: "center",
+        boxShadow: theme === "dark" ? "0px 10px 26px rgba(0,0,0,0.55)" : "0px 10px 26px rgba(122,92,0,0.30)",
+        transform: [{ scale: pressed && !reducedMotion ? 0.94 : 1 }],
+      })}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
 export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   const { palette } = useTheme();
   return <View style={[{ height: 1, backgroundColor: palette.line }, style]} />;
@@ -239,9 +394,9 @@ export function Button({
   const { palette, theme } = useTheme();
   const reducedMotion = useReducedMotion();
 
-  const height = size === "sm" ? 36 : size === "md" ? 44 : 48;
-  const paddingHorizontal = size === "sm" ? 16 : size === "md" ? 20 : 28;
-  const fontSize = size === "sm" ? 13 : size === "md" ? 14 : 15;
+  const height = size === "sm" ? 38 : size === "md" ? 48 : 54;
+  const paddingHorizontal = size === "sm" ? 16 : size === "md" ? 22 : 28;
+  const fontSize = size === "sm" ? 14 : size === "md" ? 15 : 16;
 
   const colors: Record<ButtonVariant, { bg: string; text: string; border?: string }> = {
     primary: { bg: palette.primary, text: palette.primaryContrast },
@@ -288,7 +443,7 @@ export function Button({
       ) : (
         <>
           {icon}
-          <Text style={{ fontFamily: fonts.bodyMedium, fontSize, color: c.text }}>{title}</Text>
+          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize, color: c.text }}>{title}</Text>
         </>
       )}
     </Pressable>
@@ -316,18 +471,20 @@ export function Pill({
         {
           borderRadius: radius.pill,
           backgroundColor: active ? palette.ink : palette.card,
-          paddingHorizontal: 14,
-          paddingVertical: 8,
+          paddingHorizontal: 16,
+          paddingVertical: 9,
+          borderWidth: active ? 0 : 1,
+          borderColor: palette.line,
           opacity: pressed ? 0.85 : 1,
         },
-        cardShadow(theme),
+        active ? cardShadow(theme) : null,
         style,
       ]}
     >
       <Text
         style={{
           fontFamily: fonts.bodyMedium,
-          fontSize: 13,
+          fontSize: 14,
           color: active ? palette.inkInverse : palette.ink,
         }}
       >
@@ -386,13 +543,13 @@ export function Field({
         onSubmitEditing={onSubmitEditing}
         returnKeyType={returnKeyType}
         style={{
-          height: 48,
+          height: 52,
           borderWidth: 1,
           borderColor: palette.line,
           borderRadius: radius.field,
           backgroundColor: palette.card,
-          paddingHorizontal: 14,
-          fontSize: 15,
+          paddingHorizontal: 16,
+          fontSize: 16,
           fontFamily: mono ? fonts.mono : fonts.body,
           color: palette.ink,
         }}

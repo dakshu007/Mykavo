@@ -9,6 +9,7 @@
  */
 
 import { Easing } from "react-native";
+import { Easing as UIEasing } from "react-native-reanimated";
 
 /**
  * Decelerating. The movement is already initiated by a tap, a fling or a
@@ -16,3 +17,10 @@ import { Easing } from "react-native";
  * first.
  */
 export const TAB_EASING = Easing.out(Easing.cubic);
+
+/**
+ * The same curve for Reanimated, which runs it on the UI thread: the tab
+ * bar's capsule. Same shape and duration as the page, so the two land
+ * together.
+ */
+export const TAB_EASING_UI = UIEasing.out(UIEasing.cubic);

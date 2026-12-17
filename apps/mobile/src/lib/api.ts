@@ -113,6 +113,20 @@ function clientHeaders(): Record<string, string> {
 }
 
 /**
+ * The headers every authenticated request carries (session and workspace
+ * cookies, client build). For callers that cannot use request() - the Ask
+ * Kavo stream reads a body as it arrives.
+ */
+export function requestHeaders(): Record<string, string> {
+  return { ...clientHeaders(), ...authHeaders() };
+}
+
+/** Tell the shell the session is gone (a 401 from a caller outside request()). */
+export function reportUnauthorized(): void {
+  notifyUnauthorized();
+}
+
+/**
  * Report which screen is open, for MyKavo's own usage tracking. The screen's
  * name only - nothing on it. Fire-and-forget: never delays or breaks the UI.
  */

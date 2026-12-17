@@ -5,6 +5,7 @@
  */
 const EXACT: Record<string, string> = {
   "/": "Overview",
+  "/ask": "Ask Kavo",
   "/websites": "Websites",
   "/changes": "Changes",
   "/scans": "Scans",

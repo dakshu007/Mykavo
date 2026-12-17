@@ -12,7 +12,7 @@
  * website screen's "Run scan", exactly as on the web.
  */
 
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { AlertTriangle, ArrowLeft, Search } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -59,8 +59,10 @@ export default function NewWebsiteScreen() {
   const router = useRouter();
   const { palette } = useTheme();
 
+  // ?url= prefills the address (Ask Kavo's "Monitor this site").
+  const params = useLocalSearchParams<{ url?: string }>();
   const [step, setStep] = useState<"url" | "select">("url");
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(() => (typeof params.url === "string" ? params.url.slice(0, 2000) : ""));
   const [name, setName] = useState("");
   const [websiteId, setWebsiteId] = useState("");
   const [pages, setPages] = useState<DiscoveredPage[]>([]);

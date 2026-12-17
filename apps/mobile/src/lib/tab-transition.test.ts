@@ -115,44 +115,51 @@ describe("the floating tab bar", () => {
   const code = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
   /**
-   * The gold circle and the page have to arrive together. They had drifted
-   * onto a spring and a timing curve respectively, so the circle was still
-   * travelling after the page had settled - which is what made a switch feel
-   * out of step even after the ghosting was fixed. Sharing the constants is
-   * the only thing keeping them in step, so it is worth asserting.
+   * The capsule and the page have to arrive together. They once drifted
+   * onto a spring and a timing curve respectively, so the indicator was
+   * still travelling after the page had settled - which made a switch feel
+   * out of step. Sharing the constants is the only thing keeping them in
+   * step, so it is worth asserting.
    */
-  it("moves its indicator on the page's own duration and curve", () => {
+  it("moves its capsule on the page's own duration and curve", () => {
     expect(code).toContain("TAB_TRANSITION_MS");
-    expect(code).toContain("TAB_EASING");
+    expect(code).toContain("TAB_EASING_UI");
+    expect(code).toMatch(/withTiming\(target, \{ duration: TAB_TRANSITION_MS, easing: TAB_EASING_UI \}\)/);
   });
 
-  it("keeps a spring only for the drag, where a finger sets the pace", () => {
-    expect(code).toMatch(/dragging \? "spring" : "timing"/);
+  it("keeps a spring only for the sweep, where a finger sets the pace", () => {
+    expect(code).toMatch(/withSpring\(x, CARRY_SPRING\)/);
   });
 
   /**
-   * The icon under the disc is ink; everything else is dim. Deciding that
-   * from the selected INDEX rather than from where the disc actually is made
-   * the destination icon ink-on-black - invisible - for the whole
-   * transition. The colour has to be derived from the animated position.
+   * The icon under the capsule is ink; everything else rests. Deciding that
+   * from the selected INDEX rather than from where the capsule actually is
+   * flips the colour before the capsule arrives. It has to be derived from
+   * the animated position.
    */
-  it("derives icon colour from the disc's position, not the selected index", () => {
-    expect(code).toContain("indicator.interpolate");
+  it("derives icon colour from the capsule's position, not the selected index", () => {
+    expect(code).toMatch(/interpolate\(\s*capsuleX\.get\(\)/);
     expect(code).not.toMatch(/color=\{lit \?/);
   });
 
   /**
-   * The press-after-drag suppression must be armed ONLY by a gesture that
-   * actually activated. onFinalize runs at the end of every touch, activated
-   * or not, so arming it there unconditionally meant every tap armed the
-   * suppression a few milliseconds before its own press arrived - and
-   * tapping a tab did nothing at all. This shipped.
+   * One gesture decides tap versus hold-and-sweep. The old bar had a
+   * Pressable per tab under a separate pan, and lifting at the end of a
+   * drag ALSO pressed the tab the finger started on, sending you straight
+   * back. Racing a Tap against the held Pan means exactly one of them wins.
    */
-  it("suppresses a press only after a gesture that really activated", () => {
-    expect(code).toContain("activatedRef");
-    expect(code).toMatch(/if \(wasDrag\)\s*dragEndedAtRef\.current = Date\.now\(\)/);
-    // The unconditional form is the bug, verbatim.
-    expect(code).not.toMatch(/\n\s*dragEndedAtRef\.current = Date\.now\(\);/);
+  it("races a tap against the held sweep, so one touch navigates once", () => {
+    expect(code).toContain("Gesture.Race(sweep, tap)");
+    expect(code).toMatch(/\.activateAfterLongPress\(HOLD_MS\)/);
+  });
+
+  /**
+   * The sweep must run on the UI thread: a JS-thread gesture stutters
+   * whenever the screen behind the bar is busy.
+   */
+  it("runs the gestures as worklets, not on the JS thread", () => {
+    expect(code).not.toContain(".runOnJS(true)");
+    expect(code).toContain("scheduleOnRN(commit");
   });
 
   /**
@@ -160,8 +167,7 @@ describe("the floating tab bar", () => {
    * mounts it during the transition and the animation waits on that render.
    */
   it("mounts every tab ahead of the first switch to it", () => {
-    // The CALL, not the word: `preloadedRef` contains "preload" too, so a
-    // substring check here would pass with the preloading deleted.
+    // The CALL, not the word, so a substring elsewhere cannot pass it.
     expect(code).toMatch(/\.preload\?\.\(\s*name\s*\)/);
   });
 });
