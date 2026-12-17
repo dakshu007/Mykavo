@@ -1,0 +1,134 @@
+# Android smoke run: builds a release-like APK, runs it on an emulator against
+# a mock MyKavo API, drives every screen (Maestro + adb), and fails on any
+# crash: a Java FATAL EXCEPTION, a native signal, a JS error, an app process
+# that died, or a crash report the app sent to the mock.
+#
+# The APK is NOT the production build: it talks to http://10.0.2.2:4010 (the
+# emulator's view of this runner) and is built with MYKAVO_SMOKE_CLEARTEXT=1,
+# which only this workflow sets, so it may use plain HTTP to the mock.
+#
+# Artifacts on every run (pass or fail): full and filtered logcat, Maestro
+# output and screenshots, the mock server's request log, crash reports.
+
+name: android-smoke
+
+on:
+  push:
+    branches: ["claude/**"]
+    paths:
+      - "apps/mobile/**"
+      - ".github/workflows/android-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:4010
+      MYKAVO_SMOKE_CLEARTEXT: "1"
+      EXPO_PROJECT_ID: ${{ secrets.EXPO_PROJECT_ID }}
+      EXPO_NO_TELEMETRY: "1"
+      SMOKE_OUT: ${{ github.workspace }}/smoke-out
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        working-directory: .
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate native Android project (smoke config)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Confirm the smoke build allows cleartext to the mock
+        run: grep -q 'android:usesCleartextTraffic="true"' android/app/src/main/AndroidManifest.xml
+
+      - name: Build release APK (x86_64 only, for the emulator)
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      - name: Start the mock API
+        run: |
+          mkdir -p "$SMOKE_OUT"
+          CRASH_LOG="$SMOKE_OUT/crash-reports.ndjson" nohup node e2e/mock-server.mjs > "$SMOKE_OUT/mock-server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4010/api/mobile/auth-config >/dev/null; then echo "mock API is up"; exit 0; fi
+            sleep 1
+          done
+          echo "::error::mock API did not start"; cat "$SMOKE_OUT/mock-server.log"; exit 1
+
+      - name: Install Maestro
+        working-directory: .
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Run the smoke test on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disk-size: 6G
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          # Animations stay ON: Reanimated and the app's reduced-motion
+          # handling treat "animations off" as reduce motion, which would
+          # skip the very code paths this run is meant to exercise.
+          disable-animations: false
+          working-directory: apps/mobile
+          script: bash e2e/run-smoke.sh android/app/build/outputs/apk/release/app-release.apk "$SMOKE_OUT"
+
+      - name: Crash reports sent to the mock
+        if: always()
+        run: |
+          if [ -s "$SMOKE_OUT/crash-reports.ndjson" ]; then
+            echo "::error::The app sent crash reports to /api/mobile/crash:"
+            cat "$SMOKE_OUT/crash-reports.ndjson"
+            exit 1
+          fi
+          echo "No crash reports were sent."
+
+      - name: Mock API requests (tail)
+        if: always()
+        run: tail -n 300 "$SMOKE_OUT/mock-server.log" || true
+
+      - name: Upload smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-smoke-${{ github.run_number }}
+          path: ${{ github.workspace }}/smoke-out
+          if-no-files-found: warn

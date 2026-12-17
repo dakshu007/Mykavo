@@ -1,0 +1,98 @@
+# Ask Kavo: model picker, chats sheet, a streamed answer with a proposal,
+# copy, a fix list tick, approve, stop and retry, keyboard, background.
+appId: app.mykavo.mobile
+---
+- launchApp:
+    stopApp: false
+- tapOn:
+    point: ${TAB_ASK}
+- extendedWaitUntil:
+    visible: "New chat"
+    timeout: 20000
+- tapOn: "New chat"
+- hideKeyboard
+- extendedWaitUntil:
+    visible: "Model: .*"
+    timeout: 10000
+- tapOn: "Model: .*"
+- extendedWaitUntil:
+    visible: "Sonnet 5.5"
+    timeout: 10000
+- takeScreenshot: 30-model-sheet
+- tapOn: "Sonnet 5.5"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Close"
+    optional: true
+- tapOn: "Chats"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 31-chats-sheet
+- tapOn: "Close"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Paste your website, or ask anything"
+- inputText: "Audit acme-plumbing.example and fix the noindex"
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Kavo is working|Thinking.*|Auditing.*|Reading.*"
+    timeout: 20000
+- takeScreenshot: 32-streaming
+- extendedWaitUntil:
+    visible: "Fix list"
+    timeout: 90000
+- extendedWaitUntil:
+    visible: "Copy the answer"
+    timeout: 60000
+- takeScreenshot: 33-answer
+- tapOn: "Copy the answer"
+- tapOn: "Remove noindex from /pricing"
+- takeScreenshot: 34-ticked
+- scrollUntilVisible:
+    element: "Approve and open pull request"
+    direction: UP
+    optional: true
+- tapOn:
+    text: "Approve and open pull request"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 35-approved
+- tapOn:
+    text: "Show the 2 files it changes"
+    optional: true
+- tapOn:
+    text: "Copy code"
+    optional: true
+- tapOn: "Ask a follow-up"
+- inputText: "Check my SEO tags too"
+- tapOn: "Send"
+- tapOn:
+    text: "Stop the answer"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 36-stopped
+- tapOn:
+    text: "Retry"
+    optional: true
+- extendedWaitUntil:
+    visible: "Copy the answer"
+    timeout: 90000
+- tapOn: "Ask a follow-up"
+- hideKeyboard
+- tapOn: "Chats"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 37-chats-with-history
+- tapOn: "Close"
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Ask Kavo"
+    timeout: 20000
+- takeScreenshot: 38-foreground
+- back
+- back

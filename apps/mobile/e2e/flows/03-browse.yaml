@@ -1,0 +1,63 @@
+# Websites and changes: every website, a change detail, then "Ask Kavo about this".
+# TAB_* are "x,y" pixel points of the bar tabs, computed by run-smoke.sh.
+appId: app.mykavo.mobile
+---
+- launchApp:
+    stopApp: false
+- tapOn:
+    point: ${TAB_WEBSITES}
+- extendedWaitUntil:
+    visible: "Acme Plumbing"
+    timeout: 20000
+- takeScreenshot: 20-websites
+- tapOn: "Acme Plumbing"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 21-website-acme
+- scroll
+- scroll
+- scroll
+- back
+- tapOn: "Bloom Florist"
+- waitForAnimationToEnd:
+    timeout: 5000
+- scroll
+- scroll
+- back
+- tapOn: "North Dental"
+- waitForAnimationToEnd:
+    timeout: 5000
+- scroll
+- back
+- tapOn:
+    point: ${TAB_CHANGES}
+- extendedWaitUntil:
+    visible: "Hero section changed visually.*"
+    timeout: 20000
+- takeScreenshot: 22-changes
+- tapOn: "Hero section changed visually.*"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 23-change-visual
+- scroll
+- back
+- tapOn: "17 internal links became broken"
+- waitForAnimationToEnd:
+    timeout: 5000
+- scroll
+- back
+- tapOn: "Page became noindex"
+- extendedWaitUntil:
+    visible: "Ask Kavo about this change"
+    timeout: 20000
+- takeScreenshot: 24-change-noindex
+- tapOn: "Ask Kavo about this change"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 20000
+- takeScreenshot: 25-ask-prefilled
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Fix list"
+    timeout: 90000
+- takeScreenshot: 26-ask-answer
