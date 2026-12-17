@@ -57,8 +57,11 @@ appId: app.mykavo.mobile
 - tapOn: "More: scans, settings and the rest of MyKavo"
 - tapOn: "Settings"
 - extendedWaitUntil:
-    visible: "Appearance"
+    visible: "Sign out|Account|Workspace|Smoke Tester|smoke@mykavo.test"
     timeout: 20000
+- scrollUntilVisible:
+    element: "Appearance"
+    direction: DOWN
 - scrollUntilVisible:
     element: "Dark"
     direction: DOWN

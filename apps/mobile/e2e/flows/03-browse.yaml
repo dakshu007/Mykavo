@@ -58,6 +58,11 @@ appId: app.mykavo.mobile
 - takeScreenshot: 25-ask-prefilled
 - tapOn: "Send"
 - extendedWaitUntil:
-    visible: "Fix list"
+    visible: "Copy the answer"
     timeout: 90000
 - takeScreenshot: 26-ask-answer
+- scrollUntilVisible:
+    element: "Fix list"
+    direction: UP
+    timeout: 30000
+- takeScreenshot: 27-ask-fix-list

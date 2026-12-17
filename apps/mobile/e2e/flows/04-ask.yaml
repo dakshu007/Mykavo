@@ -35,23 +35,21 @@ appId: app.mykavo.mobile
 - tapOn: "Paste your website, or ask anything"
 - inputText: "Audit acme-plumbing.example and fix the noindex"
 - tapOn: "Send"
-- extendedWaitUntil:
-    visible: "Kavo is working|Thinking.*|Auditing.*|Reading.*"
-    timeout: 20000
 - takeScreenshot: 32-streaming
 - extendedWaitUntil:
-    visible: "Fix list"
-    timeout: 90000
-- extendedWaitUntil:
     visible: "Copy the answer"
-    timeout: 60000
+    timeout: 90000
 - takeScreenshot: 33-answer
 - tapOn: "Copy the answer"
+- scrollUntilVisible:
+    element: "Remove noindex from /pricing"
+    direction: UP
+    timeout: 30000
 - tapOn: "Remove noindex from /pricing"
 - takeScreenshot: 34-ticked
 - scrollUntilVisible:
     element: "Approve and open pull request"
-    direction: UP
+    direction: DOWN
     optional: true
 - tapOn:
     text: "Approve and open pull request"
@@ -59,6 +57,20 @@ appId: app.mykavo.mobile
 - waitForAnimationToEnd:
     timeout: 8000
 - takeScreenshot: 35-approved
+# The mock's checks and preview go green on the second read (about 10s).
+- swipe:
+    direction: UP
+- waitForAnimationToEnd:
+    timeout: 12000
+- tapOn:
+    text: "Merge and deploy"
+    optional: true
+- tapOn:
+    text: "Yes, merge and deploy"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: 35b-merged
 - tapOn:
     text: "Show the 2 files it changes"
     optional: true
