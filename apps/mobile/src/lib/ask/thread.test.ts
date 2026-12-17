@@ -110,3 +110,11 @@ describe("model picker", () => {
     expect(quotaLabel(0, { kind: "daily", questions: 20 })).toBe("No questions left today");
   });
 });
+
+describe("extractDomains without matchAll", () => {
+  it("finds every host in order and can be called repeatedly", () => {
+    const text = "Compare example.com with https://www.other.org/page and example.com again";
+    expect(extractDomains(text)).toEqual(["example.com", "other.org"]);
+    expect(extractDomains(text)).toEqual(["example.com", "other.org"]);
+  });
+});

@@ -30,6 +30,8 @@ import {
   routeForNotification,
 } from "@/lib/push";
 import { reportScreen } from "@/lib/api";
+import { sendCrashReport } from "@/lib/crash-report";
+import { currentScreen, noteScreen } from "@/lib/screen-trail";
 import { screenName } from "@/lib/screen-name";
 import { clearLiveCache } from "@/lib/live-cache";
 import { wipeSecureStorage } from "@/lib/secure-storage";
@@ -152,6 +154,15 @@ function RecoveryShell({
  * whole app when anything below throws during render.
  */
 export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  // Tell MyKavo what broke, so it can be fixed without a screenshot.
+  useEffect(() => {
+    sendCrashReport({
+      kind: "render",
+      message: error.message,
+      stack: error.stack ?? "",
+      screen: currentScreen() || undefined,
+    });
+  }, [error]);
   return (
     <RecoveryShell
       title="Something went wrong"
@@ -216,6 +227,7 @@ function PushBridge() {
 function ScreenReporter() {
   const pathname = usePathname();
   useEffect(() => {
+    noteScreen(pathname);
     const name = screenName(pathname);
     if (name) reportScreen(name);
   }, [pathname]);
@@ -264,6 +276,20 @@ export default function RootLayout() {
     const interrupted = wasLastBootInterrupted();
     return crash || interrupted ? { kind: "safe-mode", crash, interrupted } : { kind: "normal" };
   });
+
+  // The last launch crashed or died early: send what is known, once.
+  const reported = useRef(false);
+  useEffect(() => {
+    if (safeMode.kind !== "safe-mode" || reported.current) return;
+    reported.current = true;
+    sendCrashReport({
+      kind: safeMode.crash ? "fatal" : "interrupted",
+      message: safeMode.crash?.message ?? "The last launch closed before it finished starting.",
+      stack: safeMode.crash?.stack ?? "",
+      at: safeMode.crash?.at || undefined,
+      screen: safeMode.crash?.screen,
+    });
+  }, [safeMode]);
 
   // While running normally, keep the boot sentinel: pending at start,
   // cleared once the app survives a few seconds in the foreground or is

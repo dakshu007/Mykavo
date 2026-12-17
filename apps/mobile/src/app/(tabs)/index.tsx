@@ -5,11 +5,12 @@
  * matching the web dashboard's live cadence.
  */
 
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { ChevronRight, PenLine, Plus } from "lucide-react-native";
 import { useCallback, useRef } from "react";
 import { BackHandler, Platform, Pressable, Text, ToastAndroid, View } from "react-native";
 
+import { RouteError } from "@/components/error-boundary";
 import { KavoMark } from "@/components/ask/kavo-loader";
 import { HealthDot, SeverityBadge, WebsiteStatusBadge } from "@/components/badges";
 import { Screen } from "@/components/screen";
@@ -78,6 +79,11 @@ function CardHeader({ title, onViewAll }: { title: string; onViewAll?: () => voi
       ) : null}
     </View>
   );
+}
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
 }
 
 export default function OverviewScreen() {

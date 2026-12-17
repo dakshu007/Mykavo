@@ -14,7 +14,7 @@
  */
 
 import * as Haptics from "expo-haptics";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { ArrowDown, Menu, SquarePen } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -25,23 +25,27 @@ import {
   Text,
   View,
   type ListRenderItemInfo,
+  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type TextInput,
 } from "react-native";
-import Animated, { FadeIn, useAnimatedKeyboard, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Composer } from "@/components/ask/composer";
 import { KavoMark } from "@/components/ask/kavo-loader";
 import { AssistantMessage, UserMessage } from "@/components/ask/message";
 import { ChatsSheet, ModelSheet } from "@/components/ask/sheets";
+import { Boundary, InlineError, RouteError } from "@/components/error-boundary";
+import { FadeIn } from "@/components/fade-in";
 import { HeaderButton, ScreenHeader } from "@/components/screen";
 import { ticksFor } from "@/lib/ask/checklist";
 import { lastUserIndex, quotaLabel, siteFor, STARTERS } from "@/lib/ask/thread";
 import type { AnswerFeedback, ChatMessage, ProposalView } from "@/lib/ask/types";
 import { useAsk } from "@/lib/ask/use-ask";
+import { composerInset } from "@/lib/keyboard-inset";
 import { BAR_HEIGHT } from "@/lib/tab-geometry";
+import { useKeyboardHeight } from "@/lib/use-keyboard-height";
 import { fonts, radius, type } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -49,6 +53,14 @@ interface Row {
   message: ChatMessage;
   index: number;
 }
+
+/** A render error in the chat shows here, inside the tab; the bar and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
+}
+
+/** Android has no interactive keyboard dismissal; dragging the thread dismisses it instead. */
+const KEYBOARD_DISMISS = Platform.OS === "ios" ? "interactive" : "on-drag";
 
 function BetaPill() {
   const { palette } = useTheme();
@@ -66,7 +78,7 @@ function EmptyChat({ onStarter }: { onStarter: (question: string) => void }) {
       contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: 22, paddingVertical: 24, gap: 22 }}
       keyboardShouldPersistTaps="handled"
     >
-      <Animated.View entering={FadeIn.duration(320)} style={{ alignItems: "center", gap: 16 }}>
+      <FadeIn duration={320} style={{ alignItems: "center", gap: 16 }}>
         <KavoMark size={64} />
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ fontFamily: fonts.mono, fontSize: 12, letterSpacing: 2, color: palette.inkSecondary, textTransform: "uppercase" }}>
@@ -78,7 +90,7 @@ function EmptyChat({ onStarter }: { onStarter: (question: string) => void }) {
         <Text style={{ fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: palette.inkSecondary, textAlign: "center" }}>
           Paste your website and Kavo audits it live: SEO tags, indexing, redirects, tracking and scripts. Then ask anything.
         </Text>
-      </Animated.View>
+      </FadeIn>
       <View style={{ gap: 10 }}>
         {STARTERS.map((s) => (
           <Pressable
@@ -182,25 +194,37 @@ export default function AskScreen() {
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<Row>) => {
       const { message, index } = item;
+      // One message that cannot render shows a note in its place; the rest
+      // of the thread, and the app, carry on.
       if (message.role === "user") {
-        return <UserMessage text={message.text} onEdit={index === lastUser && !busy ? editLast : undefined} />;
+        return (
+          <Boundary where="ask question" resetKey={message} fallback={() => <InlineError message="This question could not be shown." />}>
+            <UserMessage text={message.text} onEdit={index === lastUser && !busy ? editLast : undefined} />
+          </Boundary>
+        );
       }
       const isLast = index === lastIndex;
       return (
-        <AssistantMessage
-          message={message}
-          index={index}
-          isLast={isLast}
-          thinking={busy && isLast}
-          watchSite={isLast ? watchSite : null}
-          ticks={convTicks[index]}
-          canTick={Boolean(ask.conversationId)}
-          onAsk={onAsk}
-          onRetry={!busy && lastUser >= 0 && isLast ? retry : undefined}
-          onFeedback={onFeedback}
-          onToggle={onToggle}
-          onProposalChange={onProposalChange}
-        />
+        <Boundary
+          where="ask answer"
+          resetKey={message}
+          fallback={(reset) => <InlineError message="This answer could not be shown here. Open it on mykavo.app, or ask again." onRetry={reset} />}
+        >
+          <AssistantMessage
+            message={message}
+            index={index}
+            isLast={isLast}
+            thinking={busy && isLast}
+            watchSite={isLast ? watchSite : null}
+            ticks={convTicks[index]}
+            canTick={Boolean(ask.conversationId)}
+            onAsk={onAsk}
+            onRetry={!busy && lastUser >= 0 && isLast ? retry : undefined}
+            onFeedback={onFeedback}
+            onToggle={onToggle}
+            onProposalChange={onProposalChange}
+          />
+        </Boundary>
       );
     },
     [lastUser, busy, editLast, lastIndex, watchSite, convTicks, ask.conversationId, onAsk, retry, onFeedback, onToggle, onProposalChange],
@@ -213,12 +237,29 @@ export default function AskScreen() {
 
   /* ------------------------------ composer ------------------------------ */
 
-  // Above the floating tab bar at rest; above the keyboard while typing.
+  // Above the floating tab bar at rest (the bar hides while the keyboard is
+  // up); just above the keyboard while typing, whether Android resized the
+  // window for the keyboard or drew it over the screen (lib/keyboard-inset).
   const barClearance = insets.bottom + 12 + BAR_HEIGHT + 12;
-  const keyboard = useAnimatedKeyboard();
-  const composerStyle = useAnimatedStyle(() => ({
-    paddingBottom: Math.max(barClearance, keyboard.height.get() + 10),
-  }));
+  const keyboardHeight = useKeyboardHeight();
+  const [screenHeight, setScreenHeight] = useState(0);
+  const [restHeight, setRestHeight] = useState(0);
+  const onScreenLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const h = e.nativeEvent.layout.height;
+      setScreenHeight(h);
+      // The tallest height seen is the yardstick for "shrank": a resize for
+      // the keyboard can land before or after the keyboard event, so the
+      // height measured "with the keyboard down" is not reliable on its own.
+      setRestHeight((prev) => Math.max(prev, h));
+    },
+    [],
+  );
+  const composerBottom = composerInset({
+    keyboardHeight,
+    shrink: restHeight > 0 && screenHeight > 0 ? restHeight - screenHeight : 0,
+    rest: barClearance,
+  });
 
   const modelName = ask.models.all.find((m) => m.id === ask.model)?.name ?? "Model";
   const empty = messages.length === 0;
@@ -232,7 +273,7 @@ export default function AskScreen() {
       : (current?.title ?? watchSite ?? "Beta");
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.canvas }}>
+    <View style={{ flex: 1, backgroundColor: palette.canvas }} onLayout={onScreenLayout}>
       <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 18, paddingBottom: 8 }}>
         <ScreenHeader
           title="Ask Kavo"
@@ -274,7 +315,7 @@ export default function AskScreen() {
             onScroll={onScroll}
             scrollEventThrottle={64}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="interactive"
+            keyboardDismissMode={KEYBOARD_DISMISS}
             contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 16 }}
             ItemSeparatorComponent={() => <View style={{ height: 18 }} />}
             ListHeaderComponent={
@@ -289,7 +330,7 @@ export default function AskScreen() {
         )}
 
         {!empty && showJump ? (
-          <Animated.View entering={FadeIn.duration(160)} style={{ position: "absolute", bottom: 12, alignSelf: "center" }}>
+          <FadeIn duration={160} style={{ position: "absolute", bottom: 12, alignSelf: "center" }}>
             <Pressable
               onPress={() => listRef.current?.scrollToOffset({ offset: 0, animated: true })}
               accessibilityRole="button"
@@ -309,11 +350,11 @@ export default function AskScreen() {
                 {busy ? "Kavo is writing" : "Jump to latest"}
               </Text>
             </Pressable>
-          </Animated.View>
+          </FadeIn>
         ) : null}
       </View>
 
-      <Animated.View style={[{ paddingHorizontal: 14, paddingTop: 6 }, composerStyle]}>
+      <View style={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: composerBottom }}>
         <Composer
           ref={inputRef}
           value={ask.input}
@@ -327,7 +368,7 @@ export default function AskScreen() {
           onModel={() => setModelOpen(true)}
           placeholder={empty ? "Paste your website, or ask anything" : "Ask a follow-up"}
         />
-      </Animated.View>
+      </View>
 
       <ChatsSheet
         visible={chatsOpen}

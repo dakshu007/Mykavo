@@ -41,6 +41,16 @@ export function timeAgo(iso: string | null): string {
   return `${Math.round(months / 12)}y ago`;
 }
 
+/**
+ * timeAgo for an epoch-milliseconds stamp (what the phone stores). Never
+ * throws: `new Date(bad).toISOString()` does, for NaN or out-of-range input.
+ */
+export function timeAgoMs(ms: number | null | undefined): string {
+  if (typeof ms !== "number" || !Number.isFinite(ms)) return "Never";
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? "Never" : timeAgo(d.toISOString());
+}
+
 export function formatDateTime(iso: string | null): string {
   if (!iso) return "-";
   const d = new Date(iso);

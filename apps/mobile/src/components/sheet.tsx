@@ -3,17 +3,26 @@
  * backdrop. Used for the app menu, the conversation list and the model
  * picker. Tap the backdrop or press back to close.
  *
- * The rise is a Reanimated layout animation, so it runs on the UI thread,
- * and Reanimated's default ReduceMotion.System turns it into a cut for
- * anyone who asked the OS for less motion.
+ * The rise is React Native's own Animated on the native driver (the same
+ * approach as the filter sheets, which have shipped since 1.0), NOT a
+ * Reanimated layout animation: `entering` animations inside a Modal are a
+ * known source of Android crashes and of sheets that never appear, because
+ * the Modal hosts its content in a separate native window. With reduced
+ * motion it is a cut.
+ *
+ * The content sits in its own GestureHandlerRootView: a Modal is a separate
+ * native root on Android, and gesture-handler gestures inside it do nothing
+ * (or throw) without one.
  */
 
 import { X } from "lucide-react-native";
-import { type ReactNode } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
-import Animated, { FadeIn, SlideInDown } from "react-native-reanimated";
+import { useEffect, useState, type ReactNode } from "react";
+import { Animated, Easing, Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { slot } from "@/components/ui";
+import { useReducedMotion } from "@/lib/reduced-motion";
 import { fonts, type } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -35,6 +44,33 @@ export function Sheet({
 }) {
   const { palette, theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const reduced = useReducedMotion();
+  // 0 = off screen, 1 = up. useState rather than a ref read during render.
+  const [rise] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!visible) {
+      rise.setValue(0);
+      return;
+    }
+    if (reduced) {
+      rise.setValue(1);
+      return;
+    }
+    rise.setValue(0);
+    const animation = Animated.timing(rise, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [visible, reduced, rise]);
+
+  const backdropOpacity = rise.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, 1, 1] });
+  const cardTranslate = rise.interpolate({ inputRange: [0, 1], outputRange: [Math.max(400, windowHeight * 0.6), 0] });
 
   return (
     <Modal
@@ -45,10 +81,19 @@ export function Sheet({
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <Animated.View
-        entering={FadeIn.duration(160)}
-        style={{ flex: 1, backgroundColor: theme === "dark" ? "rgba(0,0,0,0.55)" : "rgba(21,21,21,0.28)" }}
-      >
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            opacity: backdropOpacity,
+            backgroundColor: theme === "dark" ? "rgba(0,0,0,0.55)" : "rgba(21,21,21,0.28)",
+          }}
+        />
         <Pressable
           style={{ flex: 1 }}
           onPress={onClose}
@@ -56,7 +101,6 @@ export function Sheet({
           accessibilityLabel="Close"
         />
         <Animated.View
-          entering={SlideInDown.springify().damping(22).stiffness(220)}
           style={{
             maxHeight: "86%",
             backgroundColor: palette.canvas,
@@ -64,6 +108,7 @@ export function Sheet({
             borderTopRightRadius: 30,
             paddingTop: 10,
             paddingBottom: insets.bottom + 16,
+            transform: [{ translateY: cardTranslate }],
           }}
         >
           <View
@@ -127,7 +172,7 @@ export function Sheet({
             <View style={{ paddingHorizontal: 16, flexShrink: 1 }}>{children}</View>
           )}
         </Animated.View>
-      </Animated.View>
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -179,7 +224,7 @@ export function SheetRow({
             justifyContent: "center",
           }}
         >
-          {icon}
+          {slot(icon)}
         </View>
       ) : null}
       <View style={{ flex: 1, gap: 2 }}>
@@ -192,7 +237,7 @@ export function SheetRow({
           </Text>
         ) : null}
       </View>
-      {trailing}
+      {slot(trailing, { fontFamily: fonts.bodyMedium, fontSize: 14, color: palette.inkSecondary })}
     </Pressable>
   );
 }

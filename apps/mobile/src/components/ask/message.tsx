@@ -9,7 +9,6 @@
  * changes identity, so every earlier turn skips rendering entirely.
  */
 
-import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -26,17 +25,18 @@ import {
 } from "lucide-react-native";
 import { memo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, Share, Text, View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 
 import { KavoLoader, KavoMark } from "@/components/ask/kavo-loader";
 import { MarkdownView, type ChecklistBinding } from "@/components/ask/markdown-view";
 import { ProposalCard } from "@/components/ask/proposal-card";
+import { Boundary, InlineError } from "@/components/error-boundary";
+import { FadeIn } from "@/components/fade-in";
 import type { AnswerTicks } from "@/lib/ask/checklist";
 import { FOLLOW_UPS } from "@/lib/ask/thread";
 import type { AnswerFeedback, AskErrorView, AssistantView, ProposalView } from "@/lib/ask/types";
 import { API_BASE } from "@/lib/auth";
-import { useReducedMotion } from "@/lib/reduced-motion";
 import { fonts, gold, radius } from "@/lib/theme";
+import { copyText } from "@/lib/clipboard";
 import { useTheme } from "@/lib/theme-context";
 
 export const UserMessage = memo(function UserMessage({ text, onEdit }: { text: string; onEdit?: () => void }) {
@@ -78,7 +78,7 @@ function CheckTimeline({ checks, status }: { checks: string[]; status: string })
   const { palette } = useTheme();
   const statusIsCheck = checks.includes(status);
   const row = (key: string, text: string, live: boolean) => (
-    <Animated.View key={key} entering={FadeIn.duration(220)} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+    <FadeIn key={key} duration={220} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
       <View style={{ width: 16, height: 20, alignItems: "center", justifyContent: "center" }}>
         {live ? (
           <ActivityIndicator size="small" color={palette.ink} style={{ transform: [{ scale: 0.7 }] }} />
@@ -98,7 +98,7 @@ function CheckTimeline({ checks, status }: { checks: string[]; status: string })
         {text}
         {live ? "..." : ""}
       </Text>
-    </Animated.View>
+    </FadeIn>
   );
   return (
     <View
@@ -203,7 +203,8 @@ function ActionRow({
             label={copied ? "Copied" : "Copy the answer"}
             text={copied ? "Copied" : "Copy"}
             onPress={() => {
-              void Clipboard.setStringAsync(m.text).then(() => {
+              void copyText(m.text).then((ok) => {
+                if (!ok) return;
                 setCopied(true);
                 if (Platform.OS !== "web") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
                 setTimeout(() => setCopied(false), 1500);
@@ -283,6 +284,16 @@ function WatchSite({ site }: { site: string }) {
   );
 }
 
+/** An answer whose formatting failed, as plain selectable text. */
+function PlainAnswer({ text }: { text: string }) {
+  const { palette } = useTheme();
+  return (
+    <Text selectable style={{ fontFamily: fonts.body, fontSize: 16, lineHeight: 25, color: palette.ink }}>
+      {text}
+    </Text>
+  );
+}
+
 export function ErrorCard({ error }: { error: AskErrorView }) {
   const { palette } = useTheme();
   const upgrade = error.code === "quota" || error.code === "model_locked";
@@ -342,17 +353,13 @@ export const AssistantMessage = memo(function AssistantMessage({
   onProposalChange: (index: number, view: ProposalView) => void;
 }) {
   const { palette } = useTheme();
-  const reduced = useReducedMotion();
   const working = Boolean(m.status);
   const finished = !thinking && !working;
   const checklist: ChecklistBinding | undefined =
     finished && canTick ? { ticks, onToggle: (key, ticked) => onToggle(index, key, ticked) } : undefined;
 
   return (
-    <Animated.View
-      entering={reduced ? undefined : FadeIn.duration(240)}
-      style={{ backgroundColor: palette.bubble, borderRadius: 26, padding: 16, gap: 14 }}
-    >
+    <FadeIn duration={240} style={{ backgroundColor: palette.bubble, borderRadius: 26, padding: 16, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         {thinking ? <KavoLoader size={30} /> : <KavoMark size={30} />}
         <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 15, color: palette.ink }}>Kavo</Text>
@@ -360,10 +367,22 @@ export const AssistantMessage = memo(function AssistantMessage({
 
       {working && !m.text ? <CheckTimeline checks={m.checks} status={m.status ?? ""} /> : <CheckChips checks={m.checks} />}
 
-      {m.text ? <MarkdownView text={m.text} checklist={checklist} /> : null}
+      {m.text ? (
+        // If the formatting ever fails, the answer is still readable as plain text.
+        <Boundary where="ask markdown" resetKey={m.text} fallback={() => <PlainAnswer text={m.text} />}>
+          <MarkdownView text={m.text} checklist={checklist} />
+        </Boundary>
+      ) : null}
 
       {m.proposals?.map((p) => (
-        <ProposalCard key={p.id} initial={p} onAsk={onAsk} onChange={(view) => onProposalChange(index, view)} />
+        <Boundary
+          key={p.id}
+          where="ask proposal"
+          resetKey={p}
+          fallback={(reset) => <InlineError message="This proposed change could not be shown. Open it on mykavo.app." onRetry={reset} />}
+        >
+          <ProposalCard initial={p} onAsk={onAsk} onChange={(view) => onProposalChange(index, view)} />
+        </Boundary>
       ))}
 
       {working && m.text ? (
@@ -388,6 +407,6 @@ export const AssistantMessage = memo(function AssistantMessage({
       ) : null}
       {isLast && finished && !m.error && !m.stopped && m.text ? <FollowUps onPick={onAsk} /> : null}
       {isLast && finished && !m.error && m.text && watchSite ? <WatchSite site={watchSite} /> : null}
-    </Animated.View>
+    </FadeIn>
   );
 });

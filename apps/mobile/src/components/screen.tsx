@@ -27,6 +27,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAppMenu } from "@/components/app-menu";
 import { TAB_BAR_CLEARANCE, useTabBar } from "@/components/tab-bar";
+import { slot } from "@/components/ui";
 import { useReducedMotion } from "@/lib/reduced-motion";
 import { fonts, type } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
@@ -116,7 +117,7 @@ export function ScreenHeader({
   const { palette } = useTheme();
   return (
     <View style={{ flexDirection: "row", alignItems: "center", minHeight: HEADER_BUTTON, gap: 8 }}>
-      <View style={{ flex: 1, alignItems: "flex-start" }}>{left ?? <LeadingButton />}</View>
+      <View style={{ flex: 1, alignItems: "flex-start" }}>{left ? slot(left) : <LeadingButton />}</View>
       {title !== undefined ? (
         <View style={{ flexShrink: 1, alignItems: "center", maxWidth: "62%" }}>
           <Text
@@ -144,7 +145,7 @@ export function ScreenHeader({
           ) : null}
         </View>
       ) : null}
-      <View style={{ flex: 1, alignItems: "flex-end" }}>{right}</View>
+      <View style={{ flex: 1, alignItems: "flex-end" }}>{slot(right)}</View>
     </View>
   );
 }

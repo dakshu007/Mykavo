@@ -5,21 +5,15 @@
  * SVG, which react-native-svg does not run. This is the phone's equivalent,
  * built from the same MyKavo logo (components/logo.tsx): the page outline
  * breathes, the spark swells and turns, and a soft yellow glow pulses behind
- * it - all Reanimated on the UI thread, one looping shared value, so it costs
- * nothing on the JS thread however long Kavo works. With reduced motion it is
- * the still mark.
+ * it - one looping value on React Native's native driver, so it runs on the
+ * UI thread and costs nothing on the JS thread however long Kavo works. Not
+ * Reanimated: several of these run at once in a long answer, inside a list
+ * and on a tab that is frozen while hidden, and a plain native-driver loop
+ * has no worklets to go wrong there. With reduced motion it is the still mark.
  */
 
-import { useEffect } from "react";
-import { View } from "react-native";
-import Animated, {
-  Easing,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withRepeat,
-  withTiming,
-} from "react-native-reanimated";
+import { useEffect, useState } from "react";
+import { Animated, Easing, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { useReducedMotion } from "@/lib/reduced-motion";
@@ -67,28 +61,34 @@ export function KavoMark({ size = 28 }: { size?: number }) {
 
 export function KavoLoader({ size = 28, label }: { size?: number; label?: string }) {
   const reduced = useReducedMotion();
-  const t = useSharedValue(0);
+  // useState, not useRef().current: a ref may not be read during render.
+  const [t] = useState(() => new Animated.Value(0));
   const inner = Math.round(size * 0.72);
 
   useEffect(() => {
     if (reduced) {
-      t.set(0);
+      t.setValue(0);
       return;
     }
-    t.set(withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.sin) }), -1, true));
+    const half = { duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true } as const;
+    const loop = Animated.loop(
+      Animated.sequence([Animated.timing(t, { ...half, toValue: 1 }), Animated.timing(t, { ...half, toValue: 0 })]),
+    );
+    loop.start();
+    return () => loop.stop();
   }, [reduced, t]);
 
-  const sparkStyle = useAnimatedStyle(() => ({
+  const sparkStyle = {
     transform: [
-      { scale: interpolate(t.get(), [0, 1], [0.84, 1.1]) },
-      { rotate: `${interpolate(t.get(), [0, 1], [-10, 10])}deg` },
+      { scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.84, 1.1] }) },
+      { rotate: t.interpolate({ inputRange: [0, 1], outputRange: ["-10deg", "10deg"] }) },
     ],
-  }));
-  const pageStyle = useAnimatedStyle(() => ({ opacity: interpolate(t.get(), [0, 1], [0.45, 1]) }));
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(t.get(), [0, 1], [0, 0.42]),
-    transform: [{ scale: interpolate(t.get(), [0, 1], [0.5, 1.15]) }],
-  }));
+  };
+  const pageStyle = { opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.45, 1] }) };
+  const glowStyle = {
+    opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0, 0.42] }),
+    transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1.15] }) }],
+  };
 
   return (
     <View

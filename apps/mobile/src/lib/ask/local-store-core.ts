@@ -13,7 +13,8 @@
  * people signing in on one phone never see each other's chats.
  */
 
-import type { LocalConversationMeta, LocalMessage, ProposalView } from "./types";
+import { normalizeMessages } from "./normalize";
+import type { LocalConversationMeta, LocalMessage } from "./types";
 
 export const MAX_CONVERSATIONS = 50;
 export const MAX_MESSAGES = 200;
@@ -67,39 +68,13 @@ export function parseIndex(raw: string | null): LocalConversationMeta[] {
   }
 }
 
-function isProposal(v: unknown): v is ProposalView {
-  if (!v || typeof v !== "object") return false;
-  const p = v as Partial<ProposalView>;
-  return typeof p.id === "string" && typeof p.title === "string" && typeof p.status === "string";
-}
-
 /** Read one conversation's stored messages, dropping anything malformed. */
 export function parseMessages(raw: string | null): LocalMessage[] {
   if (!raw) return [];
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const out: LocalMessage[] = [];
-    for (const item of parsed) {
-      if (!item || typeof item !== "object") continue;
-      const m = item as Record<string, unknown>;
-      if (typeof m.text !== "string") continue;
-      if (m.role === "user") {
-        out.push({ role: "user", text: m.text });
-      } else if (m.role === "assistant") {
-        const checks = Array.isArray(m.checks) ? m.checks.filter((c): c is string => typeof c === "string") : [];
-        const proposals = Array.isArray(m.proposals) ? m.proposals.filter(isProposal) : [];
-        out.push({
-          role: "assistant",
-          text: m.text,
-          checks,
-          ...(proposals.length ? { proposals } : {}),
-          ...(m.feedback === "up" || m.feedback === "down" ? { feedback: m.feedback } : {}),
-          ...(m.stopped === true ? { stopped: true } : {}),
-        });
-      }
-    }
-    return out;
+    // Saved by any earlier version of the app: normalised to today's shape,
+    // so an old proposal without (say) a summary cannot break the chat.
+    return normalizeMessages(JSON.parse(raw));
   } catch {
     return [];
   }

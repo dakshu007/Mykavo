@@ -5,11 +5,12 @@
  * scan is queued or running.
  */
 
-import { useRouter } from "expo-router";
+import { useRouter, type ErrorBoundaryProps } from "expo-router";
 import { ChevronRight } from "lucide-react-native";
 import { Fragment } from "react";
 import { Pressable, View } from "react-native";
 
+import { RouteError } from "@/components/error-boundary";
 import { ScanStatusBadge } from "@/components/badges";
 import { Screen } from "@/components/screen";
 import {
@@ -76,6 +77,11 @@ function ScanRow({ scan, onPress }: { scan: ScanListItem; onPress: () => void })
       <ChevronRight size={16} color={palette.inkFaint} />
     </Pressable>
   );
+}
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
 }
 
 export default function ScansScreen() {

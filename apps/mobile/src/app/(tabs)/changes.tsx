@@ -10,7 +10,7 @@
  * filter-select.tsx.
  */
 
-import { useRouter } from "expo-router";
+import { useRouter, type ErrorBoundaryProps } from "expo-router";
 import {
   Activity,
   ChevronRight,
@@ -26,6 +26,7 @@ import {
 import { memo, useState } from "react";
 import { Text, View } from "react-native";
 
+import { RouteError } from "@/components/error-boundary";
 import { SeverityBadge, ChangeStatusBadge } from "@/components/badges";
 import { FilterSelect, type FilterOption } from "@/components/filter-select";
 import { Screen } from "@/components/screen";
@@ -112,6 +113,11 @@ const ChangeRow = memo(function ChangeRow({ change }: { change: ChangeListItem }
     />
   );
 });
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
+}
 
 export default function ChangesScreen() {
   const [status, setStatus] = useState<StatusFilter>("open");

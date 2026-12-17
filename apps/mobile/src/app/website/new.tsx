@@ -12,11 +12,12 @@
  * website screen's "Run scan", exactly as on the web.
  */
 
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { AlertTriangle, ArrowLeft, Search } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { RouteError } from "@/components/error-boundary";
 import { Screen } from "@/components/screen";
 import {
   Body,
@@ -53,6 +54,11 @@ function pathOf(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
 }
 
 export default function NewWebsiteScreen() {

@@ -10,7 +10,7 @@
  */
 
 import * as Haptics from "expo-haptics";
-import { useRouter, type Href } from "expo-router";
+import { useRouter, type Href, type ErrorBoundaryProps } from "expo-router";
 import {
   Activity,
   ChevronRight,
@@ -39,6 +39,7 @@ import {
 import { useEffect, useState } from "react";
 import { Alert, Pressable, Switch, Text, View } from "react-native";
 
+import { RouteError } from "@/components/error-boundary";
 import { Bar, Chip } from "@/components/admin";
 import { Screen } from "@/components/screen";
 import { Card, CardTitle, Divider, ErrorState, LoadingState, MicroLabel, Small, StatTile } from "@/components/ui";
@@ -357,6 +358,11 @@ function Shortcut({ icon: Icon, title, badge, href }: { icon: LucideIcon; title:
       {badge ? <Chip label={String(badge)} fg={palette.primaryContrast} bg={palette.primary} /> : <ChevronRight size={16} color={palette.inkFaint} />}
     </Pressable>
   );
+}
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
 }
 
 export default function CommandCenterScreen() {

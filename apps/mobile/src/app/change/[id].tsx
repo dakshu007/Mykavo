@@ -6,11 +6,12 @@
  */
 
 import { Image } from "expo-image";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, type ErrorBoundaryProps } from "expo-router";
 import { ArrowRight, ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
+import { RouteError } from "@/components/error-boundary";
 import { CategoryChip, ChangeStatusBadge, SeverityBadge } from "@/components/badges";
 import { KavoMark } from "@/components/ask/kavo-loader";
 import { Screen } from "@/components/screen";
@@ -212,6 +213,11 @@ function ActionsCard({
       </View>
     </Card>
   );
+}
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
 }
 
 export default function ChangeDetailScreen() {
