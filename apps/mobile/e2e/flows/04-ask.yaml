@@ -41,25 +41,38 @@ appId: app.mykavo.mobile
     timeout: 90000
 - takeScreenshot: 33-answer
 - tapOn: "Copy the answer"
+# The proposal card sits just above the answer's action row.
+- scrollUntilVisible:
+    element: "Approve and open pull request"
+    direction: UP
+    timeout: 20000
+    optional: true
+- tapOn:
+    text: "Approve and open pull request"
+    optional: true
+- extendedWaitUntil:
+    visible: "Merge and deploy|Merge is locked.*|Pull request opened"
+    timeout: 20000
+    optional: true
 - scrollUntilVisible:
     element: "Remove noindex from /pricing"
     direction: UP
     timeout: 30000
 - tapOn: "Remove noindex from /pricing"
 - takeScreenshot: 34-ticked
-- scrollUntilVisible:
-    element: "Approve and open pull request"
-    direction: DOWN
+- tapOn:
+    text: "Show the 2 files it changes"
     optional: true
 - tapOn:
-    text: "Approve and open pull request"
+    text: "Copy code"
     optional: true
-- waitForAnimationToEnd:
-    timeout: 8000
+- scrollUntilVisible:
+    element: "Merge and deploy"
+    direction: DOWN
+    timeout: 20000
+    optional: true
 - takeScreenshot: 35-approved
 # The mock's checks and preview go green on the second read (about 10s).
-- swipe:
-    direction: UP
 - waitForAnimationToEnd:
     timeout: 12000
 - tapOn:
@@ -71,12 +84,6 @@ appId: app.mykavo.mobile
 - waitForAnimationToEnd:
     timeout: 15000
 - takeScreenshot: 35b-merged
-- tapOn:
-    text: "Show the 2 files it changes"
-    optional: true
-- tapOn:
-    text: "Copy code"
-    optional: true
 - tapOn: "Ask a follow-up"
 - inputText: "Check my SEO tags too"
 - tapOn: "Send"
