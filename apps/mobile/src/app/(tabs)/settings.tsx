@@ -6,7 +6,7 @@
 
 import Constants from "expo-constants";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useRouter, type ErrorBoundaryProps } from "expo-router";
 import {
   Activity,
   BarChart3,
@@ -31,6 +31,7 @@ import {
   View,
 } from "react-native";
 
+import { RouteError } from "@/components/error-boundary";
 import { Screen } from "@/components/screen";
 import {
   Button,
@@ -241,6 +242,11 @@ function PushAlertsCard() {
       ) : null}
     </Card>
   );
+}
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
 }
 
 export default function SettingsScreen() {

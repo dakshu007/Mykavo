@@ -64,8 +64,15 @@ const HOST =
 /** Hostnames in a piece of text, lowercased, without "www.", first seen first. */
 export function extractDomains(text: string): string[] {
   const found: string[] = [];
-  for (const match of text.matchAll(HOST)) {
-    const start = match.index ?? 0;
+  // An exec loop rather than matchAll: the same result on every JS engine
+  // the app runs on, with a fresh regex so no lastIndex is shared.
+  const pattern = new RegExp(HOST.source, HOST.flags);
+  for (let match = pattern.exec(text); match !== null; match = pattern.exec(text)) {
+    if (match[0] === "") {
+      pattern.lastIndex++;
+      continue;
+    }
+    const start = match.index;
     const before = start > 0 ? text[start - 1] : "";
     if (before === "@" || /[\w.-]/.test(before)) continue;
     const host = match[1].toLowerCase().replace(/^www\./, "");

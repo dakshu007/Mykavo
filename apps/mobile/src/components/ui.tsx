@@ -23,6 +23,19 @@ import { cardShadow, radius, type, fonts } from "@/lib/theme";
 
 /* ------------------------------ text ------------------------------------- */
 
+/**
+ * A slot that may receive a string: wrapped in <Text>, because a bare string
+ * or number inside a View is a fatal error in Android release builds (and
+ * silently fine on the web preview, which is how such bugs ship). Elements
+ * pass through untouched. Use it for every ReactNode prop drawn in a View.
+ */
+export function slot(node: ReactNode, style?: StyleProp<TextStyle>): ReactNode {
+  if (typeof node === "string" || typeof node === "number") {
+    return node === "" ? null : <Text style={style}>{node}</Text>;
+  }
+  return node;
+}
+
 interface TextProps {
   children: ReactNode;
   color?: string;
@@ -165,7 +178,7 @@ export function StatTile({
         >
           {value}
         </Text>
-        {caption ? <View>{caption}</View> : null}
+        {caption ? <View>{slot(caption, [type.small, { color: palette.inkSecondary }])}</View> : null}
       </View>
     </View>
   );
@@ -206,7 +219,7 @@ export function LargeTitle({ children, trailing }: { children: string; trailing?
       <Text accessibilityRole="header" style={[type.display, { color: palette.ink, flex: 1 }]} numberOfLines={2}>
         {children}
       </Text>
-      {trailing}
+      {slot(trailing)}
     </View>
   );
 }
@@ -246,7 +259,7 @@ export function Thumb({
         justifyContent: "center",
       }}
     >
-      {children}
+      {slot(children, { fontFamily: fonts.headingSemiBold, fontSize: 20, color: palette.ink })}
     </View>
   );
 }
@@ -293,21 +306,21 @@ export function ListRow({
         transform: [{ scale: pressed && !reducedMotion ? 0.99 : 1 }],
       })}
     >
-      {thumb}
+      {slot(thumb)}
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 18, lineHeight: 24, color: palette.ink }} numberOfLines={1}>
           {title}
         </Text>
-        {typeof meta === "string" ? (
+        {typeof meta === "string" || typeof meta === "number" ? (
           <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: palette.inkSecondary }} numberOfLines={1}>
             {meta}
           </Text>
         ) : (
           meta
         )}
-        {below}
+        {slot(below, { fontFamily: fonts.body, fontSize: 14, color: palette.inkSecondary })}
       </View>
-      {trailing}
+      {slot(trailing, { fontFamily: fonts.body, fontSize: 14, color: palette.inkFaint })}
     </Pressable>
   );
 }
@@ -610,7 +623,10 @@ export function CheckRow({
           </Text>
         ) : null}
       </View>
-      <View style={{ flex: 1, gap: 2 }}>{typeof title === "string" ? <CardTitle numberOfLines={1}>{title}</CardTitle> : title}{subtitle}</View>
+      <View style={{ flex: 1, gap: 2 }}>
+        {typeof title === "string" || typeof title === "number" ? <CardTitle numberOfLines={1}>{title}</CardTitle> : title}
+        {typeof subtitle === "string" || typeof subtitle === "number" ? <Small numberOfLines={1}>{subtitle}</Small> : subtitle}
+      </View>
     </Pressable>
   );
 }
@@ -635,7 +651,7 @@ export function EmptyState({
           {message}
         </Small>
       ) : null}
-      {action ? <View style={{ marginTop: 8 }}>{action}</View> : null}
+      {action ? <View style={{ marginTop: 8 }}>{slot(action)}</View> : null}
     </View>
   );
 }

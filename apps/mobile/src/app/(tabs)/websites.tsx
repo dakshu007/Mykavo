@@ -5,11 +5,12 @@
  * and the big round button to add a site.
  */
 
-import { useRouter } from "expo-router";
+import { useRouter, type ErrorBoundaryProps } from "expo-router";
 import { ChevronRight, Plus } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { RouteError } from "@/components/error-boundary";
 import { WebsiteStatusBadge } from "@/components/badges";
 import { Screen } from "@/components/screen";
 import { Button, Card, EmptyState, ErrorState, Fab, ListRow, LoadingState, Thumb } from "@/components/ui";
@@ -22,6 +23,11 @@ import { useTheme } from "@/lib/theme-context";
 
 /** How many tag chips a row shows before collapsing into "+N" (web parity). */
 const ROW_TAG_LIMIT = 3;
+
+/** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
+export function ErrorBoundary(props: ErrorBoundaryProps) {
+  return <RouteError {...props} />;
+}
 
 export default function WebsitesScreen() {
   const router = useRouter();

@@ -10,6 +10,7 @@ import {
   isInFuture,
   pathOf,
   timeAgo,
+  timeAgoMs,
 } from "./format";
 
 describe("hostOf", () => {
@@ -109,5 +110,18 @@ describe("isInFuture", () => {
 
   it("is true for future values", () => {
     expect(isInFuture(new Date(Date.now() + 60_000).toISOString())).toBe(true);
+  });
+});
+
+describe("timeAgoMs", () => {
+  it("formats a stored epoch stamp", () => {
+    expect(timeAgoMs(Date.now() - 5 * 60_000)).toBe("5m ago");
+  });
+
+  it("never throws on a bad stamp (new Date(bad).toISOString() does)", () => {
+    expect(timeAgoMs(Number.NaN)).toBe("Never");
+    expect(timeAgoMs(8.64e15 + 1)).toBe("Never");
+    expect(timeAgoMs(undefined)).toBe("Never");
+    expect(timeAgoMs(null)).toBe("Never");
   });
 });

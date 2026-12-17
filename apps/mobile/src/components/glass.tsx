@@ -16,7 +16,7 @@
  * grey smudge; an outset box shadow cannot.
  */
 
-import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { LinearGradient } from "expo-linear-gradient";
 import { type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
@@ -28,7 +28,10 @@ let liquidGlass: boolean | null = null;
 function hasLiquidGlass(): boolean {
   if (liquidGlass === null) {
     try {
-      liquidGlass = isLiquidGlassAvailable();
+      // Both: some iOS 26 builds report liquid glass but lack the API and
+      // crash on GlassView (expo/expo#40911). Android always takes the
+      // fallback below (both return false there).
+      liquidGlass = isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
     } catch {
       liquidGlass = false;
     }

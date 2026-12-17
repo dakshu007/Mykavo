@@ -17,7 +17,8 @@
  * with a clear message rather than leaving a status spinning forever.
  */
 
-import type { AssistantView, ProposalView, StreamLine } from "./types";
+import { normalizeProposal } from "./normalize";
+import type { AssistantView, StreamLine } from "./types";
 
 /** Requests one answer may take; each one is a short server call. */
 export const MAX_CONTINUES = 14;
@@ -50,10 +51,10 @@ export function parseLine(raw: string): StreamLine | null {
       return typeof v.text === "string" ? { type: "status", text: v.text } : null;
     case "text":
       return typeof v.text === "string" ? { type: "text", text: v.text } : null;
-    case "proposal":
-      return v.proposal && typeof v.proposal === "object" && typeof (v.proposal as { id?: unknown }).id === "string"
-        ? { type: "proposal", proposal: v.proposal as ProposalView }
-        : null;
+    case "proposal": {
+      const proposal = normalizeProposal(v.proposal);
+      return proposal ? { type: "proposal", proposal } : null;
+    }
     case "rewind":
       return { type: "rewind", chars: typeof v.chars === "number" && Number.isFinite(v.chars) ? v.chars : 0 };
     case "continue":

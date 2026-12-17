@@ -17,7 +17,7 @@ import { askApi } from "@/lib/ask/client";
 import { modelHint, planBadge, quotaLabel } from "@/lib/ask/thread";
 import type { AskMeta, ConnectionsResponse, LocalConversationMeta, ModelInfo } from "@/lib/ask/types";
 import { API_BASE } from "@/lib/auth";
-import { timeAgo } from "@/lib/format";
+import { timeAgoMs } from "@/lib/format";
 import { fonts, gold, radius } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
@@ -245,7 +245,7 @@ export function ChatsSheet({
               <Text numberOfLines={1} style={{ fontFamily: fonts.bodyMedium, fontSize: 16, color: palette.ink }}>
                 {c.title}
               </Text>
-              <Text style={{ fontFamily: fonts.body, fontSize: 13, color: palette.inkSecondary }}>{timeAgo(new Date(c.updatedAt).toISOString())}</Text>
+              <Text style={{ fontFamily: fonts.body, fontSize: 13, color: palette.inkSecondary }}>{timeAgoMs(c.updatedAt)}</Text>
             </View>
             {c.pinned ? <Pin size={15} color={palette.inkSecondary} /> : null}
             <Pressable onPress={() => actions(c)} accessibilityRole="button" accessibilityLabel={`Options for ${c.title}`} hitSlop={8} style={{ padding: 6 }}>

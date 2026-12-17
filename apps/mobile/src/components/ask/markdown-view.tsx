@@ -8,7 +8,6 @@
  * fix checklist the person can tick (kept on this device by the caller).
  */
 
-import * as Clipboard from "expo-clipboard";
 import * as WebBrowser from "expo-web-browser";
 import {
   Check,
@@ -27,6 +26,7 @@ import { CALLOUT_LABELS, type CalloutKind } from "@/lib/ask/callouts";
 import { checklistProgress, isTicked, type AnswerTicks } from "@/lib/ask/checklist";
 import { parseMarkdown, taskItems, type Block, type Inline, type ListItem } from "@/lib/ask/markdown";
 import { fonts, gold, radius, type FxPalette } from "@/lib/theme";
+import { copyText } from "@/lib/clipboard";
 import { useTheme } from "@/lib/theme-context";
 
 /** How a rendered answer's checklist reads and stores ticks. Without it, boxes are read-only. */
@@ -183,7 +183,8 @@ function CodeBlock({ lang, text }: { lang: string | null; text: string }) {
           accessibilityLabel={copied ? "Copied" : "Copy code"}
           hitSlop={8}
           onPress={() => {
-            void Clipboard.setStringAsync(text).then(() => {
+            void copyText(text).then((ok) => {
+              if (!ok) return;
               setCopied(true);
               setTimeout(() => setCopied(false), 1500);
             });

@@ -16,6 +16,7 @@
  * reset - so a crash loop can never lock the user out of the app.
  */
 
+import { currentScreen } from "./screen-trail";
 import { safeSecureStorage } from "./secure-storage";
 
 const CRASH_KEY = "mykavo-last-crash";
@@ -28,6 +29,8 @@ export interface CrashRecord {
   message: string;
   stack: string;
   at: string;
+  /** The screen the app was on, when known. */
+  screen?: string;
 }
 
 interface ErrorUtilsLike {
@@ -58,6 +61,7 @@ export function recordCrash(error: unknown): void {
     message: message.slice(0, 300),
     stack: stack.slice(0, MAX_CRASH_LENGTH - 400),
     at: new Date().toISOString(),
+    screen: currentScreen() || undefined,
   };
   safeSecureStorage.setItem(CRASH_KEY, JSON.stringify(record).slice(0, MAX_CRASH_LENGTH));
 }
@@ -72,6 +76,7 @@ export function readLastCrash(): CrashRecord | null {
       message: parsed.message,
       stack: typeof parsed.stack === "string" ? parsed.stack : "",
       at: typeof parsed.at === "string" ? parsed.at : "",
+      ...(typeof parsed.screen === "string" && parsed.screen ? { screen: parsed.screen } : {}),
     };
   } catch {
     return null;

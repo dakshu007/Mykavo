@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { askApi, streamAsk } from "./client";
+import { FALLBACK_MODELS } from "./normalize";
 import { withTick, withoutConversation, type ChecklistState } from "./checklist";
 import {
   deleteConversation,
@@ -51,21 +52,11 @@ import type {
   AssistantView,
   ChatMessage,
   LocalConversationMeta,
-  ModelInfo,
   ProposalView,
   StreamLine,
 } from "./types";
 
-/** Before the plan is known: Haiku, the others shown locked (the web's fallback). */
-export const FALLBACK_MODELS: ModelInfo = {
-  all: [
-    { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest answers", minPlan: "free" },
-    { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "starter" },
-    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis", minPlan: "pro" },
-  ],
-  allowed: ["claude-haiku-5-5"],
-  default: "claude-haiku-5-5",
-};
+export { FALLBACK_MODELS };
 
 /** How often streamed text reaches the screen. */
 const FLUSH_MS = 64;

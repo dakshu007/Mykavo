@@ -38,7 +38,7 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import { Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { Keyboard, Platform, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   interpolate,
@@ -118,6 +118,19 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
 
   const reveal = useCallback(() => setHidden(false), [setHidden]);
   const value = useMemo(() => ({ onScroll, reveal }), [onScroll, reveal]);
+
+  // Out of the way while the keyboard is up: on Android a resized window
+  // would otherwise lift the bar over the Ask Kavo composer.
+  useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const show = Keyboard.addListener(showEvent, () => setHidden(true));
+    const hide = Keyboard.addListener(hideEvent, () => setHidden(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [setHidden]);
 
   return (
     <TabBarContext.Provider value={value}>
@@ -252,6 +265,11 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
   const activeSV = useSharedValue(activeIndex);
   const hover = useSharedValue(-1);
   const dragging = useSharedValue(0);
+  // 0 at rest, 1 while a sweep holds the bar: drives the small lift of the
+  // pill and capsule. Its own animated value, set when the drag starts and
+  // ends, so the styles below only READ it (an animation started inside
+  // useAnimatedStyle restarts every time that style re-runs).
+  const lift = useSharedValue(0);
 
   // Follow the navigator: a tap, a screen swipe, a deep link. Borrows the
   // page transition's length and curve so capsule and page land together.
@@ -327,6 +345,7 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
       .activateAfterLongPress(HOLD_MS)
       .onStart((e) => {
         dragging.set(1);
+        if (!reduced) lift.set(withSpring(1, SETTLE_SPRING));
         const index = indexAtPoint(e.x, e.y, count, itemWidth);
         hover.set(index ?? -1);
         capsuleOpacity.set(withTiming(1, { duration: 120 }));
@@ -364,6 +383,7 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
       .onFinalize(() => {
         dragging.set(0);
         hover.set(-1);
+        lift.set(reduced ? 0 : withSpring(0, SETTLE_SPRING));
       });
 
     const tap = Gesture.Tap()
@@ -386,7 +406,7 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
     // Whichever recognises first wins: a quick tap ends before the hold
     // activates; a hold activates the sweep and cancels the tap.
     return Gesture.Race(sweep, tap);
-  }, [count, itemWidth, reduced, commit, activeSV, capsuleX, capsuleOpacity, dragging, hover]);
+  }, [count, itemWidth, reduced, commit, activeSV, capsuleX, capsuleOpacity, dragging, hover, lift]);
   /* eslint-enable react-hooks/refs */
 
   const barStyle = useAnimatedStyle(() => ({
@@ -394,15 +414,12 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
   }));
 
   const pillStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: withSpring(dragging.get() === 1 && !reduced ? 1.03 : 1, SETTLE_SPRING) }],
+    transform: [{ scale: 1 + 0.03 * lift.get() }],
   }));
 
   const capsuleStyle = useAnimatedStyle(() => ({
     opacity: capsuleOpacity.get(),
-    transform: [
-      { translateX: capsuleX.get() },
-      { scaleY: withSpring(dragging.get() === 1 && !reduced ? 1.06 : 1, SETTLE_SPRING) },
-    ],
+    transform: [{ translateX: capsuleX.get() }, { scaleY: 1 + 0.06 * lift.get() }],
   }));
 
   const restColor = palette.ink;
