@@ -256,6 +256,22 @@ if ! bash "$E2E/scan-logcat.sh" "$OUT/logcat-full.txt" "$PKG"; then
 fi
 echo "::endgroup::"
 
+# Coverage: which app paths the run actually reached, from the mock's log.
+MOCK_LOG="$OUT/mock-server.log"
+if [ -s "$MOCK_LOG" ]; then
+  note ""
+  note "==== coverage (requests the app made) ===="
+  for probe in \
+    "POST /api/auth/sign-in/email" "GET /api/mobile/overview" "GET /api/mobile/websites/" \
+    "GET /api/mobile/changes/" "GET /api/mobile/scans" "GET /api/mobile/admin/pulse" \
+    "GET /api/mobile/tracking/" "POST /api/websites/web_new/discover" \
+    "POST /api/ask/chat" "POST /api/ask/continue" "replaceLastTurn" "GET /api/ask/connections" \
+    "/apply" "/merge" "GET /api/ask/proposals/" "GET /api/ask/conversations/"; do
+    n=$(grep -cF -- "$probe" "$MOCK_LOG" || true)
+    if [ "${n:-0}" -gt 0 ]; then note "  reached  ${probe} (${n})"; else note "  MISSED   ${probe}"; echo "::warning::smoke run never reached: ${probe}"; fi
+  done
+fi
+
 note ""
 note "==== smoke summary ===="
 cat "$SUMMARY"
