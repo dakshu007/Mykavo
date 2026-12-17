@@ -1,0 +1,19 @@
+# Cold start with no data, sign in through the login screen, land on Home.
+appId: app.mykavo.mobile
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 90000
+- takeScreenshot: 01-login
+- tapOn: "you@agency.com"
+- inputText: "smoke@mykavo.test"
+- tapOn: "Your password"
+- inputText: "correct-horse-battery"
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Smoke Agency"
+    timeout: 45000
+- takeScreenshot: 02-home

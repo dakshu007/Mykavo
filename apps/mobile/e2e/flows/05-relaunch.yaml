@@ -1,0 +1,32 @@
+# Cold relaunch after sign-in (the path the 1.2 crash lived on), then go back repeatedly.
+appId: app.mykavo.mobile
+---
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Smoke Agency|The app .*|Something went wrong"
+    timeout: 60000
+- takeScreenshot: 40-relaunch
+- assertNotVisible: "The app .*"
+- assertNotVisible: "Something went wrong"
+- tapOn:
+    point: ${TAB_ASK}
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Chats"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Audit acme.*"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 41-reopened-chat
+- tapOn:
+    point: ${TAB_HOME}
+- back
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Smoke Agency"
+    timeout: 20000

@@ -58,8 +58,15 @@ module.exports = ({ config }) => {
     );
   }
 
+  // Smoke builds only (android-smoke.yml): allow plain HTTP to the mock API.
+  // Never set for the production build, which keeps refusing cleartext.
+  const smokeCleartext = env("MYKAVO_SMOKE_CLEARTEXT") === "1";
+
   return {
     ...config,
+    ...(smokeCleartext
+      ? { plugins: [...(config.plugins ?? []), "./plugins/with-smoke-cleartext"] }
+      : {}),
     android: {
       ...config.android,
       ...(versionCode !== undefined ? { versionCode } : {}),

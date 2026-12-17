@@ -1,0 +1,136 @@
+# The More menu and every item in it, then Settings: appearance and the admin screens.
+appId: app.mykavo.mobile
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "More: scans, settings and the rest of MyKavo"
+    timeout: 30000
+- tapOn: "More: scans, settings and the rest of MyKavo"
+- extendedWaitUntil:
+    visible: "Scan history"
+    timeout: 10000
+- takeScreenshot: 10-menu
+- tapOn: "Scan history"
+- extendedWaitUntil:
+    visible: "Last .*"
+    timeout: 20000
+- takeScreenshot: 11-scans
+- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "Add a website"
+- extendedWaitUntil:
+    visible: "Find pages"
+    timeout: 15000
+- tapOn: "example.com"
+- inputText: "new.example"
+- hideKeyboard
+- tapOn: "Find pages"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 12-add-website
+- runFlow: sub/to-tabs.yaml
+- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "AI Writer"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 13-writer
+- tapOn:
+    text: "Acme Plumbing"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: sub/to-tabs.yaml
+- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "Command Center"
+- waitForAnimationToEnd:
+    timeout: 5000
+- scroll
+- scroll
+- takeScreenshot: 14-command-center
+- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "Dark"
+    direction: DOWN
+- tapOn: "Dark"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15-settings-dark
+- tapOn: "Light"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "System"
+- scrollUntilVisible:
+    element: "Search Console analytics"
+    direction: DOWN
+- tapOn: "Search Console analytics"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 16-search-console
+- back
+- scrollUntilVisible:
+    element: "Users"
+    direction: DOWN
+- tapOn: "Users"
+- waitForAnimationToEnd:
+    timeout: 5000
+- back
+- scrollUntilVisible:
+    element: "Tracking"
+    direction: DOWN
+- tapOn: "Tracking"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 17-tracking
+- tapOn:
+    text: "Person 1"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- runFlow: sub/to-tabs.yaml
+- scrollUntilVisible:
+    element: "App requests"
+    direction: DOWN
+- tapOn: "App requests"
+- waitForAnimationToEnd:
+    timeout: 5000
+- back
+- scrollUntilVisible:
+    element: "Automations"
+    direction: DOWN
+- tapOn: "Automations"
+- waitForAnimationToEnd:
+    timeout: 5000
+- back
+- scrollUntilVisible:
+    element: "Email marketing"
+    direction: DOWN
+- tapOn: "Email marketing"
+- waitForAnimationToEnd:
+    timeout: 5000
+- back
+- scrollUntilVisible:
+    element: "Blog"
+    direction: DOWN
+- tapOn: "Blog"
+- waitForAnimationToEnd:
+    timeout: 5000
+- back
+- scrollUntilVisible:
+    element: "Licen.*|Open source.*|Third.party.*"
+    direction: DOWN
+    optional: true
+- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "Open mykavo.app"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 18-browser
+- back
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "More: scans, settings and the rest of MyKavo"
+    timeout: 20000
