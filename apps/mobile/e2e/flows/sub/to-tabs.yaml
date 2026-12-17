@@ -1,5 +1,6 @@
-# Press back until the floating tab bar is showing again (at most 4 times),
-# then make sure the app is in front.
+# Get back to a tab with the floating bar showing: scroll up (a scrolled-down
+# screen hides the bar), else press back; at most 4 rounds. Then make sure
+# the app is in front.
 appId: app.mykavo.mobile
 ---
 - repeat:
@@ -7,9 +8,15 @@ appId: app.mykavo.mobile
     while:
       notVisible: "More: scans, settings and the rest of MyKavo"
     commands:
-      - back
-      - waitForAnimationToEnd:
-          timeout: 2000
+      - swipe:
+          direction: DOWN
+      - runFlow:
+          when:
+            notVisible: "More: scans, settings and the rest of MyKavo"
+          commands:
+            - back
+            - waitForAnimationToEnd:
+                timeout: 2000
 - launchApp:
     stopApp: false
 - extendedWaitUntil:

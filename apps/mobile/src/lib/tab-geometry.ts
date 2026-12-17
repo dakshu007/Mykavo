@@ -96,16 +96,24 @@ export const VERTICAL_SLOP = 56;
  * The vertical check is the other half of "slide off and lift to cancel":
  * dragging straight up is how a thumb instinctively backs out, so lifting
  * well above the bar must not switch tabs.
+ *
+ * No default parameter may name a module constant in a worklet: the worklets
+ * plugin unpacks captured constants at the top of the BODY, which runs after
+ * the parameter defaults, so `height = BAR_HEIGHT` threw "Property
+ * 'BAR_HEIGHT' doesn't exist" on the UI thread and closed the app on the
+ * first tap on the bar. Defaults are resolved in the body instead
+ * (worklets.test.ts checks every worklet for this).
  */
 export function indexAtPoint(
   x: number,
   y: number,
   count: number,
   itemWidth: number,
-  height = BAR_HEIGHT,
-  slop = 24,
+  height?: number,
+  slop?: number,
 ): number | null {
   "worklet";
-  if (y < -VERTICAL_SLOP || y > height + VERTICAL_SLOP) return null;
-  return indexAtX(x, count, itemWidth, slop);
+  const barHeight = height === undefined ? BAR_HEIGHT : height;
+  if (y < -VERTICAL_SLOP || y > barHeight + VERTICAL_SLOP) return null;
+  return indexAtX(x, count, itemWidth, slop === undefined ? 24 : slop);
 }

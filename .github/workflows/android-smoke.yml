@@ -113,13 +113,22 @@ jobs:
 
       - name: Crash reports sent to the mock
         if: always()
+        # A "native" report only means the app's foreground marker was still
+        # set at the next start. A real process death shows in logcat and
+        # fails the emulator step; an activity re-created in the same
+        # process (font size change) also trips the marker, so "native"
+        # reports are printed as warnings. Every other kind (fatal, render,
+        # interrupted) fails the run.
         run: |
-          if [ -s "$SMOKE_OUT/crash-reports.ndjson" ]; then
-            echo "::error::The app sent crash reports to /api/mobile/crash:"
-            cat "$SMOKE_OUT/crash-reports.ndjson"
+          F="$SMOKE_OUT/crash-reports.ndjson"
+          if [ ! -s "$F" ]; then echo "No crash reports were sent."; exit 0; fi
+          echo "Crash reports the app sent to /api/mobile/crash:"
+          cat "$F"
+          if grep -v '"kind":"native"' "$F" | grep -q .; then
+            echo "::error::The app reported a crash or an error screen (see above)."
             exit 1
           fi
-          echo "No crash reports were sent."
+          echo "::warning::Only foreground-marker (\"native\") reports; check them against the logcat scan of the emulator step."
 
       - name: Mock API requests (tail)
         if: always()
