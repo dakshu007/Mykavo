@@ -226,6 +226,10 @@ adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 check_alive "deep links"
 echo "::endgroup::"
 
+# Background the app before the cold relaunch: force-stopping it while it is
+# in front looks exactly like a native crash to the app's foreground marker
+# (src/lib/crash-guard.ts), which would then send a crash report.
+adb shell input keyevent KEYCODE_HOME; sleep 3
 run_flow 05-relaunch
 
 # Idle a moment so late timers (polls, flushes) run, then a final check.
