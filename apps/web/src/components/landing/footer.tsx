@@ -42,6 +42,7 @@ const columns = [
     title: "Product",
     links: [
       { href: "/whats-new-on-mykavo", label: "What's new" },
+      { href: "/ask-kavo", label: "Ask Kavo", tag: "beta" },
       { href: "/ai-website-insights", label: "AI Insights" },
       { href: "/ai-blog-writer", label: "AI Keywords & Blog Writer" },
       { href: "/ai-connector", label: "AI connector" },
@@ -203,6 +204,11 @@ export function LandingFooter() {
                       {l.tag === "soon" && (
                         <span className="rounded-full bg-[#FFD400] px-1.5 py-px font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#151515]">
                           Soon
+                        </span>
+                      )}
+                      {l.tag === "beta" && (
+                        <span className="rounded-full bg-[#FFD400] px-1.5 py-px font-mono text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#151515]">
+                          Beta
                         </span>
                       )}
                     </Link>

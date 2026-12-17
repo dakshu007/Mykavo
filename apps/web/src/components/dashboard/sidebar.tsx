@@ -31,6 +31,7 @@ import {
 import { ShopifyGlyph, WordPressGlyph } from "@/components/brand/integration-icons";
 import { AiWriterIcon } from "@/components/brand/ai-writer-icon";
 import { LogoMark } from "@/components/brand/logo";
+import { KavoMark } from "@/components/ask/kavo-mark";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   WorkspaceSwitcher,
@@ -39,6 +40,11 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { dashboardNav, isNavItemActive, type NavItemId } from "@/lib/dashboard-nav";
+
+/** Ask Kavo's mark (the MyKavo logo tile), at nav-icon size. */
+function AskKavoIcon({ className }: { className?: string }) {
+  return <KavoMark size={16} className={cn("rounded-[4px]", className)} />;
+}
 
 /**
  * One icon per navigation item. Typed as a total record over NavItemId, so
@@ -70,6 +76,7 @@ const ICONS: Record<NavItemId, React.ComponentType<{ className?: string }>> = {
   "email-marketing": Megaphone,
   "support-questions": LifeBuoy,
   app: Smartphone,
+  "ask-kavo": AskKavoIcon,
 };
 
 export function DashboardSidebar({

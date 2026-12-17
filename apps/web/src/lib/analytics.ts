@@ -69,6 +69,8 @@ export type AnalyticsEvent =
   | "campaign_code_copied"
   | "seasonal_snow_toggled"
   | "ask_kavo_question"
+  // The /ask-kavo landing page
+  | "ask_kavo_landing_viewed"
   | "ask_kavo_signup_prompt"
   // Black Friday page sections (lib/black-friday-tracking.ts). props: section,
   // and for clicks target (signup | anchor) and label; for the FAQ, question.

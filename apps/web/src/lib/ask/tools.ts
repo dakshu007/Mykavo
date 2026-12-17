@@ -21,6 +21,7 @@ import {
   ROBOTS_TEST_AGENTS,
 } from "@/lib/tools/robots-txt";
 import { SAFE_FETCH_USER_MESSAGES } from "@/lib/tools/user-messages";
+import { AUDIT_CHECKS, SEVERITY_ORDER, auditImpactOf, type AuditIssueGroup } from "@mykavo/seo-audit";
 export { toolActivityLabel } from "@/lib/ask/tool-labels";
 
 /**
@@ -53,6 +54,7 @@ const changesInput = z.object({
 });
 const noInput = z.object({});
 const changeInput = z.object({ change_id: z.string().trim().min(1).max(64) });
+const auditInput = z.object({ website: z.string().trim().min(1).max(300) });
 const trafficInput = z.object({
   website_id: z.string().trim().min(1).max(64),
   days: z.number().int().min(7).max(45).optional(),
@@ -135,6 +137,19 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
         days: { type: "integer", minimum: 7, maximum: 45, description: "Length of each period, default 28." },
       },
       required: ["website_id"],
+    },
+    eager_input_streaming: true,
+  },
+  {
+    name: "get_site_audit",
+    description:
+      "Read the latest completed MyKavo Site Audit (a technical SEO crawl of the whole site) for one of the user's websites: health score, pages crawled, error, warning and notice counts, and every issue found, most important first, with what it means, what it can cost, how to fix it, how many pages it affects and example URLs (with the pages that link to them). Use it first whenever the user mentions their site audit or asks to fix audit issues.",
+    input_schema: {
+      type: "object",
+      properties: {
+        website: { type: "string", description: "A website id from list_my_websites, or the site's domain or name, e.g. example.com." },
+      },
+      required: ["website"],
     },
     eager_input_streaming: true,
   },
@@ -433,6 +448,134 @@ async function getSearchTraffic(ctx: AskToolContext, websiteId: string, days: nu
   });
 }
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** Most issues and example URLs per issue sent to the model. */
+const AUDIT_MAX_ISSUES = 30;
+const AUDIT_MAX_EXAMPLES = 3;
+
+/**
+ * A website in this workspace named by id, domain or name, the way a person
+ * (or the model) refers to it. Another workspace's id finds nothing.
+ */
+async function findWebsite(
+  ctx: AskToolContext,
+  ref: string,
+): Promise<{ site: { id: string; name: string; url: string } } | { error: string }> {
+  const sites = await prisma.website.findMany({
+    where: { workspaceId: ctx.workspaceId },
+    select: { id: true, name: true, url: true },
+    orderBy: { createdAt: "asc" },
+    take: 200,
+  });
+  const raw = ref.trim();
+  const byId = sites.find((s) => s.id === raw);
+  if (byId) return { site: byId };
+  const q = raw.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
+  const exact = sites.filter((s) => hostOf(s.url).toLowerCase() === q || s.name.toLowerCase() === raw.toLowerCase());
+  const matches = exact.length > 0 ? exact : sites.filter((s) => q.length > 0 && hostOf(s.url).toLowerCase().includes(q));
+  if (matches.length === 1) return { site: matches[0] };
+  if (sites.length === 0) return { error: "This user does not monitor any website with MyKavo yet, so there is no site audit." };
+  const options = sites.slice(0, 20).map((s) => `${s.name} (${hostOf(s.url)}, id ${s.id})`).join("; ");
+  return {
+    error:
+      matches.length === 0
+        ? `No website in this workspace matches "${raw.slice(0, 80)}". Websites: ${options}.`
+        : `"${raw.slice(0, 80)}" matches several websites. Use one id: ${options}.`,
+  };
+}
+
+async function getSiteAudit(ctx: AskToolContext, ref: string): Promise<AskToolResult> {
+  const found = await findWebsite(ctx, ref);
+  if ("error" in found) return fail(found.error);
+  const { site } = found;
+  // The same row the dashboard's audit report reads.
+  const audit = await prisma.siteAudit.findFirst({
+    where: { websiteId: site.id, status: "COMPLETED" },
+    orderBy: { completedAt: "desc" },
+    select: {
+      id: true,
+      completedAt: true,
+      healthScore: true,
+      pagesCrawled: true,
+      urlsDiscovered: true,
+      errorCount: true,
+      warningCount: true,
+      noticeCount: true,
+      pagesWithErrors: true,
+      stoppedReason: true,
+      issues: true,
+    },
+  });
+  if (!audit) {
+    return ok({
+      website: { id: site.id, name: site.name, url: site.url },
+      audit: null,
+      note: "This website has no completed Site Audit yet. The user can run one in MyKavo under Site Audit; until then, audit key pages live with audit_page.",
+    });
+  }
+
+  const groups = (Array.isArray(audit.issues) ? audit.issues : []) as unknown as AuditIssueGroup[];
+  const issues = groups
+    .filter((g) => g && typeof g.checkId === "string" && AUDIT_CHECKS[g.checkId])
+    .map((g) => ({ group: g, def: AUDIT_CHECKS[g.checkId] }))
+    .sort((a, b) => SEVERITY_ORDER[b.def.severity] - SEVERITY_ORDER[a.def.severity] || (b.group.count ?? 0) - (a.group.count ?? 0));
+
+  const build = (maxIssues: number, maxExamples: number) => ({
+    website: { id: site.id, name: site.name, url: site.url },
+    audit: {
+      completedAt: audit.completedAt,
+      healthScore: audit.healthScore,
+      pagesCrawled: audit.pagesCrawled,
+      urlsDiscovered: audit.urlsDiscovered,
+      errors: audit.errorCount,
+      warnings: audit.warningCount,
+      notices: audit.noticeCount,
+      pagesWithErrors: audit.pagesWithErrors,
+      report: `/dashboard/site-audit/${audit.id}`,
+    },
+    note:
+      audit.stoppedReason === "blocked"
+        ? "The site's bot protection throttled the crawler (403/429), so some errors may reflect the firewall rather than the site."
+        : audit.stoppedReason === "page-limit"
+          ? "The crawl stopped at the plan's page limit, so more pages exist than were checked."
+          : undefined,
+    issues: issues.slice(0, maxIssues).map(({ group, def }) => ({
+      severity: def.severity,
+      category: def.category,
+      issue: def.title,
+      pages: group.count ?? 0,
+      means: def.explain,
+      costs: auditImpactOf(group.checkId).costs || undefined,
+      fix: def.fix,
+      examples: (Array.isArray(group.urls) ? group.urls : []).slice(0, maxExamples).map((u) => ({
+        url: String(u.url).slice(0, 300),
+        detail: u.detail ? String(u.detail).slice(0, 200) : undefined,
+        foundOn: Array.isArray(u.foundOn) ? u.foundOn.slice(0, 3).map((f) => String(f).slice(0, 300)) : undefined,
+      })),
+    })),
+    moreIssues: Math.max(0, issues.length - maxIssues),
+  });
+
+  // Fit the size cap by sending fewer examples, then fewer (least important)
+  // issues, rather than cutting the JSON mid-way.
+  let maxIssues = AUDIT_MAX_ISSUES;
+  let maxExamples = AUDIT_MAX_EXAMPLES;
+  let value = build(maxIssues, maxExamples);
+  while (JSON.stringify(value).length > MAX_RESULT_CHARS && (maxExamples > 1 || maxIssues > 5)) {
+    if (maxExamples > 1) maxExamples -= 1;
+    else maxIssues -= 5;
+    value = build(maxIssues, maxExamples);
+  }
+  return ok(value);
+}
+
 /** Run one tool call. Never throws: failures come back as an error result. */
 export async function runAskTool(name: string, input: unknown, ctx: AskToolContext): Promise<AskToolResult> {
   try {
@@ -468,6 +611,10 @@ export async function runAskTool(name: string, input: unknown, ctx: AskToolConte
         return p.success
           ? await getSearchTraffic(ctx, p.data.website_id, p.data.days ?? 28)
           : fail("Invalid input: website_id is required.");
+      }
+      case "get_site_audit": {
+        const p = auditInput.safeParse(input);
+        return p.success ? await getSiteAudit(ctx, p.data.website) : fail("Invalid input: website (an id or domain) is required.");
       }
       default:
         return fail(`Unknown tool ${name}.`);

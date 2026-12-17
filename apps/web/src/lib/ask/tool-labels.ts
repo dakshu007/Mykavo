@@ -48,6 +48,8 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Reading the change MyKavo detected";
     case "get_search_traffic":
       return "Reading Search Console traffic";
+    case "get_site_audit":
+      return "Reading the site audit";
     case "list_connected_services":
       return "Checking your connected services";
     case "cloudflare_zone":
