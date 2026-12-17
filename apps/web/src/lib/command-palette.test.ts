@@ -29,6 +29,7 @@ describe("staticEntries", () => {
       "Websites",
       "Changes",
       "Scan History",
+      "Ask Kavo",
       "WordPress",
       "Shopify",
       "AI assistants",

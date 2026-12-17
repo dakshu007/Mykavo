@@ -14,6 +14,7 @@ import { RunAuditButton } from "../run-audit-button";
 import { FixTip } from "../fix-tip";
 import { HealthGauge, SEVERITY_CHIP, healthTone, isAuditRunning } from "../report-ui";
 import { ImpactSummary, ImpactTags } from "../impact-ui";
+import { AskKavoAuditCta } from "../ask-kavo-cta";
 
 export const metadata: Metadata = { title: "Audit report - MyKavo" };
 
@@ -211,6 +212,9 @@ export default async function SiteAuditReportPage({ params }: Params) {
 
           {/* The business case: what these issues can cost the owner. */}
           {issues.length > 0 && <ImpactSummary issues={issues} />}
+
+          {/* Then the way out: Ask Kavo reads this audit and proposes the fixes. */}
+          {issues.length > 0 && <AskKavoAuditCta site={audit.website.url} />}
 
           {/* Issue browser */}
           {issues.length === 0 ? (

@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  ClipboardCheck,
   Gauge,
   Globe,
   Plug,
@@ -16,6 +17,7 @@ import {
 import { BRANDS, BrandTile } from "@/components/ask/brand-logos";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { BetaPill } from "@/components/ask/ask-sidebar";
+import { auditFixPrompt } from "@/lib/ask/audit-prompt";
 
 /**
  * The first screen of Ask Kavo: the mark, one headline, the composer, the
@@ -153,7 +155,22 @@ export function EmptyState({
         </div>
       ) : null}
 
-      <div className="mt-7 grid gap-4 sm:grid-cols-3">
+      <button
+        type="button"
+        onClick={() => onPrompt(auditFixPrompt())}
+        className="group mt-6 flex w-full items-center gap-3 rounded-xl border border-[#151515] bg-[#FFF3B0] px-4 py-3 text-left shadow-[2px_2px_0_#151515] transition hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515] motion-reduce:hover:translate-y-0"
+      >
+        <ClipboardCheck className="size-4.5 shrink-0 text-[#151515]" aria-hidden />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold leading-5">Fix my audit issues</span>
+          <span className="block text-[12px] leading-4 text-[#6B6B60]">
+            Kavo reads your latest MyKavo Site Audit and fixes the worst first
+          </span>
+        </span>
+        <ArrowRight className="size-4 shrink-0 text-[#151515] transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+      </button>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
         {STARTERS.map((g) => (
           <section key={g.group} aria-labelledby={`starter-${g.group}`}>
             <h2

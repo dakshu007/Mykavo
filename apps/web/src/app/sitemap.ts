@@ -18,6 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "",
     "/pricing",
     "/ask",
+    "/ask-kavo",
     TOOLS_HUB_PATH,
     ...TOOLS.map((t) => toolHref(t.slug)),
     "/preview",

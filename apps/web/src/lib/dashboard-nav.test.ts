@@ -20,7 +20,18 @@ describe("dashboardNav - the first run", () => {
    * products competing for the same first impression.
    */
   it("shows only the loop and account before monitoring is live", () => {
-    expect(dashboardNav(fresh).map((g) => g.id)).toEqual(["monitoring", "integrations", "account"]);
+    expect(dashboardNav(fresh).map((g) => g.id)).toEqual(["monitoring", "assistant", "integrations", "account"]);
+  });
+
+  it("always offers Ask Kavo, with its Beta tag, after the analysis tools", () => {
+    for (const access of [fresh, live]) {
+      const groups = dashboardNav(access);
+      const assistant = groups.find((g) => g.id === "assistant");
+      expect(assistant?.items).toEqual([
+        expect.objectContaining({ id: "ask-kavo", href: "/ask", label: "Ask Kavo", badge: "Beta" }),
+      ]);
+    }
+    expect(dashboardNav(live).map((g) => g.id).slice(0, 3)).toEqual(["monitoring", "analysis", "assistant"]);
   });
 
   it("hides the analysis tools until the loop has run once", () => {
@@ -173,9 +184,10 @@ describe("dashboardNav - shape guarantees", () => {
     expect(exact.map((i) => i.id)).toEqual(["overview"]);
   });
 
-  it("keeps every href under /dashboard", () => {
+  it("keeps every href under /dashboard, except Ask Kavo's own app at /ask", () => {
     for (const item of flattenNav(dashboardNav({ ...live, isPlatformAdmin: true }))) {
-      expect(item.href.startsWith("/dashboard")).toBe(true);
+      if (item.id === "ask-kavo") expect(item.href).toBe("/ask");
+      else expect(item.href.startsWith("/dashboard")).toBe(true);
     }
   });
 });

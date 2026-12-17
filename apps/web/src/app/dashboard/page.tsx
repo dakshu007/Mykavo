@@ -2,6 +2,8 @@ import { cookies, headers } from "next/headers";
 import { Situation } from "@/components/dashboard/overview/situation";
 import { greetingForHour, hourInTimeZone, timezoneFromNetlifyGeo } from "@/lib/greeting";
 import { requireSession, getCurrentMembership } from "@/lib/session";
+import { canDownloadApp } from "@mykavo/shared";
+import { getAppAccessStatus } from "@/lib/app-access";
 import { getWorkspacePlan } from "@/lib/limits";
 import { QuickStartWebsite } from "@/components/dashboard/overview/quick-start";
 import { ONBOARDING_DISMISSED_COOKIE } from "@/lib/onboarding";
@@ -13,6 +15,7 @@ import { SummaryRow } from "@/components/dashboard/overview/summary-row";
 import { WebsitesList } from "@/components/dashboard/overview/websites-list";
 import { FirstWebsite } from "@/components/dashboard/overview/first-website";
 import { WeeklySummaryCard } from "@/components/dashboard/overview/weekly-summary";
+import { AskKavoRow } from "@/components/dashboard/overview/ask-kavo-card";
 import { aiConfigured } from "@/lib/ai/client";
 import { findWeeklySummary } from "@/lib/ai/weekly-summary";
 
@@ -29,6 +32,7 @@ import { findWeeklySummary } from "@/lib/ai/weekly-summary";
 export default async function DashboardOverviewPage() {
   const session = await requireSession();
   const { workspace, role } = await getCurrentMembership(session.user.id, session.user.name);
+  const appStatus = await getAppAccessStatus(session.user.email);
 
   // Workspaces that dismissed the earlier checklist card keep it dismissed.
   const cookieStore = await cookies();
@@ -96,6 +100,19 @@ export default async function DashboardOverviewPage() {
           nextScan={data.nextScan}
           lowerPriorityOpen={data.lowerPriorityOpen}
           now={data.now}
+        />
+      )}
+
+      {/* Fix what matters: Ask Kavo on the site that most needs attention,
+          beside the Android app. Hidden while the add-a-website form is the page. */}
+      {!quickStart && (
+        <AskKavoRow
+          site={
+            data.websites.find((w) => w.id === data.attention.groups[0]?.websiteId)?.url ??
+            data.websites[0]?.url ??
+            null
+          }
+          appApproved={canDownloadApp(appStatus)}
         />
       )}
 

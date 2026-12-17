@@ -23,7 +23,7 @@
  * components cannot drift apart again.
  */
 
-export type NavGroupId = "monitoring" | "analysis" | "grow" | "integrations" | "account" | "admin";
+export type NavGroupId = "monitoring" | "analysis" | "assistant" | "grow" | "integrations" | "account" | "admin";
 
 /** Stable ids, so the sidebar's icon map is checked at compile time. */
 export type NavItemId =
@@ -50,7 +50,8 @@ export type NavItemId =
   | "automations"
   | "email-marketing"
   | "support-questions"
-  | "app";
+  | "app"
+  | "ask-kavo";
 
 export interface NavItem {
   id: NavItemId;
@@ -133,6 +134,13 @@ const ACCOUNT: NavItem[] = [
   { id: "settings", href: "/dashboard/settings", label: "Settings" },
 ];
 
+/**
+ * Ask Kavo, the AI website engineer: the "fix what matters" half of the
+ * loop. Always shown - it audits any site live, so it is useful before the
+ * first baseline, and it is where Site Audit findings get fixed.
+ */
+const ASK_KAVO: NavItem = { id: "ask-kavo", href: "/ask", label: "Ask Kavo", badge: "Beta" };
+
 const AI_KEYWORDS: NavItem = { id: "keywords", href: "/dashboard/keywords", label: "AI Keywords", short: "Keywords" };
 
 /** Shown only to an account approved for the Android app. */
@@ -153,6 +161,8 @@ export function dashboardNav(access: NavAccess): NavGroup[] {
   if (access.monitoringLive) {
     groups.push({ id: "analysis", label: "Deeper analysis", items: ANALYSIS });
   }
+
+  groups.push({ id: "assistant", label: "AI engineer", items: [ASK_KAVO] });
 
   // AI Keywords works from day one (it reads the site itself), so unlike the
   // analysis tools it does not wait for the first scan: its own group,

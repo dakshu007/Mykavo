@@ -1,3 +1,4 @@
+import { auditFixHref } from "@/lib/ask/audit-prompt";
 import type { ChangeSeverity, ChangeStatus } from "@mykavo/database";
 
 /**
@@ -57,6 +58,12 @@ export function staticEntries(
       label: "Invite teammate",
       href: "/dashboard/settings",
     },
+    {
+      id: "action-fix-audit-issues",
+      section: "Actions",
+      label: "Fix my audit issues with Ask Kavo",
+      href: auditFixHref(),
+    },
   ];
   if (isBlogAdmin) {
     actions.push({
@@ -72,6 +79,13 @@ export function staticEntries(
     { id: "nav-websites", section: "Navigation", label: "Websites", href: "/dashboard/websites" },
     { id: "nav-changes", section: "Navigation", label: "Changes", href: "/dashboard/changes" },
     { id: "nav-scans", section: "Navigation", label: "Scan History", href: "/dashboard/scans" },
+    {
+      id: "nav-ask-kavo",
+      section: "Navigation",
+      label: "Ask Kavo",
+      href: "/ask",
+      hint: "AI website engineer, Beta",
+    },
     { id: "nav-wordpress", section: "Navigation", label: "WordPress", href: "/dashboard/wordpress" },
     { id: "nav-shopify", section: "Navigation", label: "Shopify", href: "/dashboard/shopify" },
     { id: "nav-ai-assistants", section: "Navigation", label: "AI assistants", href: "/dashboard/ai-assistants" },
