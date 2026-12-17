@@ -20,7 +20,10 @@ import {
   clearLastCrash,
   installCrashGuard,
   markBootPending,
+  markBackground,
   markBootStable,
+  markForeground,
+  readForegroundDeath,
   readLastCrash,
   wasLastBootInterrupted,
   type CrashRecord,
@@ -31,7 +34,7 @@ import {
 } from "@/lib/push";
 import { reportScreen } from "@/lib/api";
 import { sendCrashReport } from "@/lib/crash-report";
-import { currentScreen, noteScreen } from "@/lib/screen-trail";
+import { addCrumb, currentScreen, noteScreen, trail } from "@/lib/screen-trail";
 import { screenName } from "@/lib/screen-name";
 import { clearLiveCache } from "@/lib/live-cache";
 import { wipeSecureStorage } from "@/lib/secure-storage";
@@ -161,6 +164,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
       message: error.message,
       stack: error.stack ?? "",
       screen: currentScreen() || undefined,
+      trail: trail(),
     });
   }, [error]);
   return (
@@ -228,6 +232,7 @@ function ScreenReporter() {
   const pathname = usePathname();
   useEffect(() => {
     noteScreen(pathname);
+    if (AppState.currentState === "active") markForeground();
     const name = screenName(pathname);
     if (name) reportScreen(name);
   }, [pathname]);
@@ -277,19 +282,47 @@ export default function RootLayout() {
     return crash || interrupted ? { kind: "safe-mode", crash, interrupted } : { kind: "normal" };
   });
 
-  // The last launch crashed or died early: send what is known, once.
+  // Read before anything marks this launch as open: did the previous
+  // process die while the person was using it (a native crash)?
+  const [lastDeath] = useState(() => readForegroundDeath());
+
+  // The last launch crashed, died early or died while open: send what is
+  // known, once.
   const reported = useRef(false);
   useEffect(() => {
-    if (safeMode.kind !== "safe-mode" || reported.current) return;
+    if (reported.current) return;
     reported.current = true;
-    sendCrashReport({
-      kind: safeMode.crash ? "fatal" : "interrupted",
-      message: safeMode.crash?.message ?? "The last launch closed before it finished starting.",
-      stack: safeMode.crash?.stack ?? "",
-      at: safeMode.crash?.at || undefined,
-      screen: safeMode.crash?.screen,
+    if (safeMode.kind === "safe-mode") {
+      sendCrashReport({
+        kind: safeMode.crash ? "fatal" : "interrupted",
+        message: safeMode.crash?.message ?? "The last launch closed before it finished starting.",
+        stack: safeMode.crash?.stack ?? "",
+        at: safeMode.crash?.at || lastDeath?.at || undefined,
+        screen: safeMode.crash?.screen ?? lastDeath?.screen,
+        trail: lastDeath?.trail,
+      });
+    } else if (lastDeath) {
+      sendCrashReport({
+        kind: "native",
+        message: "The app closed while it was open, without a JavaScript error.",
+        stack: "",
+        at: lastDeath.at || undefined,
+        screen: lastDeath.screen || undefined,
+        trail: lastDeath.trail,
+      });
+    }
+  }, [safeMode, lastDeath]);
+
+  // Foreground marker for the next launch's check (see crash-guard).
+  useEffect(() => {
+    if (AppState.currentState === "active") markForeground();
+    const sub = AppState.addEventListener("change", (state) => {
+      addCrumb(`app ${state}`);
+      if (state === "active") markForeground();
+      else if (state === "background") markBackground();
     });
-  }, [safeMode]);
+    return () => sub.remove();
+  }, []);
 
   // While running normally, keep the boot sentinel: pending at start,
   // cleared once the app survives a few seconds in the foreground or is

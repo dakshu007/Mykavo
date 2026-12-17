@@ -16,11 +16,20 @@
  * reset - so a crash loop can never lock the user out of the app.
  */
 
-import { currentScreen } from "./screen-trail";
+import { currentScreen, trail } from "./screen-trail";
 import { safeSecureStorage } from "./secure-storage";
 
 const CRASH_KEY = "mykavo-last-crash";
 const SENTINEL_KEY = "mykavo-boot-state";
+/**
+ * Foreground marker: set while the app is open and in front, cleared when it
+ * goes to the background. Android always sends the app to the background
+ * before a normal close (including swiping it away), so a launch that finds
+ * the marker still set knows the previous process died while the person was
+ * using it: a native crash the JS error handler never saw. It carries the
+ * recent trail, so the report says what led up to it.
+ */
+const SESSION_KEY = "mykavo-foreground";
 
 /** Keep well under native secure-store value limits. */
 const MAX_CRASH_LENGTH = 1600;
@@ -99,4 +108,46 @@ export function markBootPending(): void {
 /** Call when the app has proven stable OR is exiting normally. */
 export function markBootStable(): void {
   safeSecureStorage.setItem(SENTINEL_KEY, "");
+}
+
+export interface ForegroundDeath {
+  trail: string[];
+  screen: string;
+  at: string;
+}
+
+/** Mark the app as open and in front, with the current trail. */
+export function markForeground(): void {
+  try {
+    const value = JSON.stringify({ fg: 1, screen: currentScreen(), trail: trail().slice(-12), at: new Date().toISOString() });
+    safeSecureStorage.setItem(SESSION_KEY, value.slice(0, MAX_CRASH_LENGTH));
+  } catch {
+    // Best effort.
+  }
+}
+
+/** The app went to the background normally: no crash. */
+export function markBackground(): void {
+  try {
+    safeSecureStorage.setItem(SESSION_KEY, "");
+  } catch {
+    // Best effort.
+  }
+}
+
+/** The previous process died while open and in front, or null. */
+export function readForegroundDeath(): ForegroundDeath | null {
+  const raw = safeSecureStorage.getItem(SESSION_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as { fg?: unknown; screen?: unknown; trail?: unknown; at?: unknown };
+    if (parsed.fg !== 1) return null;
+    return {
+      screen: typeof parsed.screen === "string" ? parsed.screen : "",
+      trail: Array.isArray(parsed.trail) ? parsed.trail.filter((t): t is string => typeof t === "string") : [],
+      at: typeof parsed.at === "string" ? parsed.at : "",
+    };
+  } catch {
+    return null;
+  }
 }
