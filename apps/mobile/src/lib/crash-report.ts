@@ -13,7 +13,7 @@ import { Platform } from "react-native";
 
 import { API_BASE } from "./auth";
 
-export type CrashKind = "fatal" | "interrupted" | "render";
+export type CrashKind = "fatal" | "interrupted" | "render" | "native";
 
 export interface CrashReport {
   kind: CrashKind;
@@ -21,11 +21,13 @@ export interface CrashReport {
   stack: string;
   at?: string;
   screen?: string;
+  /** Recent screens and actions, oldest first. */
+  trail?: string[];
 }
 
 /** The body the server accepts, trimmed to its limits. */
-export function crashReportBody(report: CrashReport): Record<string, string> {
-  const body: Record<string, string> = {
+export function crashReportBody(report: CrashReport): Record<string, string | string[]> {
+  const body: Record<string, string | string[]> = {
     kind: report.kind,
     message: report.message.slice(0, 400),
     stack: report.stack.slice(0, 4_000),
@@ -34,6 +36,7 @@ export function crashReportBody(report: CrashReport): Record<string, string> {
   };
   if (report.at) body.at = report.at.slice(0, 40);
   if (report.screen) body.screen = report.screen.slice(0, 120);
+  if (report.trail?.length) body.trail = report.trail.slice(-30).map((t) => t.slice(0, 160));
   return body;
 }
 
