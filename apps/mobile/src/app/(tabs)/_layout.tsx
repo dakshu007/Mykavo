@@ -1,7 +1,12 @@
 /**
- * Authenticated tab shell: floating island tab bar (auto-hides on scroll),
- * swipe left/right anywhere on a tab screen to move between tabs.
+ * Authenticated tab shell: the floating liquid-glass tab bar (auto-hides on
+ * scroll, hold and sweep to switch), the app menu behind its round button,
+ * and swipe left/right on a tab screen to move between the four bar tabs.
  * Guards the whole group: no session -> /login.
+ *
+ * Bar tabs: Ask Kavo, Home (Overview), Changes, Websites. Scans, Settings
+ * and the operator-only Command Center stay tab routes (so their URLs and
+ * push links keep working) but are reached from the menu, not the bar.
  */
 
 import { Redirect, Tabs, usePathname, useRouter } from "expo-router";
@@ -9,6 +14,7 @@ import { useEffect, useRef } from "react";
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
 import { Directions, Gesture, GestureDetector } from "react-native-gesture-handler";
 
+import { AppMenuProvider } from "@/components/app-menu";
 import { FloatingTabBar, TabBarProvider } from "@/components/tab-bar";
 import { api, onUnauthorized } from "@/lib/api";
 import { useLive } from "@/lib/live";
@@ -20,20 +26,11 @@ import { wipeSecureStorage } from "@/lib/secure-storage";
 import { useTheme } from "@/lib/theme-context";
 
 /**
- * Tab order for swipe navigation - must match the rendered Tabs.Screen order,
- * INCLUDING the admin-only Usage tab, which is why this is built rather than
- * declared: swiping past a hidden tab would land on a screen with no way back.
+ * Tab order for swipe navigation - the bar's order (components/tab-bar.tsx
+ * BAR_TABS). Screens reached from the menu are not in it, so a swipe never
+ * lands somewhere the bar cannot show.
  */
-function tabRoutes(showUsage: boolean): string[] {
-  return [
-    "/",
-    "/websites",
-    "/changes",
-    "/scans",
-    ...(showUsage ? ["/usage"] : []),
-    "/settings",
-  ];
-}
+const SWIPE_ROUTES = ["/ask", "/", "/changes", "/websites"] as const;
 
 export default function TabsLayout() {
   const { palette } = useTheme();
@@ -68,8 +65,11 @@ export default function TabsLayout() {
     });
   }, [router]);
 
-  const routes = tabRoutes(showUsage);
-  const tabIndex = routes.indexOf(pathname);
+  const routes = SWIPE_ROUTES;
+  const tabIndex = (routes as readonly string[]).indexOf(pathname);
+  // The chat scrolls code blocks and tables sideways; a page swipe there
+  // would fight them, so Ask Kavo opts out (the bar is one sweep away).
+  const swipeEnabled = tabIndex !== -1 && pathname !== "/ask";
 
   const swipeTo = (direction: 1 | -1) => {
     if (tabIndex === -1) return;
@@ -82,12 +82,14 @@ export default function TabsLayout() {
   // involved, so release builds cannot hit UI-thread/worklet crashes here.
   const flingLeft = Gesture.Fling()
     .direction(Directions.LEFT)
+    .enabled(swipeEnabled)
     .runOnJS(true)
     .onStart(() => {
       swipeTo(1);
     });
   const flingRight = Gesture.Fling()
     .direction(Directions.RIGHT)
+    .enabled(swipeEnabled)
     .runOnJS(true)
     .onStart(() => {
       swipeTo(-1);
@@ -114,51 +116,58 @@ export default function TabsLayout() {
   }
 
   return (
-    <TabBarProvider>
-      <GestureDetector gesture={swipeGesture}>
-        <View style={{ flex: 1 }}>
-          <Tabs
-            tabBar={(props) => (
-              <FloatingTabBar {...props} hiddenTabs={showUsage ? [] : ["usage"]} />
-            )}
-            screenOptions={{
-              headerShown: false,
-              // Opaque, and it must stay opaque: see tabSceneStyle.
-              sceneStyle: { backgroundColor: palette.canvas },
-              // Every tab is mounted ahead of time (see the tab bar), so
-              // without this the five screens you are NOT looking at would
-              // re-render along with the one you are - during the transition,
-              // on the same thread that has to draw it.
-              freezeOnBlur: true,
-              // Pages push sideways, one screen width, in the direction of
-              // travel. Deliberately NOT one of the named presets: both of
-              // them crossfade the scene, which left the outgoing page
-              // showing through the incoming one. See tabSceneStyle for why
-              // the distance is a full width rather than a nudge.
-              sceneStyleInterpolator: ({ current }) => ({
-                sceneStyle: tabSceneStyle(current.progress, width),
-              }),
-              transitionSpec: {
-                animation: "timing",
-                config: { duration: TAB_TRANSITION_MS, easing: TAB_EASING },
-              },
-            }}
-          >
-            <Tabs.Screen name="index" options={{ title: "Overview" }} />
-            <Tabs.Screen name="websites" options={{ title: "Websites" }} />
-            <Tabs.Screen name="changes" options={{ title: "Changes" }} />
-            <Tabs.Screen name="scans" options={{ title: "Scans" }} />
-            {/* href: null removes it from the bar without unregistering the
-                route - a non-admin who deep-links to /usage still gets the
-                screen's own 404 from the API rather than a router crash. */}
-            <Tabs.Screen
-              name="usage"
-              options={{ title: "Command Center", href: showUsage ? undefined : null }}
-            />
-            <Tabs.Screen name="settings" options={{ title: "Settings" }} />
-          </Tabs>
-        </View>
-      </GestureDetector>
-    </TabBarProvider>
+    <AppMenuProvider showUsage={showUsage} showWriter={me?.aiWriter === true}>
+      <TabBarProvider>
+        <GestureDetector gesture={swipeGesture}>
+          <View style={{ flex: 1 }}>
+            <Tabs
+              // Ask Kavo is first in the bar, but the app still opens on Home,
+              // and Android back from any tab returns there first (then exits,
+              // see the Overview screen) rather than to the chat.
+              initialRouteName="index"
+              backBehavior="initialRoute"
+              tabBar={(props) => <FloatingTabBar {...props} />}
+              screenOptions={{
+                headerShown: false,
+                // Opaque, and it must stay opaque: see tabSceneStyle.
+                sceneStyle: { backgroundColor: palette.canvas },
+                // Every tab is mounted ahead of time (see the tab bar), so
+                // without this the five screens you are NOT looking at would
+                // re-render along with the one you are - during the transition,
+                // on the same thread that has to draw it.
+                freezeOnBlur: true,
+                // Pages push sideways, one screen width, in the direction of
+                // travel. Deliberately NOT one of the named presets: both of
+                // them crossfade the scene, which left the outgoing page
+                // showing through the incoming one. See tabSceneStyle for why
+                // the distance is a full width rather than a nudge.
+                sceneStyleInterpolator: ({ current }) => ({
+                  sceneStyle: tabSceneStyle(current.progress, width),
+                }),
+                transitionSpec: {
+                  animation: "timing",
+                  config: { duration: TAB_TRANSITION_MS, easing: TAB_EASING },
+                },
+              }}
+            >
+              <Tabs.Screen name="ask" options={{ title: "Ask Kavo" }} />
+              <Tabs.Screen name="index" options={{ title: "Overview" }} />
+              <Tabs.Screen name="changes" options={{ title: "Changes" }} />
+              <Tabs.Screen name="websites" options={{ title: "Websites" }} />
+              <Tabs.Screen name="scans" options={{ title: "Scans" }} />
+              {/* Never in the bar (the bar draws BAR_TABS only) and reached
+                  from the menu for admins. A non-admin who deep-links to
+                  /usage still gets the screen's own 404 from the API rather
+                  than a router crash. */}
+              <Tabs.Screen
+                name="usage"
+                options={{ title: "Command Center", href: showUsage ? undefined : null }}
+              />
+              <Tabs.Screen name="settings" options={{ title: "Settings" }} />
+            </Tabs>
+          </View>
+        </GestureDetector>
+      </TabBarProvider>
+    </AppMenuProvider>
   );
 }

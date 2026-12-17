@@ -1,6 +1,11 @@
 /**
  * MyKavo mobile design tokens.
  *
+ * Refreshed for the "warm canvas" look (cream #FBFAF3 / #F3F1E6, ink
+ * #151515, MyKavo yellow for accents and the active state), with a warm
+ * graphite dark mode. Status colours still mirror the dashboard's `--fx-*`
+ * tokens so a severity reads the same on the phone and at a desk.
+ *
  * Direct port of the dashboard `--fx-*` CSS variables in
  * apps/web/src/app/globals.css (the authoritative source). If a value changes
  * there, change it here. The landing "v4 bright gold" palette (login screens)
@@ -61,21 +66,33 @@ export interface FxPalette {
   gradientCoral: [string, string, string];
   /** [start, mid, end] stops of the mint stat-tile gradient (135deg on web). */
   gradientMint: [string, string, string];
+  /** Floating circular header buttons and the round bar button. */
+  chrome: string;
+  /** Translucent fill of the floating bar where native liquid glass is unavailable. */
+  glassTint: string;
+  /** Hairline around glass surfaces. */
+  glassBorder: string;
+  /** Top highlight of the glass sheen gradient (fades to transparent). */
+  glassSheen: string;
+  /** Soft surface for Kavo's answers (the assistant card). */
+  bubble: string;
+  /** Shadow colour: warm ink, never pure black on the cream canvas. */
+  shadow: string;
 }
 
 export const lightPalette: FxPalette = {
-  canvas: "#eceef4",
-  surface: "#f6f7fb",
+  canvas: "#fbfaf3",
+  surface: "#f3f1e6",
   card: "#ffffff",
-  ink: "#16181d",
-  inkSecondary: "#5c6270",
-  inkFaint: "#7f8697",
+  ink: "#151515",
+  inkSecondary: "#64645a",
+  inkFaint: "#86867a",
   inkInverse: "#ffffff",
   inkHover: "#000000",
-  line: "#e4e7ee",
+  line: "#e7e4d8",
   panel: "#16181d",
   primary: "#ffd400",
-  primaryHover: "#e6bf00",
+  primaryHover: "#ffcf00",
   primarySoft: "#fff3b0",
   primaryContrast: "#151515",
   accent: "#7a5c00",
@@ -97,20 +114,26 @@ export const lightPalette: FxPalette = {
   meterWarning: "#a67908",
   chartAmber: "#d97706",
   chartViolet: "#7c3aed",
-  gradientCoral: ["#fde5d8", "#e9d5f2", "#fbc7b6"],
-  gradientMint: ["#d8f4ee", "#bfeef2", "#8fd8ee"],
+  gradientCoral: ["#fde5d8", "#f6e3cf", "#fbc7b6"],
+  gradientMint: ["#e4f4e6", "#d9f0e4", "#c4e8d6"],
+  chrome: "#ffffff",
+  glassTint: "rgba(255,255,255,0.86)",
+  glassBorder: "rgba(21,21,21,0.08)",
+  glassSheen: "rgba(255,255,255,0.95)",
+  bubble: "#f3f1e6",
+  shadow: "#2a2410",
 };
 
 export const darkPalette: FxPalette = {
-  canvas: "#0e1015",
-  surface: "#14171d",
-  card: "#191d24",
-  ink: "#e9ecf2",
-  inkSecondary: "#a8b0c0",
-  inkFaint: "#7d8596",
-  inkInverse: "#10131a",
+  canvas: "#121210",
+  surface: "#1a1a17",
+  card: "#1f1f1b",
+  ink: "#f2f1ea",
+  inkSecondary: "#b3b2a6",
+  inkFaint: "#8c8b80",
+  inkInverse: "#151515",
   inkHover: "#ffffff",
-  line: "#262b35",
+  line: "#2c2b26",
   panel: "#16181d",
   primary: "#ffd400",
   primaryHover: "#ffe14d",
@@ -135,8 +158,14 @@ export const darkPalette: FxPalette = {
   meterWarning: "#ffd400",
   chartAmber: "#f0b750",
   chartViolet: "#a78bfa",
-  gradientCoral: ["#39262c", "#2e2542", "#3d2823"],
-  gradientMint: ["#12302c", "#123039", "#123a4d"],
+  gradientCoral: ["#39262c", "#33281f", "#3d2823"],
+  gradientMint: ["#12302c", "#15302a", "#123a33"],
+  chrome: "#252521",
+  glassTint: "rgba(37,37,33,0.88)",
+  glassBorder: "rgba(255,255,255,0.10)",
+  glassSheen: "rgba(255,255,255,0.08)",
+  bubble: "#1b1b18",
+  shadow: "#000000",
 };
 
 /** Landing v4 "bright gold" palette - fixed, never theme-dependent. */
@@ -154,9 +183,11 @@ export const gold = {
 
 /** Radii from the web @theme block. */
 export const radius = {
-  card: 24,
-  tile: 16,
-  field: 12,
+  card: 26,
+  tile: 18,
+  field: 14,
+  /** List-row thumbnails (the reference's rounded-square previews). */
+  thumb: 16,
   pill: 9999,
 } as const;
 
@@ -179,12 +210,16 @@ export const fonts = {
 
 /** Type scale (web docs/DESIGN_SYSTEM.md, adapted for handset). */
 export const type = {
-  h1: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, letterSpacing: -0.4 },
-  h2: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
-  h3: { fontFamily: fonts.headingSemiBold, fontSize: 17, lineHeight: 24 },
-  cardTitle: { fontFamily: fonts.bodySemiBold, fontSize: 15, lineHeight: 20 },
-  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
-  small: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18 },
+  /** Large page title (the reference's "All tasks"). */
+  display: { fontFamily: fonts.heading, fontSize: 32, lineHeight: 40, letterSpacing: -0.6 },
+  /** The centred title between the floating header buttons. */
+  headerTitle: { fontFamily: fonts.headingSemiBold, fontSize: 21, lineHeight: 28, letterSpacing: -0.3 },
+  h1: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 36, letterSpacing: -0.5 },
+  h2: { fontFamily: fonts.heading, fontSize: 23, lineHeight: 30, letterSpacing: -0.3 },
+  h3: { fontFamily: fonts.headingSemiBold, fontSize: 18, lineHeight: 25 },
+  cardTitle: { fontFamily: fonts.bodySemiBold, fontSize: 16, lineHeight: 22 },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
+  small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
   micro: { fontFamily: fonts.bodySemiBold, fontSize: 11, lineHeight: 16, letterSpacing: 0.9 },
   badge: { fontFamily: fonts.bodySemiBold, fontSize: 12, lineHeight: 16 },
   chip: { fontFamily: fonts.bodySemiBold, fontSize: 11, lineHeight: 14 },
@@ -286,10 +321,21 @@ export const categoryLabels: Record<ChangeCategory, string> = {
 /** Card shadow (approximation of --fx-shadow-card for native surfaces). */
 export function cardShadow(theme: ThemeName) {
   return {
-    shadowColor: "#000000",
+    shadowColor: theme === "dark" ? "#000000" : "#2a2410",
     shadowOpacity: theme === "dark" ? 0.4 : 0.07,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 2,
+  } as const;
+}
+
+/** The soft lift under floating chrome: header circles, the bar, the FAB. */
+export function floatShadow(theme: ThemeName, strong = false) {
+  return {
+    shadowColor: theme === "dark" ? "#000000" : "#2a2410",
+    shadowOpacity: theme === "dark" ? 0.5 : strong ? 0.16 : 0.1,
+    shadowRadius: strong ? 24 : 16,
+    shadowOffset: { width: 0, height: strong ? 10 : 6 },
+    elevation: strong ? 10 : 5,
   } as const;
 }

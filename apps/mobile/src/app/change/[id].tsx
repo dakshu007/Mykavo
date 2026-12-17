@@ -7,11 +7,12 @@
 
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft } from "lucide-react-native";
+import { ArrowRight, ChevronLeft } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
 import { CategoryChip, ChangeStatusBadge, SeverityBadge } from "@/components/badges";
+import { KavoMark } from "@/components/ask/kavo-loader";
 import { Screen } from "@/components/screen";
 import {
   Body,
@@ -26,11 +27,61 @@ import {
   Small,
 } from "@/components/ui";
 import { api, authedImageSource, diffPath, screenshotPath } from "@/lib/api";
+import { changeQuestion } from "@/lib/ask/thread";
 import { formatDateTime, pathOf, timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
-import { categoryLabels, fonts, radius, severityColors, type } from "@/lib/theme";
+import { categoryLabels, fonts, gold, radius, severityColors, type } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { ChangeDetail } from "@/lib/types";
+
+/**
+ * "Ask Kavo about this": the web's ink strip, opening a new chat with the
+ * change prefilled in the web's exact wording, ready to send.
+ */
+function AskKavoStrip({ change }: { change: ChangeDetail }) {
+  const router = useRouter();
+  const question = changeQuestion({
+    id: change.id,
+    title: change.title,
+    websiteUrl: change.websiteUrl,
+    pagePath: change.pageUrl ? pathOf(change.pageUrl) : null,
+  });
+  return (
+    <Pressable
+      onPress={() => router.navigate({ pathname: "/ask", params: { q: question } })}
+      accessibilityRole="button"
+      accessibilityLabel="Ask Kavo about this change"
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        borderRadius: radius.card,
+        backgroundColor: gold.ink,
+        padding: 16,
+        opacity: pressed ? 0.9 : 1,
+      })}
+    >
+      <KavoMark size={36} />
+      <Text style={{ flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: "#ffffff" }}>
+        Not sure what this means or how to fix it? Kavo can explain the cause and write the fix.
+      </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 4,
+          borderRadius: radius.pill,
+          backgroundColor: gold.gold,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+        }}
+      >
+        <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: gold.ink }}>Ask Kavo</Text>
+        <ArrowRight size={14} color={gold.ink} />
+      </View>
+    </Pressable>
+  );
+}
 
 /** Full-width screenshot: tall full-page capture cropped from the top. */
 function Screenshot({ path }: { path: string }) {
@@ -229,6 +280,8 @@ export default function ChangeDetailScreen() {
         </View>
         <Body>{change.description}</Body>
       </View>
+
+      <AskKavoStrip change={change} />
 
       {/* Before / after values */}
       {hasValues ? (

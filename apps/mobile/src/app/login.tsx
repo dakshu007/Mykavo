@@ -1,8 +1,10 @@
 /**
- * Sign in - styled after the marketing site's v4 "bright gold" system:
- * warm paper canvas, white card with a crisp ink offset shadow, gold CTA
- * with ink text, mono eyebrow label. Handles the same TOTP 2FA challenge
- * flow as the web login form (trust-device on by default).
+ * Sign in - in the app's warm-canvas design language: cream canvas, the
+ * MyKavo mark in a large ink circle, a big title, a soft white card with
+ * rounded fields, and pill buttons (MyKavo yellow for the one primary
+ * action). Handles the same TOTP 2FA challenge flow as the web login form
+ * (trust-device on by default). Only the look changed; the auth logic is the
+ * same as before.
  */
 
 import { Redirect, useRouter } from "expo-router";
@@ -34,33 +36,19 @@ import { fonts, gold, radius } from "@/lib/theme";
 
 type Step = "credentials" | "totp" | "backup";
 
-/** White card with the v4 hard ink offset shadow ("cardPop"). */
-function PopCard({ children }: { children: React.ReactNode }) {
+/** The soft white card that holds the form. */
+function FormCard({ children }: { children: React.ReactNode }) {
   return (
-    <View style={{ position: "relative" }}>
-      <View
-        style={{
-          position: "absolute",
-          top: 6,
-          left: 6,
-          right: -6,
-          bottom: -6,
-          borderRadius: 16,
-          backgroundColor: gold.ink,
-        }}
-      />
-      <View
-        style={{
-          borderRadius: 16,
-          borderWidth: 1,
-          borderColor: gold.ink,
-          backgroundColor: gold.elevated,
-          padding: 24,
-          gap: 16,
-        }}
-      >
-        {children}
-      </View>
+    <View
+      style={{
+        borderRadius: 30,
+        backgroundColor: gold.elevated,
+        padding: 22,
+        gap: 16,
+        boxShadow: "0px 12px 32px rgba(42,36,16,0.10)",
+      }}
+    >
+      {children}
     </View>
   );
 }
@@ -86,7 +74,7 @@ function Field({
 }) {
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, color: gold.ink }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 14, color: gold.ink, marginLeft: 4 }}>{label}</Text>
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -98,12 +86,12 @@ function Field({
         autoCorrect={false}
         autoFocus={autoFocus}
         style={{
+          height: 56,
           borderWidth: 1,
-          borderColor: "#15151526",
-          borderRadius: radius.field,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
-          fontSize: 15,
+          borderColor: "#15151514",
+          borderRadius: 18,
+          paddingHorizontal: 18,
+          fontSize: 17,
           fontFamily: mono ? fonts.mono : fonts.body,
           color: gold.ink,
           backgroundColor: gold.canvas,
@@ -126,21 +114,21 @@ function GoldButton({
     <Pressable
       onPress={onPress}
       disabled={loading}
+      accessibilityRole="button"
       style={({ pressed }) => ({
-        height: 48,
+        height: 56,
         borderRadius: radius.pill,
         backgroundColor: gold.gold,
-        borderWidth: 1,
-        borderColor: gold.ink,
         alignItems: "center",
         justifyContent: "center",
-        opacity: pressed ? 0.9 : 1,
+        boxShadow: pressed ? "0px 2px 6px rgba(122,92,0,0.25)" : "0px 8px 20px rgba(122,92,0,0.28)",
+        transform: [{ scale: pressed ? 0.985 : 1 }],
       })}
     >
       {loading ? (
         <ActivityIndicator color={gold.ink} />
       ) : (
-        <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 15, color: gold.ink }}>
+        <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 16, color: gold.ink }}>
           {title}
         </Text>
       )}
@@ -152,8 +140,8 @@ function GoldButton({
  * The Google button, deliberately NOT gold.
  *
  * Gold is this app's one primary action, and a screen with two equally loud
- * buttons makes you choose before you have read either. A white button with
- * the same ink outline reads as the alternative route it is.
+ * buttons makes you choose before you have read either. A white pill with a
+ * quiet outline reads as the alternative route it is.
  */
 function GoogleButton({ onPress, loading }: { onPress: () => void; loading: boolean }) {
   return (
@@ -163,11 +151,11 @@ function GoogleButton({ onPress, loading }: { onPress: () => void; loading: bool
       onPress={onPress}
       disabled={loading}
       style={({ pressed }) => ({
-        height: 48,
+        height: 56,
         borderRadius: radius.pill,
         backgroundColor: gold.elevated,
         borderWidth: 1,
-        borderColor: gold.ink,
+        borderColor: "#15151526",
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
@@ -180,7 +168,7 @@ function GoogleButton({ onPress, loading }: { onPress: () => void; loading: bool
       ) : (
         <>
           <GoogleMark size={18} />
-          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 15, color: gold.ink }}>
+          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 16, color: gold.ink }}>
             Continue with Google
           </Text>
         </>
@@ -317,52 +305,54 @@ export default function LoginScreen() {
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: insets.top + 48,
+          paddingTop: insets.top + 56,
           paddingBottom: insets.bottom + 32,
-          paddingHorizontal: 24,
-          gap: 28,
+          paddingHorizontal: 20,
+          gap: 30,
         }}
         keyboardShouldPersistTaps="handled"
       >
         <View style={{ alignItems: "center", gap: 16 }}>
           <View
             style={{
-              width: 64,
-              height: 64,
-              borderRadius: 18,
+              width: 88,
+              height: 88,
+              borderRadius: 44,
               backgroundColor: gold.ink,
               alignItems: "center",
               justifyContent: "center",
+              boxShadow: "0px 12px 28px rgba(21,21,21,0.22)",
             }}
           >
-            <LogoMark size={36} />
+            <LogoMark size={46} />
           </View>
           <View style={{ alignItems: "center", gap: 6 }}>
             <Text
               style={{
                 fontFamily: fonts.mono,
                 fontSize: 11,
-                letterSpacing: 2.2,
+                letterSpacing: 1.6,
                 textTransform: "uppercase",
                 color: gold.dim,
               }}
             >
-              {"// your digital guardian //"}
+              Know what changed. Fix what matters.
             </Text>
             <Text
               style={{
                 fontFamily: fonts.heading,
-                fontSize: 30,
-                letterSpacing: -0.5,
+                fontSize: 36,
+                lineHeight: 44,
+                letterSpacing: -0.8,
                 color: gold.ink,
                 textAlign: "center",
               }}
             >
               {step === "credentials" ? "Welcome back" : "Two-factor check"}
             </Text>
-            <Text style={{ fontFamily: fonts.body, fontSize: 14, color: gold.dim, textAlign: "center" }}>
+            <Text style={{ fontFamily: fonts.body, fontSize: 16, lineHeight: 23, color: gold.dim, textAlign: "center" }}>
               {step === "credentials"
-                ? "Sign in to your MyKavo workspace."
+                ? "Sign in to your MyKavo workspace and Ask Kavo."
                 : step === "totp"
                   ? "Enter the 6-digit code from your authenticator app."
                   : "Enter one of your single-use backup codes."}
@@ -370,7 +360,7 @@ export default function LoginScreen() {
           </View>
         </View>
 
-        <PopCard>
+        <FormCard>
           {error ? (
             <View
               style={{
@@ -381,7 +371,7 @@ export default function LoginScreen() {
                 padding: 12,
               }}
             >
-              <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: "#b91c1c" }}>
+              <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 14, color: "#b91c1c" }}>
                 {error}
               </Text>
             </View>
@@ -466,14 +456,14 @@ export default function LoginScreen() {
               </View>
             </>
           )}
-        </PopCard>
+        </FormCard>
 
         {step === "credentials" ? (
           <Pressable onPress={() => void Linking.openURL("https://mykavo.app/signup")}>
             <Text
               style={{
                 fontFamily: fonts.body,
-                fontSize: 13,
+                fontSize: 14,
                 color: gold.dim,
                 textAlign: "center",
               }}

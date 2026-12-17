@@ -10,6 +10,7 @@ import { ChevronRight, PenLine, Plus } from "lucide-react-native";
 import { useCallback, useRef } from "react";
 import { BackHandler, Platform, Pressable, Text, ToastAndroid, View } from "react-native";
 
+import { KavoMark } from "@/components/ask/kavo-loader";
 import { HealthDot, SeverityBadge, WebsiteStatusBadge } from "@/components/badges";
 import { Screen } from "@/components/screen";
 import {
@@ -27,7 +28,7 @@ import {
 import { api } from "@/lib/api";
 import { hostOf, timeAgo } from "@/lib/format";
 import { activeInterval, useLive } from "@/lib/live";
-import { fonts, radius, severityColors, type Severity } from "@/lib/theme";
+import { fonts, gold, radius, severityColors, type Severity } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 /**
@@ -115,7 +116,7 @@ export default function OverviewScreen() {
 
   if (loading && !data) {
     return (
-      <Screen title="Overview">
+      <Screen title="Home">
         <LoadingState />
       </Screen>
     );
@@ -123,7 +124,7 @@ export default function OverviewScreen() {
 
   if (!data) {
     return (
-      <Screen title="Overview" refreshing={refreshing} onRefresh={() => void refresh()}>
+      <Screen title="Home" refreshing={refreshing} onRefresh={() => void refresh()}>
         <ErrorState
           message={error?.message ?? "Could not load your overview."}
           onRetry={() => void reload()}
@@ -136,7 +137,7 @@ export default function OverviewScreen() {
 
   return (
     <Screen
-      title="Overview"
+      title="Home"
       subtitle={data.workspace.name}
       refreshing={refreshing}
       onRefresh={() => void refresh()}
@@ -156,6 +157,36 @@ export default function OverviewScreen() {
           <StatTile label="Baselined pages" value={stats.baselinedPages} />
         </View>
       </View>
+
+      <Pressable
+        onPress={() => router.navigate("/ask")}
+        accessibilityRole="button"
+        accessibilityLabel="Open Ask Kavo"
+        style={({ pressed }) => ({
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+          padding: 18,
+          borderRadius: radius.card,
+          backgroundColor: gold.ink,
+          opacity: pressed ? 0.9 : 1,
+          transform: [{ scale: pressed ? 0.99 : 1 }],
+        })}
+      >
+        <KavoMark size={48} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 17, color: "#ffffff" }}>Ask Kavo</Text>
+            <View style={{ borderRadius: radius.pill, backgroundColor: gold.gold, paddingHorizontal: 7, paddingVertical: 1 }}>
+              <Text style={{ fontFamily: fonts.bodyBold, fontSize: 10, color: gold.ink }}>BETA</Text>
+            </View>
+          </View>
+          <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: gold.boneSoft }}>
+            Your AI website engineer: audits, fixes and safe deploys
+          </Text>
+        </View>
+        <ChevronRight size={18} color="#ffffff" />
+      </Pressable>
 
       {me?.aiWriter ? (
         <Pressable

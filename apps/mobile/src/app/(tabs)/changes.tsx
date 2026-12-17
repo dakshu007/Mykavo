@@ -11,28 +11,29 @@
  */
 
 import { useRouter } from "expo-router";
-import { ChevronRight } from "lucide-react-native";
-import { useState } from "react";
-import { Pressable, View } from "react-native";
+import {
+  Activity,
+  ChevronRight,
+  Code,
+  FileText,
+  Gauge,
+  Image as ImageIcon,
+  Link2,
+  MousePointerClick,
+  Search,
+  type LucideIcon,
+} from "lucide-react-native";
+import { memo, useState } from "react";
+import { Text, View } from "react-native";
 
 import { SeverityBadge, ChangeStatusBadge } from "@/components/badges";
 import { FilterSelect, type FilterOption } from "@/components/filter-select";
 import { Screen } from "@/components/screen";
-import {
-  Button,
-  Card,
-  CardTitle,
-  Divider,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  Mono,
-  Small,
-} from "@/components/ui";
+import { Button, Card, EmptyState, ErrorState, ListRow, LoadingState, Thumb } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
-import { categoryLabels, type ChangeCategory, type Severity } from "@/lib/theme";
+import { categoryLabels, fonts, severityColors, type ChangeCategory, type Severity } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { ChangeListItem } from "@/lib/types";
 
@@ -60,41 +61,57 @@ const CATEGORY_OPTIONS: FilterOption<ChangeCategory | undefined>[] = [
   })),
 ];
 
-function ChangeRow({ change }: { change: ChangeListItem }) {
+const CATEGORY_ICONS: Record<ChangeCategory, LucideIcon> = {
+  AVAILABILITY: Activity,
+  VISUAL: ImageIcon,
+  SEO: Search,
+  CONTENT: FileText,
+  LINKS: Link2,
+  SCRIPT: Code,
+  PERFORMANCE: Gauge,
+  CONVERSION: MousePointerClick,
+};
+
+function toneFor(severity: Severity): "critical" | "warning" | "gold" | "neutral" {
+  if (severity === "CRITICAL" || severity === "HIGH") return "critical";
+  if (severity === "MEDIUM") return "warning";
+  if (severity === "LOW") return "gold";
+  return "neutral";
+}
+
+const ChangeRow = memo(function ChangeRow({ change }: { change: ChangeListItem }) {
   const { palette } = useTheme();
   const router = useRouter();
+  const Icon = CATEGORY_ICONS[change.category] ?? Activity;
   return (
-    <Pressable
+    <ListRow
       onPress={() => router.push(`/change/${change.id}`)}
-      style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 }}>
-        <View style={{ flex: 1, gap: 6 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <SeverityBadge severity={change.severity} />
-            <ChangeStatusBadge status={change.status} />
-          </View>
-          <CardTitle numberOfLines={2}>{change.title}</CardTitle>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 5 }}>
-              <Small numberOfLines={1}>{change.websiteName}</Small>
-              <Small color={palette.inkFaint}>·</Small>
-              {change.pagePath ? (
-                <Mono numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {change.pagePath}
-                </Mono>
-              ) : (
-                <Small numberOfLines={1}>Site-wide</Small>
-              )}
-            </View>
-            <Small color={palette.inkFaint}>{timeAgo(change.detectedAt)}</Small>
-          </View>
+      accessibilityLabel={`${severityColors(palette, change.severity).label}: ${change.title}`}
+      thumb={
+        <Thumb tone={toneFor(change.severity)}>
+          <Icon size={22} color={palette.ink} strokeWidth={1.9} />
+        </Thumb>
+      }
+      title={change.title}
+      meta={
+        <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: palette.inkSecondary }}>
+          {change.websiteName}
+          {" · "}
+          {change.pagePath ?? "Site-wide"}
+          {" · "}
+          {timeAgo(change.detectedAt)}
+        </Text>
+      }
+      below={
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
+          <SeverityBadge severity={change.severity} />
+          <ChangeStatusBadge status={change.status} />
         </View>
-        <ChevronRight size={16} color={palette.inkFaint} />
-      </View>
-    </Pressable>
+      }
+      trailing={<ChevronRight size={18} color={palette.inkFaint} />}
+    />
   );
-}
+});
 
 export default function ChangesScreen() {
   const [status, setStatus] = useState<StatusFilter>("open");
@@ -164,14 +181,9 @@ export default function ChangesScreen() {
         );
       }
     } else {
-      list = data.changes.map((change, index) => (
-        <View key={change.id}>
-          {index > 0 ? <Divider /> : null}
-          <ChangeRow change={change} />
-        </View>
-      ));
+      list = data.changes.map((change) => <ChangeRow key={change.id} change={change} />);
     }
-    body = <Card>{list}</Card>;
+    body = data.changes.length === 0 ? <Card>{list}</Card> : <View style={{ gap: 4 }}>{list}</View>;
   } else {
     body = <LoadingState />;
   }
