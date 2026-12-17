@@ -134,22 +134,22 @@ model Workspace {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  members              WorkspaceMember[]
-  invites              WorkspaceInvite[]
-  websites             Website[]
-  siteConnections      SiteConnection[]
-  apiKeys              ApiKey[]
-  oauthGrants          OAuthGrant[]
-  mcpUsage             McpUsage[]
-  scanQuotaUses        ScanQuotaUse[]
-  notificationChannels NotificationChannel[]
-  notifications        Notification[]
-  subscription         Subscription?
-  checkoutIntents      CheckoutIntent[]
-  websiteAddons        WebsiteAddon[]
-  askConversations     AskConversation[]
+  members                WorkspaceMember[]
+  invites                WorkspaceInvite[]
+  websites               Website[]
+  siteConnections        SiteConnection[]
+  apiKeys                ApiKey[]
+  oauthGrants            OAuthGrant[]
+  mcpUsage               McpUsage[]
+  scanQuotaUses          ScanQuotaUse[]
+  notificationChannels   NotificationChannel[]
+  notifications          Notification[]
+  subscription           Subscription?
+  checkoutIntents        CheckoutIntent[]
+  websiteAddons          WebsiteAddon[]
+  askConversations       AskConversation[]
   integrationCredentials IntegrationCredential[]
-  askProposals         AskProposal[]
+  askProposals           AskProposal[]
 
   @@index([ownerId])
   @@map("workspace")
@@ -2408,18 +2408,18 @@ model AskQuestionLog {
 /// connect screen lists. The token is encrypted (AES-256-GCM, GSC_TOKEN_KEY)
 /// and never returned to the browser or written to logs.
 model IntegrationCredential {
-  id          String    @id @default(cuid())
-  workspaceId String
-  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   /// "cloudflare" | "netlify" | "github"
-  provider    String
-  tokenEnc    String
+  provider      String
+  tokenEnc      String
   /// Who the token belongs to, as the provider reported it (shown in the UI).
-  accountLabel String?
+  accountLabel  String?
   connectedById String
-  lastUsedAt  DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  lastUsedAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@unique([workspaceId, provider])
   @@map("integration_credential")
@@ -2451,4 +2451,25 @@ model AskProposal {
 
   @@index([workspaceId, createdAt])
   @@map("ask_proposal")
+}
+
+/// A crash report from the MyKavo Android app: a fatal JS error, a launch
+/// that died early, a screen that hit its error boundary, or the app dying
+/// while open (a native crash). Sent by the app on its next start; no
+/// account or personal data, only what broke, where and on which build.
+model MobileCrashReport {
+  id         String    @id @default(cuid())
+  kind       String
+  message    String
+  stack      String
+  screen     String?
+  appVersion String?
+  os         String?
+  /// The last screens and actions before the crash, oldest first.
+  trail      Json?
+  occurredAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([createdAt])
+  @@map("mobile_crash_report")
 }
