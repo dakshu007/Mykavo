@@ -47,6 +47,13 @@ appId: app.mykavo.mobile
 - scroll
 - scroll
 - takeScreenshot: 14-command-center
+# Scrolling down hides the floating bar; scrolling back up brings it back.
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
+- swipe:
+    direction: DOWN
 - tapOn: "More: scans, settings and the rest of MyKavo"
 - tapOn: "Settings"
 - extendedWaitUntil:
@@ -123,6 +130,9 @@ appId: app.mykavo.mobile
     element: "Licen.*|Open source.*|Third.party.*"
     direction: DOWN
     optional: true
+- scrollUntilVisible:
+    element: "More: scans, settings and the rest of MyKavo"
+    direction: UP
 - tapOn: "More: scans, settings and the rest of MyKavo"
 - tapOn: "Open mykavo.app"
 - waitForAnimationToEnd:
