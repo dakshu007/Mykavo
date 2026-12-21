@@ -145,6 +145,35 @@ export async function compressScreenshot(
   // all - but tell the truth about it.
   return { buffer: smallest, withinBudget: smallest.length <= MAX_SCREENSHOT_BYTES };
 }
+/** Diff images are drawn no wider than this; the change page shows them at about 576 px. */
+export const MAX_DIFF_WIDTH = 1024;
+
+/**
+ * Shrinks a visual diff image before it is stored.
+ *
+ * The comparison engine writes a full-resolution RGBA PNG, often a megabyte
+ * or more, for an image that is mostly a faded copy of the page with a few
+ * highlighted regions. A palette PNG (256 colours, like pngquant) at no more
+ * than MAX_DIFF_WIDTH keeps every highlight readable at the size the change
+ * page shows it, typically at a fifth of the bytes. It stays a PNG, so the
+ * key (diff.png), the content type and every reader are unchanged.
+ *
+ * Never makes things worse: on any failure, or if the result is not
+ * smaller, the original is returned.
+ */
+export async function compressDiffPng(png: Buffer): Promise<Buffer> {
+  try {
+    const { default: sharp } = await import("sharp");
+    const out = await sharp(png)
+      .resize({ width: MAX_DIFF_WIDTH, withoutEnlargement: true })
+      .png({ palette: true, quality: 80, compressionLevel: 9, effort: 8 })
+      .toBuffer();
+    return out.length < png.length ? out : png;
+  } catch {
+    return png;
+  }
+}
+
 // Solid block painted over masked elements (spec §25). A fixed opaque color
 // keeps masked regions byte-identical between scans regardless of content.
 const MASK_COLOR = "#0f172a";

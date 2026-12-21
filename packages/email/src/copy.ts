@@ -32,6 +32,7 @@ export const AUTOMATION_KEYS = [
   "trial_ended",
   "monitoring_paused",
   "trial_started",
+  "inactive_clear_warning",
 ] as const;
 export type AutomationKey = (typeof AUTOMATION_KEYS)[number];
 
@@ -133,6 +134,14 @@ export const DEFAULT_COPY: Record<AutomationKey, { subject: string; heading: str
       "Hi {firstName}, nobody has opened MyKavo for a month, so we paused the checks on {website}. Your baseline is kept. Open MyKavo and monitoring starts again right away.",
     buttonLabel: "Resume monitoring",
   },
+  // "7" is INACTIVE_WARNING_LEAD_DAYS (@mykavo/shared storage-retention.ts).
+  inactive_clear_warning: {
+    subject: "Log in within 7 days to keep your monitoring history",
+    heading: "Your MyKavo history is cleared in 7 days",
+    intro:
+      "Hi {firstName}, nobody has opened MyKavo for {days} days, so monitoring for {website} is paused. On {date} we clear the stored screenshots and older scan history for your account. Your account, websites and settings stay, and when you come back MyKavo takes a fresh baseline by itself. To keep everything as it is, just log in before then.",
+    buttonLabel: "Log in to keep my history",
+  },
   trial_started: {
     subject: "Your MyKavo account now has a 14-day Pro trial",
     heading: "A 14-day Pro trial, on us",
@@ -202,6 +211,12 @@ export const PLACEHOLDERS: Record<AutomationKey, { token: string; meaning: strin
   app_update: [
     { token: "{firstName}", meaning: "first name (dropped when unknown)" },
     { token: "{version}", meaning: "the new version, e.g. 1.0.2" },
+  ],
+  inactive_clear_warning: [
+    { token: "{firstName}", meaning: "first name (dropped when unknown)" },
+    { token: "{website}", meaning: 'the paused website, or e.g. "2 websites"' },
+    { token: "{days}", meaning: "days since anyone opened MyKavo, e.g. 53" },
+    { token: "{date}", meaning: 'the day the history is cleared, e.g. "Friday, October 24"' },
   ],
   trial_started: [
     { token: "{firstName}", meaning: "first name (dropped when unknown)" },

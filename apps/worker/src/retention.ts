@@ -17,12 +17,13 @@ import {
   deleteExpiredHealthChecks,
   findUnreferencedScreenshotKeys,
   autoPauseReasons,
-  DORMANT_TRIM_AFTER_DAYS,
+  DORMANT_CLEARED,
 } from "@mykavo/database";
-import { diffKey, historyDaysForPlan, scanHistoryKey } from "@mykavo/shared";
+import { DORMANT_TRIM_AFTER_DAYS, diffKey, historyDaysForPlan, scanHistoryKey } from "@mykavo/shared";
 import { getDefaultStorage, type ArtifactStorage } from "@mykavo/scanner";
 import { drainArtifactPurge } from "./purge-artifacts";
 import { runScreenshotShrink } from "./shrink-oversized";
+import { runStorageCleanup } from "./storage-audit";
 import { logger } from "./logger";
 
 const BATCH = 500;
@@ -51,7 +52,7 @@ export async function runRetentionSweep(
   const reasons = await autoPauseReasons(prisma, websites.map((w) => w.id));
   if (reasons.size > 0) {
     const rows = await prisma.websiteAutoPause.findMany({
-      where: { websiteId: { in: [...reasons.keys()] }, reason: "DORMANT" },
+      where: { websiteId: { in: [...reasons.keys()] }, reason: { in: ["DORMANT", DORMANT_CLEARED] } },
       select: { websiteId: true, pausedAt: true },
     });
     for (const r of rows) dormantSince.set(r.websiteId, r.pausedAt);
@@ -158,6 +159,18 @@ export async function runRetentionSweep(
     await runScreenshotShrink(storage);
   } catch (err) {
     logger.warn("screenshot shrink failed during retention sweep", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  // R2 storage rules (storage-audit.ts): old superseded baselines, orphans,
+  // inactive Free accounts past 60 days, backups beyond the window - then a
+  // full measurement for the admin Storage panel. Last, so it sees what the
+  // steps above already removed; a failure here never undoes them.
+  try {
+    await runStorageCleanup("nightly", storage);
+  } catch (err) {
+    logger.warn("storage cleanup failed during retention sweep", {
       error: err instanceof Error ? err.message : String(err),
     });
   }

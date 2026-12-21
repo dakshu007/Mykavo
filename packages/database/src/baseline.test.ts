@@ -182,6 +182,35 @@ describe("createInitialBaselinesForScan", () => {
     expect(again).toBe(0);
   });
 
+  it("replaces an active baseline whose screenshot was cleared, keeping it as history", async () => {
+    const shot = async (trigger: "BASELINE" | "MANUAL", key: string | null) => {
+      const scan = await prisma.scan.create({ data: { websiteId, status: "COMPLETED", triggerType: trigger } });
+      await prisma.pageSnapshot.create({
+        data: { scanId: scan.id, monitoredPageId: pageId, websiteId, url: "https://baseline.test/", httpStatus: 200, screenshotStorageKey: key },
+      });
+      return scan.id;
+    };
+    const first = await shot("BASELINE", "ws/x/shot/a.jpg");
+    expect(await createInitialBaselinesForScan(prisma, first)).toBe(1);
+
+    // A baseline scan while the screenshot is still there changes nothing.
+    expect(await createInitialBaselinesForScan(prisma, await shot("BASELINE", "ws/x/shot/b.jpg"))).toBe(0);
+
+    // Inactive-account cleanup nulls it; the next baseline scan retakes it.
+    await prisma.pageSnapshot.updateMany({ where: { scanId: first }, data: { screenshotStorageKey: null } });
+    expect(await createInitialBaselinesForScan(prisma, await shot("BASELINE", "ws/x/shot/c.jpg"))).toBe(1);
+
+    const rows = await prisma.baseline.findMany({
+      where: { monitoredPageId: pageId },
+      orderBy: { version: "asc" },
+      select: { version: true, status: true, pageSnapshot: { select: { screenshotStorageKey: true } } },
+    });
+    expect(rows.map((r) => [r.version, r.status, r.pageSnapshot.screenshotStorageKey])).toEqual([
+      [1, "SUPERSEDED", null],
+      [2, "ACTIVE", "ws/x/shot/c.jpg"],
+    ]);
+  });
+
   it("skips failed snapshots", async () => {
     const scan = await prisma.scan.create({
       data: { websiteId, status: "PARTIAL", triggerType: "BASELINE" },

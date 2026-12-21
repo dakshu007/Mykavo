@@ -186,6 +186,18 @@ export default async function ChangeDetailPage({
     ? `/api/snapshots/${change.currentSnapshot.id}/screenshot`
     : null;
   const diffSrc = hasDiff ? `/api/changes/${change.id}/diff` : null;
+  // Storage cleanup released this change's images (an old superseded
+  // baseline, or an account inactive for 60 days): say so, rather than
+  // silently dropping the comparison a visual change is about.
+  const diffReleased =
+    typeof change.metadata === "object" &&
+    change.metadata !== null &&
+    (change.metadata as Record<string, unknown>).diffReleased === true;
+  const imagesReleased =
+    diffReleased ||
+    (change.category === "VISUAL" &&
+      ((change.previousSnapshot !== null && !change.previousSnapshot.screenshotStorageKey) ||
+        (change.currentSnapshot !== null && !change.currentSnapshot.screenshotStorageKey)));
   const shotDate = (d: Date | undefined) =>
     d?.toLocaleDateString("en-US", { dateStyle: "medium" }) ?? null;
 
@@ -413,10 +425,17 @@ export default async function ChangeDetailPage({
       )}
 
       {/* Screenshots (visual changes carry a diff too) */}
-      {(beforeSrc || afterSrc) && (
+      {(beforeSrc || afterSrc || imagesReleased) && (
         <Card>
           <CardHeader title="Before and after" />
+          {imagesReleased && (
+            <p className="mb-3 text-[13px] leading-5 text-ink-secondary">
+              Some images for this change are no longer stored. MyKavo keeps screenshots for the current and the previous
+              baseline and clears older ones to keep storage small; the text details below are kept.
+            </p>
+          )}
           <ScreenshotCompare
+            missingLabel="Screenshot no longer stored"
             beforeSrc={beforeSrc}
             afterSrc={afterSrc}
             diffSrc={diffSrc}

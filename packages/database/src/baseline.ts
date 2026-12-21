@@ -70,6 +70,12 @@ export async function setSnapshotAsBaseline(
  * Create initial baselines for a completed baseline scan: one ACTIVE
  * baseline per page that produced a successful snapshot and does not yet
  * have any baseline. Returns the number of baselines created.
+ *
+ * Also replaces an ACTIVE baseline whose screenshot is gone (cleared while
+ * the workspace was inactive, see auto-pause.ts REBASELINE) when this scan
+ * captured one: the old baseline becomes SUPERSEDED, so history is kept, and
+ * visual comparison works again. A page whose active baseline still has its
+ * screenshot is never touched by a baseline scan.
  */
 export async function createInitialBaselinesForScan(
   prisma: PrismaClient,
@@ -77,16 +83,25 @@ export async function createInitialBaselinesForScan(
 ): Promise<number> {
   const snapshots = await prisma.pageSnapshot.findMany({
     where: { scanId, errorCode: null },
-    select: { id: true, monitoredPageId: true, websiteId: true },
+    select: { id: true, monitoredPageId: true, websiteId: true, screenshotStorageKey: true },
   });
 
   let created = 0;
   for (const snapshot of snapshots) {
-    const existing = await prisma.baseline.findFirst({
-      where: { monitoredPageId: snapshot.monitoredPageId },
-      select: { id: true },
+    const active = await prisma.baseline.findFirst({
+      where: { monitoredPageId: snapshot.monitoredPageId, status: "ACTIVE" },
+      select: { id: true, pageSnapshot: { select: { screenshotStorageKey: true } } },
     });
-    if (existing) continue;
+    if (active) {
+      const screenshotLost = active.pageSnapshot.screenshotStorageKey === null && snapshot.screenshotStorageKey !== null;
+      if (!screenshotLost) continue;
+    } else {
+      const existing = await prisma.baseline.findFirst({
+        where: { monitoredPageId: snapshot.monitoredPageId },
+        select: { id: true },
+      });
+      if (existing) continue;
+    }
 
     await setSnapshotAsBaseline(prisma, {
       websiteId: snapshot.websiteId,

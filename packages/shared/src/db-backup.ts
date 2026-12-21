@@ -3,8 +3,8 @@
  *
  * The worker (apps/worker/src/db-backup.ts) runs pg_dump every night onto
  * the server's own disk, proves each dump restores into a throwaway Postgres,
- * and copies every dump to R2 (full dumps kept 8 weeks, core dumps 14
- * days) so a lost server does not take the backups with it.
+ * and copies every dump to R2 (full dumps kept 4 weeks, core dumps 7
+ * days by default; R2_BACKUP_FULL_WEEKS / R2_BACKUP_CORE_DAYS) so a lost server does not take the backups with it.
  *
  * WHY TWO KINDS OF DUMP
  * ---------------------
@@ -162,13 +162,29 @@ export function localBackupsToPrune(
 }
 
 /**
- * R2 keeps the last `keepWeeks` full dumps. Deletes are computed rather than
- * listed: the full dumps from the four Sundays just past the window. A missed
- * week leaves at most a few extra objects behind, and delete is idempotent.
+ * The windows R2 used before they became configurable (8 weeks of full
+ * dumps, 14 days of core dumps). The computed prunes below always reach back
+ * past these, so shrinking the window deletes the dumps the old window kept,
+ * in one night, rather than leaving them forever because the computed range
+ * only ever looked a few weeks past the new, shorter window. The nightly
+ * storage cleanup also deletes any dump beyond the window it sees in the
+ * bucket (storage-retention.ts), whatever its age.
  */
-export function r2BackupKeysToPrune(now: Date, keepWeeks = 8): string[] {
+export const LEGACY_R2_FULL_WEEKS = 8;
+export const LEGACY_R2_CORE_DAYS = 14;
+
+/**
+ * R2 keeps the last `keepWeeks` full dumps (R2_BACKUP_FULL_WEEKS, default
+ * 4). Deletes are computed rather than listed: the full dumps from the
+ * Sundays past the window, reaching at least four weeks past it and at least
+ * as far back as the old 8 week window plus four, so nothing the old window
+ * kept is left behind. Delete is idempotent and free, so re-deleting a key
+ * that is already gone costs nothing.
+ */
+export function r2BackupKeysToPrune(now: Date, keepWeeks = 4): string[] {
   const keys: string[] = [];
-  for (let week = keepWeeks + 1; week <= keepWeeks + 4; week += 1) {
+  const last = Math.max(keepWeeks + 4, LEGACY_R2_FULL_WEEKS + 4);
+  for (let week = keepWeeks + 1; week <= last; week += 1) {
     const day = new Date(Date.parse(isoDay(now)) - week * 7 * DAY_MS);
     // Align to that week's Sunday, whatever day today is.
     day.setUTCDate(day.getUTCDate() - day.getUTCDay());
@@ -178,13 +194,15 @@ export function r2BackupKeysToPrune(now: Date, keepWeeks = 8): string[] {
 }
 
 /**
- * R2 also keeps the last `keepDays` nightly core dumps, so a lost server
- * costs at most a day of data rather than up to six. Like the full dumps,
- * deletes are computed: the core dumps from the week just past the window.
+ * R2 also keeps the last `keepDays` nightly core dumps (R2_BACKUP_CORE_DAYS,
+ * default 7), so a lost server costs at most a day of data. Like the full
+ * dumps, deletes are computed: every core dump from just past the window
+ * back to at least a week past the old 14 day window.
  */
-export function r2CoreBackupKeysToPrune(now: Date, keepDays = 14): string[] {
+export function r2CoreBackupKeysToPrune(now: Date, keepDays = 7): string[] {
   const keys: string[] = [];
-  for (let back = keepDays + 1; back <= keepDays + 7; back += 1) {
+  const last = Math.max(keepDays + 7, LEGACY_R2_CORE_DAYS + 7);
+  for (let back = keepDays + 1; back <= last; back += 1) {
     const day = new Date(Date.parse(isoDay(now)) - back * DAY_MS);
     keys.push(backupR2Key(backupFileName(day, "core")));
   }

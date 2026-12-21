@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  inactiveClearWarningEmail,
   askKavoUrl,
   trialEndingEmail,
   firstAuditEmail,
@@ -912,5 +913,25 @@ describe("askKavoUrl", () => {
 
   it("gives no link when the dashboard URL is not a URL", () => {
     expect(askKavoUrl("not a url", "shop.com", [])).toBeNull();
+  });
+});
+
+describe("inactiveClearWarningEmail", () => {
+  it("warns a week ahead, says what is kept, and carries an unsubscribe link", () => {
+    const mail = inactiveClearWarningEmail({
+      name: "Ada Lovelace",
+      websites: ["Northstar", "Client shop"],
+      daysInactive: 53,
+      clearsOn: "Friday, October 24",
+      loginUrl: "https://mykavo.app/dashboard",
+      unsubscribeUrl: "https://mykavo.app/unsubscribe?n=abc",
+    });
+    expect(mail.subject).toBe("Log in within 7 days to keep your monitoring history");
+    expect(mail.text).toContain("Hi Ada, nobody has opened MyKavo for 53 days");
+    expect(mail.text).toContain("2 websites");
+    expect(mail.text).toContain("Friday, October 24");
+    expect(mail.html).toContain("https://mykavo.app/unsubscribe?n=abc");
+    expect(mail.text).toContain("https://mykavo.app/unsubscribe?n=abc");
+    expect(`${mail.subject}${mail.text}`).not.toMatch(/[\u2013\u2014]/);
   });
 });

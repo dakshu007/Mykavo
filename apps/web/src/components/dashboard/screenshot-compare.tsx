@@ -43,6 +43,7 @@ export function ScreenshotCompare({
   beforeLabel,
   afterLabel,
   initialMode,
+  missingLabel = "No screenshot",
 }: {
   beforeSrc?: string | null;
   afterSrc?: string | null;
@@ -50,6 +51,8 @@ export function ScreenshotCompare({
   beforeLabel?: string | null;
   afterLabel?: string | null;
   initialMode?: CompareMode;
+  /** Shown where a side has no image, e.g. "Screenshot no longer stored" after retention released it. */
+  missingLabel?: string;
 }) {
   const available = modeAvailability({
     hasBefore: !!beforeSrc,
@@ -130,13 +133,13 @@ export function ScreenshotCompare({
             <figcaption className="mb-2">
               <LabelChip kind="before" label={beforeLabel} />
             </figcaption>
-            <Shot src={beforeSrc} alt="Baseline screenshot" />
+            <Shot src={beforeSrc} alt="Baseline screenshot" missingLabel={missingLabel} />
           </figure>
           <figure>
             <figcaption className="mb-2">
               <LabelChip kind="after" label={afterLabel} />
             </figcaption>
-            <Shot src={afterSrc} alt="Current screenshot" />
+            <Shot src={afterSrc} alt="Current screenshot" missingLabel={missingLabel} />
           </figure>
         </div>
       )}
@@ -202,7 +205,7 @@ export function ScreenshotCompare({
 
       {mode === "diff" && diffSrc && (
         <figure className="mx-auto w-full max-w-xl">
-          <Shot src={diffSrc} alt="Visual difference between baseline and current screenshots" />
+          <Shot src={diffSrc} alt="Visual difference between baseline and current screenshots" missingLabel="Diff image no longer stored" />
           <figcaption className="mt-2 text-center text-[13px] text-ink-secondary">
             Changed pixels highlighted.
           </figcaption>
@@ -242,12 +245,19 @@ function LabelChip({
   );
 }
 
-/** Fixed-aspect screenshot tile - reserves space before the image loads. */
-function Shot({ src, alt }: { src?: string | null; alt: string }) {
-  if (!src) {
+/**
+ * Fixed-aspect screenshot tile - reserves space before the image loads.
+ *
+ * An image that fails to load (the object was released by storage cleanup
+ * after the row was read, or never uploaded) turns into the same calm
+ * placeholder instead of a broken-image icon.
+ */
+function Shot({ src, alt, missingLabel = "No screenshot" }: { src?: string | null; alt: string; missingLabel?: string }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (!src || failedSrc === src) {
     return (
-      <div className="flex aspect-[3/4] items-center justify-center rounded-tile border border-line bg-surface text-[13px] text-ink-faint">
-        No screenshot
+      <div className="flex aspect-[3/4] items-center justify-center rounded-tile border border-line bg-surface px-4 text-center text-[13px] text-ink-faint">
+        {src ? "Screenshot no longer stored" : missingLabel}
       </div>
     );
   }
@@ -259,6 +269,7 @@ function Shot({ src, alt }: { src?: string | null; alt: string }) {
         alt={alt}
         loading="lazy"
         decoding="async"
+        onError={() => setFailedSrc(src)}
         className="h-full w-full object-cover object-top"
       />
     </div>

@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 import { describe, expect, it } from "vitest";
-import { autoPauseWebsites, resumeAutoPaused } from "./auto-pause";
+import { autoPauseReasons, autoPauseWebsites, markDormantCleared, resumeAutoPaused } from "./auto-pause";
 
 type Status = "PENDING" | "DISCOVERING" | "BASELINING" | "ACTIVE" | "PAUSED" | "ERROR";
 
@@ -49,11 +49,36 @@ function fakeDb(websites: Array<{ id: string; status: Status; hasBaseline?: bool
         pauses.set(where.websiteId, row);
         return row;
       },
-      findMany: async ({ where }: { where: { workspaceId: string; reason: { in: string[] } } }) =>
+      findUnique: async ({ where }: { where: { websiteId: string } }) => pauses.get(where.websiteId) ?? null,
+      findMany: async ({
+        where,
+      }: {
+        where: { workspaceId?: string; websiteId?: { in: string[] }; reason?: { in: string[] } };
+      }) =>
         [...pauses.values()]
-          .filter((p) => p.workspaceId === where.workspaceId && where.reason.in.includes(p.reason))
+          .filter(
+            (p) =>
+              (where.workspaceId === undefined || p.workspaceId === where.workspaceId) &&
+              (where.websiteId === undefined || where.websiteId.in.includes(p.websiteId)) &&
+              (where.reason === undefined || where.reason.in.includes(p.reason)),
+          )
           .sort((a, b) => a.pausedAt.getTime() - b.pausedAt.getTime())
-          .map((p) => ({ websiteId: p.websiteId })),
+          .map((p) => ({ websiteId: p.websiteId, reason: p.reason })),
+      update: async ({ where, data }: { where: { websiteId: string }; data: { reason: string; pausedAt: Date } }) => {
+        const row = { ...pauses.get(where.websiteId)!, ...data };
+        pauses.set(where.websiteId, row);
+        return row;
+      },
+      updateMany: async ({ where, data }: { where: { workspaceId: string; reason: string }; data: { reason: string } }) => {
+        let count = 0;
+        for (const p of pauses.values()) {
+          if (p.workspaceId === where.workspaceId && p.reason === where.reason) {
+            p.reason = data.reason;
+            count++;
+          }
+        }
+        return { count };
+      },
       delete: async ({ where }: { where: { websiteId: string } }) => {
         const row = pauses.get(where.websiteId);
         pauses.delete(where.websiteId);
@@ -150,5 +175,41 @@ describe("resumeAutoPaused", () => {
     expect(resumed).toEqual([]);
     expect(sites.get("site")?.status).toBe("BASELINING");
     expect(pauses.size).toBe(0);
+  });
+});
+
+describe("screenshots cleared while dormant", () => {
+  it("resuming a cleared site asks for a fresh baseline and keeps a REBASELINE row", async () => {
+    const { db, sites, pauses } = fakeDb([
+      { id: "cleared", status: "ACTIVE", hasBaseline: true },
+      { id: "other", status: "ACTIVE", hasBaseline: true },
+    ]);
+    await autoPauseWebsites(db, [{ id: "cleared", workspaceId: ws }], "DORMANT", NOW);
+    await autoPauseWebsites(db, [{ id: "other", workspaceId: "ws_2" }], "DORMANT", NOW);
+    expect(await markDormantCleared(db, ws)).toBe(1);
+    expect(pauses.get("cleared")?.reason).toBe("DORMANT_CLEARED");
+    expect(pauses.get("other")?.reason).toBe("DORMANT");
+
+    // Still reported as an ordinary dormant pause to the apps.
+    expect((await autoPauseReasons(db, ["cleared"])).get("cleared")).toBe("DORMANT");
+
+    const resumed = await resumeAutoPaused(db, ws, ["DORMANT"], { now: NOW });
+    expect(resumed).toEqual([{ id: "cleared", name: "Site cleared", rebaseline: true }]);
+    expect(sites.get("cleared")?.status).toBe("ACTIVE");
+    expect(pauses.get("cleared")?.reason).toBe("REBASELINE");
+    // A REBASELINE row is not a pause.
+    expect((await autoPauseReasons(db, ["cleared"])).has("cleared")).toBe(false);
+    // And resuming again does not touch it.
+    expect(await resumeAutoPaused(db, ws, ["DORMANT"], { now: NOW })).toEqual([]);
+    expect(pauses.get("cleared")?.reason).toBe("REBASELINE");
+  });
+
+  it("a cleared site paused again before its new baseline stays marked as cleared", async () => {
+    const { db, pauses } = fakeDb([{ id: "s", status: "ACTIVE", hasBaseline: true }]);
+    await autoPauseWebsites(db, [{ id: "s", workspaceId: ws }], "DORMANT", NOW);
+    await markDormantCleared(db, ws);
+    await resumeAutoPaused(db, ws, ["DORMANT"], { now: NOW });
+    await autoPauseWebsites(db, [{ id: "s", workspaceId: ws }], "DORMANT", NOW);
+    expect(pauses.get("s")?.reason).toBe("DORMANT_CLEARED");
   });
 });

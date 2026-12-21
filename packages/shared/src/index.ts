@@ -38,5 +38,7 @@ export * from "./wordpress-connect";
 export * from "./shopify-billing";
 export * from "./egress";
 export * from "./db-backup";
+export * from "./storage-retention";
+export * from "./storage-cost";
 export * from "./striking-distance";
 export * from "./indexnow";

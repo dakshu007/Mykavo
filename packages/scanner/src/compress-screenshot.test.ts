@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
-import { compressScreenshot, MAX_SCREENSHOT_BYTES } from "./scan-page";
+import { compressDiffPng, compressScreenshot, MAX_DIFF_WIDTH, MAX_SCREENSHOT_BYTES } from "./scan-page";
 
 /**
  * These run the real encoder rather than a mock. The whole claim being made
@@ -100,5 +100,38 @@ describe("compressScreenshot", () => {
     // The number this whole file is about. A change here is a storage-cost
     // decision, not a tweak.
     expect(MAX_SCREENSHOT_BYTES).toBe(150 * 1024);
+  });
+});
+
+describe("compressDiffPng", () => {
+  /** A diff-like image: a faded page with a few saturated highlight bands, as RGBA PNG. */
+  async function diffLike(width: number, height: number): Promise<Buffer> {
+    const px = Buffer.alloc(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4;
+        const highlight = y % 300 < 40 && x > width / 4;
+        const shade = 235 + ((x * 7 + y * 3) % 17);
+        px[i] = highlight ? 255 : shade;
+        px[i + 1] = highlight ? 0 : shade;
+        px[i + 2] = highlight ? 80 : shade;
+        px[i + 3] = 255;
+      }
+    }
+    return sharp(px, { raw: { width, height, channels: 4 } }).png().toBuffer();
+  }
+
+  it("keeps a PNG, caps the width and stores fewer bytes", async () => {
+    const raw = await diffLike(1440, 2400);
+    const out = await compressDiffPng(raw);
+    const meta = await sharp(out).metadata();
+    expect(meta.format).toBe("png");
+    expect(meta.width).toBe(MAX_DIFF_WIDTH);
+    expect(out.length).toBeLessThan(raw.length);
+  });
+
+  it("returns the input when it cannot be decoded", async () => {
+    const junk = Buffer.from("not a png");
+    expect(await compressDiffPng(junk)).toBe(junk);
   });
 });

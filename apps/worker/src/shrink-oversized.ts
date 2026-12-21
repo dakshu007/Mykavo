@@ -41,6 +41,38 @@ export const SHRINK_BATCH = Number(process.env.SHRINK_SCREENSHOTS_BATCH ?? 200);
 /** Set to "0" to turn the nightly shrink off without a deploy. */
 const ENABLED = process.env.SHRINK_SCREENSHOTS !== "0";
 
+/**
+ * Where the last night stopped (app_setting). Without it every night picked
+ * the same oldest 200 keys again - already shrunk, so "nothing owed" - and
+ * the backlog behind them was never reached. With it the shrink walks
+ * forward through every snapshot and starts over once it reaches the end.
+ */
+const CURSOR_KEY = "storage.shrinkCursor";
+
+interface ShrinkCursor {
+  createdAt: string;
+  id: string;
+}
+
+async function readCursor(): Promise<ShrinkCursor | null> {
+  const row = await prisma.appSetting.findUnique({ where: { key: CURSOR_KEY } }).catch(() => null);
+  const v = row?.value as Partial<ShrinkCursor> | null | undefined;
+  return v && typeof v.createdAt === "string" && typeof v.id === "string" ? { createdAt: v.createdAt, id: v.id } : null;
+}
+
+async function saveCursor(cursor: ShrinkCursor | null): Promise<void> {
+  if (!cursor) {
+    await prisma.appSetting.deleteMany({ where: { key: CURSOR_KEY } });
+    return;
+  }
+  const value = { createdAt: cursor.createdAt, id: cursor.id };
+  await prisma.appSetting.upsert({
+    where: { key: CURSOR_KEY },
+    create: { key: CURSOR_KEY, value, updatedBy: "worker" },
+    update: { value, updatedBy: "worker" },
+  });
+}
+
 export interface ShrinkResult {
   inspected: number;
   shrunk: number;
@@ -66,18 +98,42 @@ export async function runScreenshotShrink(
   };
   if (!ENABLED || batch <= 0) return empty;
 
-  // Distinct keys, not snapshots: one oversized object can be referenced by
-  // hundreds of rows, and fetching it once per row would turn a cleanup into
-  // an egress bill of its own.
-  const rows = await prisma.pageSnapshot.findMany({
-    where: { screenshotStorageKey: { not: null } },
-    select: { screenshotStorageKey: true },
-    distinct: ["screenshotStorageKey"],
-    take: batch,
-    // Oldest first: the oldest objects are the ones stored under the loosest
-    // rules, and the ones closest to ageing out unshrunk.
-    orderBy: { createdAt: "asc" },
+  // Oldest first, from where the last night stopped: the oldest objects are
+  // the ones stored under the loosest rules. Distinct keys, not snapshots:
+  // one oversized object can be referenced by hundreds of rows, and fetching
+  // it once per row would turn a cleanup into an egress bill of its own.
+  const cursor = await readCursor();
+  const page = await prisma.pageSnapshot.findMany({
+    where: {
+      screenshotStorageKey: { not: null },
+      ...(cursor
+        ? {
+            OR: [
+              { createdAt: { gt: new Date(cursor.createdAt) } },
+              { createdAt: new Date(cursor.createdAt), id: { gt: cursor.id } },
+            ],
+          }
+        : {}),
+    },
+    select: { id: true, createdAt: true, screenshotStorageKey: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: batch * 5,
   });
+  const seenKeys = new Set<string>();
+  const rows: { screenshotStorageKey: string | null }[] = [];
+  let last: ShrinkCursor | null = null;
+  for (const row of page) {
+    if (rows.length >= batch) break;
+    last = { createdAt: row.createdAt.toISOString(), id: row.id };
+    if (!row.screenshotStorageKey || seenKeys.has(row.screenshotStorageKey)) continue;
+    seenKeys.add(row.screenshotStorageKey);
+    rows.push({ screenshotStorageKey: row.screenshotStorageKey });
+  }
+  // Reached the end of the table: start from the beginning next night.
+  const reachedEnd = page.length < batch * 5 && rows.length < batch;
+  await saveCursor(reachedEnd ? null : last).catch((err) =>
+    logger.warn("screenshot shrink cursor not saved", { error: err instanceof Error ? err.message : String(err) }),
+  );
 
   let inspected = 0;
   let shrunk = 0;

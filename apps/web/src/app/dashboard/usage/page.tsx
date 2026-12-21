@@ -9,6 +9,8 @@ import { WorkerStatus } from "@/components/dashboard/worker-status";
 import { getWorkerLiveness } from "@/lib/usage/worker-health";
 import { AiControls } from "@/components/dashboard/ai-controls";
 import { loadAiControls } from "@/lib/ai/controls";
+import { StoragePanel } from "@/components/dashboard/storage-panel";
+import { loadStoragePanel } from "@/lib/usage/storage";
 
 export const metadata: Metadata = {
   title: "All Usage",
@@ -38,6 +40,15 @@ async function WorkerPanel() {
 /** Three small queries, so the kill switch is usable before the slow figures land. */
 async function AiPanel() {
   return <AiControls initial={await loadAiControls()} />;
+}
+
+/**
+ * R2 storage: the worker's nightly breakdown, what the next cleanup removes,
+ * growth and cost. Reads three settings rows and the daily readings, so it
+ * paints before the slow live walk in the usage panel below.
+ */
+async function StorageSection() {
+  return <StoragePanel initial={await loadStoragePanel()} />;
 }
 
 function UsageSkeleton() {
@@ -95,6 +106,12 @@ export default async function UsagePage() {
 
       <Suspense fallback={<UsageSkeleton />}>
         <UsagePanel />
+      </Suspense>
+
+      <Suspense
+        fallback={<div className="h-64 animate-pulse rounded-2xl border border-line bg-card motion-reduce:animate-none" aria-busy />}
+      >
+        <StorageSection />
       </Suspense>
     </div>
   );

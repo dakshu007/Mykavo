@@ -122,14 +122,35 @@ export {
 } from "./event-context";
 export { TRIAL_DAYS, NEW_TRIALS_OPEN, canStartTrial, getActiveTrial, startTrial, trialDaysLeft, type ActiveTrial, type TrialSource } from "./trial";
 export {
-  DORMANT_AFTER_DAYS,
-  DORMANT_TRIM_AFTER_DAYS,
+  DORMANT_CLEARED,
+  REBASELINE,
   autoPauseReasons,
   autoPauseWebsites,
+  clearRebaseline,
+  markDormantCleared,
+  needsRebaseline,
+  rebaselinePending,
   resumeAutoPaused,
   resumeStatusFor,
   type AutoPauseReason,
 } from "./auto-pause";
+export {
+  automationSentSince,
+  clearWorkspaceHistory,
+  inactiveFreeCandidates,
+  loadBaselineRefs,
+  loadReleaseDetails,
+  loadStorageReferences,
+  releaseSnapshotArtifacts,
+  stillReferencedKeys,
+  workspaceClearFacts,
+  workspaceLastActiveAt,
+  type InactiveFreeWorkspace,
+  type ReleaseDetail,
+  type ScreenshotReference,
+  type StorageReferenceFacts,
+  type WorkspaceClearFacts,
+} from "./storage-cleanup";
 export {
   automationSentWhere,
   isMissingTableError,

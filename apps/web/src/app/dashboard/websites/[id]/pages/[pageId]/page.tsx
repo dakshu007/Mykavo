@@ -141,8 +141,10 @@ export default async function MonitoredPageDetail({
                 className="w-full rounded-tile border border-line object-cover object-top"
               />
             ) : (
-              <div className="flex h-40 items-center justify-center rounded-tile border border-line bg-surface text-[13px] text-ink-faint">
-                No screenshot
+              // Null on a baseline means the image was cleared (inactive
+              // account) or never captured; either way it is not stored.
+              <div className="flex h-40 items-center justify-center rounded-tile border border-line bg-surface px-3 text-center text-[13px] text-ink-faint">
+                Screenshot no longer stored
               </div>
             )}
             <dl className="divide-y divide-line self-start">
@@ -195,6 +197,11 @@ export default async function MonitoredPageDetail({
                 <span className="flex-1 text-[13px] text-ink-secondary">
                   {b.approvedAt?.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
                   {b.approvedByUser ? ` · ${b.approvedByUser.name}` : " · initial"}
+                  {!b.pageSnapshot.screenshotStorageKey && (
+                    // Older superseded baselines keep their details; only the
+                    // image is released (storage retention).
+                    <span className="block text-[12px] text-ink-faint">Screenshot no longer stored</span>
+                  )}
                 </span>
                 {b.status !== "ACTIVE" && (
                   <SetBaselineButton snapshotId={b.pageSnapshot.id} label="Restore" size="sm" />

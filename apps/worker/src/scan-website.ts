@@ -8,6 +8,7 @@
 import { baselineFinished, baselineStarted, changesDetected } from "./funnel-events";
 import {
   prisma,
+  clearRebaseline,
   createInitialBaselinesForScan,
   getWorkspaceEntitlement,
   type Prisma,
@@ -338,6 +339,11 @@ export async function runScanWebsiteJob(
     try {
       const baselines = await createInitialBaselinesForScan(prisma, scanId);
       logger.info("baselines created", { ...log, baselines });
+      // Back from inactivity with cleared screenshots: the fresh baseline
+      // this scan was for is taken (see auto-pause.ts REBASELINE).
+      await clearRebaseline(prisma, website.id).catch((err) =>
+        logger.warn("rebaseline request not cleared", { ...log, error: err instanceof Error ? err.message : String(err) }),
+      );
     } catch (err) {
       stageFailures.push({ stage: "BASELINE", code: "BASELINE_FAILED" });
       logger.error("baseline creation failed", log, err);

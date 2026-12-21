@@ -2,6 +2,8 @@ export { BrowserPool, SCAN_BROWSER_ARGS, type BrowserPoolOptions } from "./brows
 export {
   scanPage,
   compressScreenshot,
+  compressDiffPng,
+  MAX_DIFF_WIDTH,
   MAX_SCREENSHOT_BYTES,
   MAX_REQUESTS_PER_PAGE,
   MAX_PAGE_BYTES,
@@ -18,7 +20,11 @@ export {
   LocalDiskStorage,
   getDefaultStorage,
   parseListObjectsPage,
+  parseListObjectsEntries,
   type ArtifactStorage,
+  type ListedObject,
+  type ListPage,
+  type ListPageOptions,
   type StorageUsage,
 } from "./storage";
 export {

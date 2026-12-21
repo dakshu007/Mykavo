@@ -6,6 +6,7 @@ import {
   LocalDiskStorage,
   R2Storage,
   parseListObjectsPage,
+  parseListObjectsEntries,
   type ArtifactStorage,
 } from "./storage";
 
@@ -222,5 +223,57 @@ describe("R2Storage.signedUrl", () => {
     expect(url.searchParams.get("X-Amz-Expires")).toBe("604800");
     expect(url.searchParams.get("X-Amz-Signature")).toBe("sig");
     expect(aws.captured?.init).toMatchObject({ method: "GET", aws: { signQuery: true } });
+  });
+});
+
+describe("parseListObjectsEntries", () => {
+  const page = (body: string) =>
+    `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult>${body}</ListBucketResult>`;
+
+  it("returns each object's key, size and date, decoding escaped keys", () => {
+    const xml = page(`
+      <Contents><Key>ws/a/shot/1.jpg</Key><LastModified>2026-12-01T10:00:00.000Z</LastModified><ETag>"x"</ETag><Size>1024</Size></Contents>
+      <Contents><Key>odd &amp; name&#39;s.txt</Key><LastModified>2026-12-02T10:00:00.000Z</LastModified><Size>7</Size></Contents>
+      <IsTruncated>true</IsTruncated>
+      <NextContinuationToken>abc&amp;def</NextContinuationToken>
+    `);
+    const result = parseListObjectsEntries(xml);
+    expect(result.objects).toEqual([
+      { key: "ws/a/shot/1.jpg", size: 1024, lastModified: new Date("2026-12-01T10:00:00.000Z") },
+      { key: "odd & name's.txt", size: 7, lastModified: new Date("2026-12-02T10:00:00.000Z") },
+    ]);
+    expect(result.more).toBe(true);
+    expect(result.nextToken).toBe("abc&def");
+  });
+
+  it("skips an entry missing a field rather than guessing its size", () => {
+    const xml = page(`
+      <Contents><Key>no-size</Key><LastModified>2026-12-01T10:00:00Z</LastModified></Contents>
+      <Contents><Key>bad-date</Key><LastModified>nope</LastModified><Size>3</Size></Contents>
+      <IsTruncated>false</IsTruncated>
+    `);
+    expect(parseListObjectsEntries(xml)).toEqual({ objects: [], more: false, nextToken: null });
+  });
+});
+
+describe("LocalDiskStorage.listPage", () => {
+  let dir: string;
+  beforeEach(async () => {
+    dir = await mkdtemp(join(tmpdir(), "mykavo-list-"));
+  });
+  afterEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("pages through every file in key order", async () => {
+    const storage: ArtifactStorage & Required<Pick<ArtifactStorage, "listPage">> = new LocalDiskStorage(dir);
+    for (const key of ["b/2.jpg", "a/1.jpg", "c/3/x.png"]) await storage.put(key, Buffer.from(key), "x");
+    const first = await storage.listPage({ maxKeys: 2 });
+    expect(first.objects.map((o) => o.key)).toEqual(["a/1.jpg", "b/2.jpg"]);
+    expect(first.more).toBe(true);
+    const second = await storage.listPage({ maxKeys: 2, continuationToken: first.nextToken! });
+    expect(second.objects.map((o) => o.key)).toEqual(["c/3/x.png"]);
+    expect(second.more).toBe(false);
+    expect(second.objects[0]!.size).toBe("c/3/x.png".length);
   });
 });
