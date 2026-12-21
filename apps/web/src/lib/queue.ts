@@ -15,7 +15,9 @@ import {
   WELCOME_EMAIL_QUEUE,
   ARTIFACT_PURGE_QUEUE,
   AI_AGENT_QUEUE,
+  STORAGE_AUDIT_QUEUE,
   type AiAgentJob,
+  type StorageAuditJob,
   type PushTestJob,
   type AdminSignupJob,
   type WelcomeEmailJob,
@@ -180,4 +182,17 @@ export async function enqueueAiAgentJob(job: AiAgentJob): Promise<string | null>
 export async function enqueueGscSync(job: GscSyncJob): Promise<string | null> {
   const boss = await getBoss();
   return boss.send(GSC_SYNC_QUEUE, { ...job });
+}
+
+/**
+ * Ask the worker for a storage run: "measure" (the admin's Preview cleanup:
+ * walk the bucket, record the breakdown and a dry run) or "cleanup" (carry
+ * the cleanup out, then measure). Ensures the queue first, like the lead
+ * audit, so the first press after a deploy works before the worker restarts.
+ * Throws: the admin route reports the failure.
+ */
+export async function enqueueStorageAudit(job: StorageAuditJob): Promise<string | null> {
+  const boss = await getBoss();
+  await boss.createQueue(STORAGE_AUDIT_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 }).catch(() => {});
+  return boss.send(STORAGE_AUDIT_QUEUE, { ...job });
 }

@@ -47,6 +47,8 @@ import {
   type TrialEndedData,
   type MonitoringPausedData,
   type TrialStartedData,
+  type InactiveClearWarningData,
+  inactiveClearWarningEmail,
   trialEndingEmail,
   trialEndedEmail,
   trialStartedEmail,
@@ -220,6 +222,17 @@ export const AUTOMATIONS: Record<AutomationKey, AutomationMeta> = {
     offer: false,
     legacySubject: null,
   },
+  inactive_clear_warning: {
+    key: "inactive_clear_warning",
+    name: "History cleared soon",
+    group: "Plan & monitoring",
+    trigger:
+      "Once per stretch of inactivity, when a Free workspace has not been opened for 53 days and still stores screenshots: they are cleared 7 days later. Skipped for anyone who unsubscribed.",
+    unsubscribable: true,
+    timing: null,
+    offer: false,
+    legacySubject: null,
+  },
   app_update: {
     key: "app_update",
     name: "Android app update",
@@ -371,7 +384,8 @@ export type AutomationData =
   | { key: "trial_ending"; data: TrialEndingData }
   | { key: "trial_ended"; data: TrialEndedData }
   | { key: "monitoring_paused"; data: MonitoringPausedData }
-  | { key: "trial_started"; data: TrialStartedData };
+  | { key: "trial_started"; data: TrialStartedData }
+  | { key: "inactive_clear_warning"; data: InactiveClearWarningData };
 
 /**
  * Render an automation with its saved settings. The offer's code, percent,
@@ -412,6 +426,8 @@ export function renderAutomation(
       return monitoringPausedEmail(input.data, copy);
     case "trial_started":
       return trialStartedEmail(input.data, copy);
+    case "inactive_clear_warning":
+      return inactiveClearWarningEmail(input.data, copy);
     case "day10_offer": {
       const s = settings.day10_offer;
       const percent = s?.offerPercent ?? DEFAULT_OFFER.percent;
@@ -555,6 +571,18 @@ export function sampleAutomationData(key: AutomationKey, appBase: string, name: 
       return { key, data: { name, websites: ["Northstar"], resumeUrl: `${appBase}/dashboard` } };
     case "trial_started":
       return { key, data: { name, endsOn: "Friday, October 24", maxWebsites: 3, dashboardUrl: `${appBase}/dashboard` } };
+    case "inactive_clear_warning":
+      return {
+        key,
+        data: {
+          name,
+          websites: ["Northstar"],
+          daysInactive: 53,
+          clearsOn: "Friday, October 24",
+          loginUrl: `${appBase}/dashboard`,
+          unsubscribeUrl,
+        },
+      };
   }
 }
 

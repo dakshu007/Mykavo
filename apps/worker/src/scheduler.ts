@@ -3,10 +3,14 @@
  * cron jobs). Finds ACTIVE websites whose nextScanAt has passed, claims each
  * with a guarded update (DB-level lock against concurrent sweeps), and
  * enqueues a SCHEDULED scan. Idempotent and safe to run frequently.
+ *
+ * A website back from an inactive spell whose screenshots were cleared
+ * (REBASELINE in auto-pause.ts) gets a BASELINE scan instead, which retakes
+ * the baseline it lost; scan-website.ts clears the request once it lands.
  */
 
 import type { PgBoss } from "pg-boss";
-import { prisma, failStuckScans } from "@mykavo/database";
+import { prisma, failStuckScans, needsRebaseline } from "@mykavo/database";
 import { SCAN_WEBSITE_QUEUE, computeNextScanAt, type ScanFrequency } from "@mykavo/shared";
 import { logger } from "./logger";
 import { planScanFrequency } from "./plan-sweep";
@@ -89,12 +93,14 @@ export async function runSchedulerSweep(boss: PgBoss): Promise<number> {
     });
     if (active) continue;
 
+    const rebaseline = await needsRebaseline(prisma, website.id).catch(() => false);
     const scan = await prisma.scan.create({
-      data: { websiteId: website.id, triggerType: "SCHEDULED", status: "QUEUED" },
+      data: { websiteId: website.id, triggerType: rebaseline ? "BASELINE" : "SCHEDULED", status: "QUEUED" },
     });
     await boss.send(SCAN_WEBSITE_QUEUE, { scanId: scan.id });
     enqueued++;
     logger.info("scheduled scan enqueued", {
+      rebaseline,
       websiteId: website.id,
       workspaceId: website.workspaceId,
       scanId: scan.id,

@@ -85,23 +85,35 @@ describe("localBackupsToPrune", () => {
 });
 
 describe("r2BackupKeysToPrune", () => {
-  it("targets the Sundays just past an eight week window", () => {
+  it("targets the Sundays past a four week window, back past the old eight week one", () => {
     const keys = r2BackupKeysToPrune(new Date("2026-11-01T02:30:00Z"));
-    expect(keys[0]).toBe("backups/db/mykavo-2026-08-30-full.dump"); // 9 weeks back
-    expect(keys).toHaveLength(4);
+    expect(keys[0]).toBe("backups/db/mykavo-2026-09-27-full.dump"); // 5 weeks back
+    // Weeks 5 to 12: everything the old 8 week window kept, plus four.
+    expect(keys).toHaveLength(8);
+    expect(keys).toContain("backups/db/mykavo-2026-08-30-full.dump"); // 9 weeks back
+    expect(keys).toContain("backups/db/mykavo-2026-08-09-full.dump"); // 12 weeks back
+    expect(keys).not.toContain("backups/db/mykavo-2026-10-04-full.dump"); // 4 weeks back: kept
     for (const key of keys) {
       const day = key.match(/(\d{4}-\d{2}-\d{2})/)![1];
       expect(new Date(`${day}T00:00:00Z`).getUTCDay()).toBe(0);
     }
   });
+
+  it("follows a longer configured window", () => {
+    const keys = r2BackupKeysToPrune(new Date("2026-11-01T02:30:00Z"), 10);
+    expect(keys[0]).toBe("backups/db/mykavo-2026-08-16-full.dump"); // 11 weeks back
+    expect(keys).toHaveLength(4);
+  });
 });
 
 describe("r2CoreBackupKeysToPrune", () => {
-  it("targets the week of core dumps just past a 14 day window", () => {
+  it("targets core dumps past a 7 day window, back past the old 14 day one", () => {
     const keys = r2CoreBackupKeysToPrune(new Date("2026-11-20T02:30:00Z"));
-    expect(keys).toHaveLength(7);
-    expect(keys[0]).toBe("backups/db/mykavo-2026-11-05-core.dump"); // 15 days back
-    expect(keys[6]).toBe("backups/db/mykavo-2026-10-30-core.dump");
+    expect(keys[0]).toBe("backups/db/mykavo-2026-11-12-core.dump"); // 8 days back
+    expect(keys).toHaveLength(14); // 8 to 21 days back
+    expect(keys).toContain("backups/db/mykavo-2026-11-05-core.dump"); // 15 days back
+    expect(keys[keys.length - 1]).toBe("backups/db/mykavo-2026-10-30-core.dump");
+    expect(keys).not.toContain("backups/db/mykavo-2026-11-13-core.dump"); // 7 days back: kept
   });
 });
 

@@ -52,6 +52,14 @@ export const AI_CRAWLER_ALERT_QUEUE = "ai-crawler-alert";
  * waiting for the nightly retention sweep, which drains the same table.
  */
 export const ARTIFACT_PURGE_QUEUE = "artifact-purge";
+/**
+ * R2 storage audit (apps/worker/src/storage-audit.ts): walks the whole
+ * bucket and classifies every object. "measure" stores the daily breakdown
+ * and a dry run of the cleanup (the admin's "Preview cleanup"); "cleanup"
+ * carries the cleanup out, then measures. The nightly retention sweep runs
+ * both itself; this queue is for the admin's on-demand buttons.
+ */
+export const STORAGE_AUDIT_QUEUE = "storage-audit";
 export const SITE_AUDIT_QUEUE = "site-audit";
 /**
  * "Email me a free site audit" from the homepage. Its own queue so an
@@ -136,6 +144,14 @@ export interface GscSyncJob {
 export interface ArtifactPurgeJob {
   /** For logging only - the worker drains the whole table regardless. */
   workspaceId: string;
+}
+
+export type StorageAuditMode = "measure" | "cleanup";
+
+export interface StorageAuditJob {
+  mode: StorageAuditMode;
+  /** Who pressed the button, for the log and the panel. Never used for access. */
+  requestedBy?: string;
 }
 
 export interface PushTestJob {

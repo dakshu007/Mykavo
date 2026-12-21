@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import {
   prisma,
   getAgentRollout,
+  rebaselinePending,
   resumeAutoPaused,
   rolloutAllows,
   trialDaysLeft,
@@ -45,6 +46,10 @@ export default async function DashboardLayout({
   // Back after a month away: websites MyKavo paused for inactivity start
   // again (see plan-sweep.ts in the worker). Never blocks the page.
   await resumeAutoPaused(prisma, workspace.id, ["DORMANT"]).catch(() => []);
+  // Websites whose screenshots were cleared while nobody visited (60 days
+  // inactive on Free): their next scan retakes the baseline, and until it
+  // lands every page says why (storage-audit.ts in the worker).
+  const rebaselining = await rebaselinePending(prisma, workspace.id).catch(() => [] as string[]);
 
   // All memberships power the sidebar workspace switcher (shown when >1).
   // monitoringLive gates the sidebar's "Deeper analysis" group: the audit,
@@ -200,6 +205,14 @@ export default async function DashboardLayout({
             </Dismissible>
           ) : null}
           {emailVerified ? null : <VerifyEmailBanner email={session.user.email} />}
+          {rebaselining.length > 0 ? (
+            <div role="status" className="mb-4 rounded-card border border-line bg-primary-soft px-5 py-3.5 text-[13.5px] leading-6 text-ink">
+              <strong className="font-semibold">Welcome back.</strong> We cleared old screenshots while you were away; a new
+              baseline is being taken for{" "}
+              {rebaselining.length === 1 ? rebaselining[0] : `${rebaselining.length} websites`}. Monitoring compares against
+              it as soon as it is ready, usually within a few minutes.
+            </div>
+          ) : null}
           {plan.trial || showLimit ? (
             <div className="mb-4 max-w-md lg:hidden">{upgradeCard}</div>
           ) : null}

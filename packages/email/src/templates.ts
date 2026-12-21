@@ -2250,8 +2250,10 @@ export function monitoringPausedEmail(
   const heading = fillPlaceholders(pick(copy.heading, d.heading), vars);
   const intro = fillPlaceholders(pick(copy.intro, d.intro), vars);
   const cta = fillPlaceholders(pick(copy.buttonLabel, d.buttonLabel ?? ""), vars);
+  // Day counts: DORMANT_AFTER_DAYS (30) and INACTIVE_CLEAR_DAYS (60) in
+  // @mykavo/shared storage-retention.ts.
   const note =
-    "If MyKavo stays unopened for another 90 days, we keep your approved baselines and clear the older scan history.";
+    "If MyKavo stays unopened for another 30 days, we clear the stored screenshots and older scan history (we email you a week before). Your account, websites and settings stay, and coming back takes a fresh baseline.";
 
   const inner = `
     <h1 style="margin:0 0 14px;font-size:22px;font-weight:600;letter-spacing:-0.01em">${esc(heading)}</h1>
@@ -2269,6 +2271,62 @@ export function monitoringPausedEmail(
     (data.websites.length > 1 ? `${data.websites.map((w) => `- ${w}`).join("\n")}\n\n` : "") +
     `${cta}: ${data.resumeUrl}\n\n${note}`;
   return { subject, html: shell(inner), text };
+}
+
+// ---------- Inactive Free account: history cleared in 7 days ----------
+
+export interface InactiveClearWarningData {
+  name: string;
+  /** Names of the account's websites. */
+  websites: string[];
+  /** Days since anyone opened MyKavo. */
+  daysInactive: number;
+  /** The day screenshots are cleared, already formatted. */
+  clearsOn: string;
+  /** Signing in is all it takes to keep everything. */
+  loginUrl: string;
+  unsubscribeUrl: string;
+}
+
+/**
+ * The one warning before an inactive Free account's stored screenshots and
+ * older history are cleared (apps/worker/src/storage-warning-email.ts).
+ * Sent once per stretch of inactivity, a week ahead, and it carries an
+ * unsubscribe link like the lifecycle emails: somebody who opted out is
+ * simply not warned, and the clear goes ahead on day 60.
+ */
+export function inactiveClearWarningEmail(
+  data: InactiveClearWarningData,
+  copy: EmailCopy = {},
+): { subject: string; html: string; text: string } {
+  const d = DEFAULT_COPY.inactive_clear_warning;
+  const website = data.websites.length === 1 ? data.websites[0]! : `${data.websites.length} websites`;
+  const vars = {
+    firstName: firstNameOf(data.name),
+    website,
+    days: String(data.daysInactive),
+    date: data.clearsOn,
+  };
+  const subject = fillPlaceholders(pick(copy.subject, d.subject), vars);
+  const heading = fillPlaceholders(pick(copy.heading, d.heading), vars);
+  const intro = fillPlaceholders(pick(copy.intro, d.intro), vars);
+  const cta = fillPlaceholders(pick(copy.buttonLabel, d.buttonLabel ?? ""), vars);
+  const kept = [
+    "Kept: your account, websites, monitored pages and settings.",
+    "Cleared: stored screenshots, visual diffs and scan history older than your baseline.",
+    "When you come back: monitoring resumes and a new baseline is taken automatically.",
+  ];
+  const inner = `
+    <h1 style="margin:0 0 14px;font-size:22px;font-weight:600;letter-spacing:-0.01em">${esc(heading)}</h1>
+    ${paragraphs(intro, "margin:0 0 14px;font-size:14px;color:#5c6270")}
+    <ul style="margin:0 0 22px;padding-left:18px;font-size:14px;color:#16181d">
+      ${kept.map((k) => `<li style="margin:0 0 6px">${esc(k)}</li>`).join("")}
+    </ul>
+    ${button(data.loginUrl, cta)}
+  `;
+  const text =
+    `${intro}\n\n` + kept.map((k) => `- ${k}`).join("\n") + `\n\n${cta}: ${data.loginUrl}` + lifecycleTextFooter(data.unsubscribeUrl);
+  return { subject, html: lifecycleShell(inner, data.unsubscribeUrl), text };
 }
 
 // ---------- Pro trial: granted to an existing account ----------

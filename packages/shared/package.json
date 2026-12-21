@@ -18,7 +18,9 @@
     "./campaign": "./src/campaign.ts",
     "./product-events": "./src/product-events.ts",
     "./blog-narration": "./src/blog-narration.ts",
-    "./read-along": "./src/read-along.ts"
+    "./read-along": "./src/read-along.ts",
+    "./storage-retention": "./src/storage-retention.ts",
+    "./storage-cost": "./src/storage-cost.ts"
   },
   "scripts": {
     "test": "vitest run"

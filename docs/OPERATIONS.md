@@ -220,8 +220,10 @@ several megabytes - stay exactly as they are until their snapshot ages out of
 the retention window months later.
 
 **This now happens automatically.** The nightly retention sweep inspects 200
-of the oldest screenshot objects and shrinks any that are over budget, so the
-backlog clears over weeks with no manual step. It is deliberately a small
+screenshot objects, oldest first, picking up where the previous night stopped
+(cursor in app_setting `storage.shrinkCursor`, back to the start once it
+reaches the newest), and shrinks any that are over budget, so the backlog
+clears over weeks with no manual step. It is deliberately a small
 batch: the work rewrites content-addressed objects and repoints database
 rows, which is fine unattended two hundred at a time and is not fine across
 the whole bucket at once.
@@ -271,3 +273,37 @@ SELECT count(*), sum((attempts > 0)::int) AS failing FROM pending_artifact_delet
 
 Rows with `attempts >= 5` are skipped by the drain - they are almost always
 keys whose object is already gone.
+
+---
+
+## R2 storage: audit, cleanup and inactive accounts
+
+The bucket is measured and cleaned every night at the end of the retention
+sweep (`apps/worker/src/storage-audit.ts`; rules and day counts in
+`packages/shared/src/storage-retention.ts`). Admin > All usage > Storage shows
+the result: bytes and objects per category, what the next cleanup removes,
+what is pending, growth, the free-tier forecast and the R2 bill.
+
+**Rules**, each at most 5,000 deletes per run in total, every batch re-checked
+against the database right before it is deleted:
+
+- Superseded baselines: per page the ACTIVE baseline and the newest SUPERSEDED
+  one keep their screenshots; older superseded baselines keep their rows but
+  their screenshot, diff and links file are released.
+- Orphans: screenshots, diffs and links files no row references, once 48 hours old;
+  objects under workspaces that no longer exist.
+- Inactive Free workspaces: sites pause at 30 days without a visit; at 53 days
+  the owner gets one "Log in within 7 days" email (skipped if they opted out);
+  at 60 days (and at least 7 days after that email) every screenshot, diff and
+  older history row goes. Websites, pages, baselines and accounts stay. The
+  first visit back resumes monitoring and the next scan retakes the baseline.
+- Database dumps in R2 beyond `R2_BACKUP_FULL_WEEKS` (4) / `R2_BACKUP_CORE_DAYS` (7).
+
+**Buttons** (platform admins): Preview cleanup walks the bucket and records a
+dry run; Run cleanup now carries it out, with a confirm step. Both go through
+the `storage-audit` queue; a lease in app_setting keeps runs from overlapping.
+
+**Switches** (worker env): `STORAGE_CLEANUP_DRY_RUN=1` reports without
+deleting, `STORAGE_CLEANUP_MAX_DELETES` lowers the cap, `STORAGE_AUDIT_MAX_MINUTES`
+bounds one walk. Daily totals are stored as usage_sample metrics
+`r2_bytes:<category>`, `r2_objects:<category>` and `r2_bytes:total`.

@@ -12,6 +12,8 @@ import {
   SCHEDULER_SWEEP_QUEUE,
   RETENTION_SWEEP_QUEUE,
   ARTIFACT_PURGE_QUEUE,
+  STORAGE_AUDIT_QUEUE,
+  type StorageAuditJob,
   LIGHTHOUSE_AUDIT_QUEUE,
   HEALTH_SWEEP_QUEUE,
   CHANGE_WATCH_QUEUE,
@@ -60,6 +62,7 @@ import { backfillBaselineHistory } from "./scan-history-store";
 import { runIndexNowSubmit } from "./indexnow";
 import { recoverInterruptedAgentJobs, runAgentRetention, runAiAgentJob } from "./keyword-agent";
 import { drainArtifactPurge } from "./purge-artifacts";
+import { runStorageCleanup, runStorageMeasure } from "./storage-audit";
 import { runLighthouseAuditJob } from "./lighthouse-audit";
 import { runHealthSweep } from "./health";
 import { runChangeWatchSweep } from "./change-watch";
@@ -174,7 +177,11 @@ async function main() {
 
   // Retention cleanup (spec §60/§91): a daily sweep deletes expired snapshots,
   // their artifacts, and old change events per each workspace's plan window.
-  await ensureQueue(boss, RETENTION_SWEEP_QUEUE);
+  // Up to 90 minutes: the sweep ends with the R2 storage cleanup and a full
+  // bucket walk (storage-audit.ts), which outgrow pg-boss's 15 minute
+  // default on a large backlog. updateQueue because the queue already exists.
+  await ensureQueue(boss, RETENTION_SWEEP_QUEUE, { expireInSeconds: 90 * 60 });
+  await boss.updateQueue(RETENTION_SWEEP_QUEUE, { expireInSeconds: 90 * 60 }).catch(() => {});
   await boss.work(RETENTION_SWEEP_QUEUE, { batchSize: 1, ...SWEEP_POLL }, async () => {
     await runRetentionSweep();
     // Baselines whose links and scripts are still rows (older snapshots, or
@@ -199,6 +206,18 @@ async function main() {
   await ensureQueue(boss, ARTIFACT_PURGE_QUEUE, { retryLimit: 2 });
   await boss.work(ARTIFACT_PURGE_QUEUE, { batchSize: 1, ...BACKGROUND_POLL }, async () => {
     await drainArtifactPurge();
+  });
+
+  // R2 storage audit on demand: the admin's "Preview cleanup" (measure) and
+  // "Run cleanup now" (cleanup). Nightly runs happen inside the retention
+  // sweep. Never retried: a run that failed is simply pressed again, and a
+  // lease stops two runs from overlapping either way.
+  await ensureQueue(boss, STORAGE_AUDIT_QUEUE, { retryLimit: 0, expireInSeconds: 60 * 60 });
+  await boss.work<StorageAuditJob>(STORAGE_AUDIT_QUEUE, { batchSize: 1, ...BACKGROUND_POLL }, async ([job]) => {
+    if (!job) return;
+    logger.info("storage audit job received", { jobId: job.id, mode: job.data.mode, requestedBy: job.data.requestedBy });
+    if (job.data.mode === "cleanup") await runStorageCleanup("manual");
+    else await runStorageMeasure("manual");
   });
 
   // Site-health sweep: uptime probe + SSL expiry for every ACTIVE website.

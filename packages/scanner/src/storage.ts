@@ -13,8 +13,8 @@
  * else means local disk.
  */
 
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { dirname, join, normalize } from "node:path";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join, normalize, relative, sep } from "node:path";
 
 export interface ArtifactStorage {
   put(key: string, data: Buffer, contentType: string): Promise<void>;
@@ -49,6 +49,35 @@ export interface ArtifactStorage {
    * be read and then redirects the browser to this URL.
    */
   signedUrl?(key: string, expiresSeconds: number): Promise<string>;
+  /**
+   * One page of the bucket's objects, in key order, with sizes and dates.
+   *
+   * Optional: R2 and local disk answer it. Each page is one Class A request
+   * per 1,000 objects on R2, so the full walk is a nightly job (the storage
+   * audit), never something a page view does. Resume a walk with the
+   * `nextToken` of the previous page, or start after a key (`startAfter`)
+   * to pick a time-bounded walk up again the next night.
+   */
+  listPage?(options?: ListPageOptions): Promise<ListPage>;
+}
+
+export interface ListPageOptions {
+  startAfter?: string;
+  continuationToken?: string;
+  /** At most 1,000 (the S3 limit). */
+  maxKeys?: number;
+}
+
+export interface ListedObject {
+  key: string;
+  size: number;
+  lastModified: Date;
+}
+
+export interface ListPage {
+  objects: ListedObject[];
+  more: boolean;
+  nextToken: string | null;
 }
 
 export interface StorageUsage {
@@ -91,6 +120,35 @@ export class LocalDiskStorage implements ArtifactStorage {
     } catch {
       return false;
     }
+  }
+
+  /** Development only: walks the folder each call, which is fine for a laptop's handful of files. */
+  async listPage(options: ListPageOptions = {}): Promise<ListPage> {
+    const maxKeys = Math.min(Math.max(1, options.maxKeys ?? 1000), 1000);
+    const all: ListedObject[] = [];
+    const walk = async (dir: string): Promise<void> => {
+      let entries;
+      try {
+        entries = await readdir(dir, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const entry of entries) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) await walk(path);
+        else if (entry.isFile()) {
+          const info = await stat(path);
+          all.push({ key: relative(this.rootDir, path).split(sep).join("/"), size: info.size, lastModified: info.mtime });
+        }
+      }
+    };
+    await walk(this.rootDir);
+    all.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+    const after = options.continuationToken ?? options.startAfter;
+    const rest = after ? all.filter((o) => o.key > after) : all;
+    const objects = rest.slice(0, maxKeys);
+    const more = rest.length > maxKeys;
+    return { objects, more, nextToken: more ? objects[objects.length - 1]!.key : null };
   }
 }
 
@@ -186,6 +244,47 @@ export function parseListObjectsPage(xml: string): {
     objects,
     more: /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml),
     nextToken: token,
+  };
+}
+
+const XML_ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+
+/** Undo XML escaping in a key: named entities and numeric character references. */
+function decodeXmlText(text: string): string {
+  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, ref: string) => {
+    if (ref[0] === "#") {
+      const code = ref[1] === "x" || ref[1] === "X" ? parseInt(ref.slice(2), 16) : parseInt(ref.slice(1), 10);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+    }
+    return XML_ENTITIES[ref.toLowerCase()] ?? whole;
+  });
+}
+
+/**
+ * One ListObjectsV2 page as objects (key, size, date), for the storage audit.
+ *
+ * Same regex approach as parseListObjectsPage, one <Contents> block at a
+ * time. Keys are only ever compared and passed back to DELETE, never
+ * interpreted, so decoding the five XML entities is all they need. An entry
+ * missing a field is skipped rather than guessed.
+ */
+export function parseListObjectsEntries(xml: string): ListPage {
+  const objects: ListedObject[] = [];
+  for (const block of xml.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+    const body = block[1] ?? "";
+    const key = /<Key>([\s\S]*?)<\/Key>/.exec(body)?.[1];
+    const size = /<Size>(\d+)<\/Size>/.exec(body)?.[1];
+    const modified = /<LastModified>([^<]+)<\/LastModified>/.exec(body)?.[1];
+    if (key === undefined || size === undefined || modified === undefined) continue;
+    const lastModified = new Date(modified);
+    if (Number.isNaN(lastModified.getTime())) continue;
+    objects.push({ key: decodeXmlText(key), size: Number(size), lastModified });
+  }
+  const next = /<NextContinuationToken>([^<]*)<\/NextContinuationToken>/.exec(xml);
+  return {
+    objects,
+    more: /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml),
+    nextToken: next && next[1]!.length > 0 ? decodeXmlText(next[1]!) : null,
   };
 }
 
@@ -293,6 +392,22 @@ export class R2Storage implements ArtifactStorage {
     // Anything else (throttling, a blip) is answered as "not stored", which
     // costs one redundant upload rather than losing a screenshot.
     return false;
+  }
+
+  async listPage(options: ListPageOptions = {}): Promise<ListPage> {
+    const client = await this.client();
+    const url = new URL(`https://${this.config.accountId}.r2.cloudflarestorage.com/${this.config.bucket}`);
+    url.searchParams.set("list-type", "2");
+    url.searchParams.set("max-keys", String(Math.min(Math.max(1, options.maxKeys ?? 1000), 1000)));
+    if (options.continuationToken) url.searchParams.set("continuation-token", options.continuationToken);
+    else if (options.startAfter) url.searchParams.set("start-after", options.startAfter);
+    const res = await client.fetch(url.toString(), { method: "GET" });
+    if (!res.ok) {
+      throw new Error(`R2 list failed: ${res.status} ${await res.text()}`);
+    }
+    // Truncated with no token is a protocol contradiction; the caller treats
+    // it as a walk that could not finish rather than looping forever.
+    return parseListObjectsEntries(await res.text());
   }
 
   /**

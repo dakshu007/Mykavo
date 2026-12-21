@@ -1,6 +1,7 @@
 /**
  * Emails about the plan: "we added a Pro trial", "3 days left of your Pro trial", "your trial has
- * ended" and "we paused monitoring". The state changes behind them happen in
+ * ended", "we paused monitoring" and (storage-warning-email.ts) "log in within 7 days to keep
+ * your monitoring history". The state changes behind them happen in
  * plan-sweep.ts regardless of email; these only tell people, once each, on
  * the ACTIVATION share of the email budget (they are about the person's own
  * account, so no unsubscribe link). Each switch lives in Admin > Automations.
@@ -16,6 +17,7 @@ import { sendAutomatedEmail } from "./automation-send";
 import type { Automations } from "./automation-settings";
 import { logger } from "./logger";
 import { resolveEmailConfig } from "./notify";
+import { sendInactiveClearWarnings } from "./storage-warning-email";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const GAP_MS = 700;
@@ -295,7 +297,7 @@ async function sendPausedNotices(budget: number, a: Automations, now: Date): Pro
   return sent;
 }
 
-/** All four, sharing one budget. Returns emails sent. */
+/** All five (the last is the inactive-account warning), sharing one budget. Returns emails sent. */
 export async function sendPlanEmails(budget: number, a: Automations): Promise<number> {
   if (budget <= 0) return 0;
   const now = new Date();
@@ -304,6 +306,7 @@ export async function sendPlanEmails(budget: number, a: Automations): Promise<nu
     sent += await sendTrialReminders(budget - sent, a, now);
     sent += await sendTrialEnded(budget - sent, a, now);
     sent += await sendPausedNotices(budget - sent, a, now);
+    sent += await sendInactiveClearWarnings(budget - sent, a, now);
     return sent;
   } catch (err) {
     if (isMissingTableError(err)) return 0; // trial/auto-pause migration not applied yet

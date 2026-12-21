@@ -7,7 +7,8 @@
  *      only, and compare key table row counts with the live database. A
  *      backup that has never been restored is a hope, not a backup.
  *   3. Copy the dump to R2 (every night), so losing the server does not
- *      lose the backups with it.
+ *      lose the backups with it. R2 keeps 4 weeks of full dumps and 7 days
+ *      of core dumps by default (R2_BACKUP_FULL_WEEKS, R2_BACKUP_CORE_DAYS).
  *   4. Prune old dumps (local and R2).
  *
  * Any failure emails ALERT_EMAILS / ADMIN_EMAILS. Monitoring never depends on
@@ -33,6 +34,7 @@ import {
   localBackupsToPrune,
   pgDumpArgs,
   r2BackupKeysToPrune,
+  r2BackupRetentionFromEnv,
   r2CoreBackupKeysToPrune,
   toLibpqUrl,
 } from "@mykavo/shared";
@@ -195,7 +197,11 @@ async function copyToR2(file: string, fileName: string, now: Date): Promise<bool
   if (process.env.ARTIFACT_STORE !== "r2") return false;
   const storage = getDefaultStorage();
   await storage.put(backupR2Key(fileName), await readFile(file), "application/octet-stream");
-  for (const key of [...r2BackupKeysToPrune(now), ...r2CoreBackupKeysToPrune(now)]) {
+  // R2_BACKUP_FULL_WEEKS (default 4) / R2_BACKUP_CORE_DAYS (default 7). The
+  // nightly storage cleanup also deletes any dump beyond these windows that
+  // it finds in the bucket, so a missed night leaves nothing behind for good.
+  const keep = r2BackupRetentionFromEnv(process.env);
+  for (const key of [...r2BackupKeysToPrune(now, keep.fullWeeks), ...r2CoreBackupKeysToPrune(now, keep.coreDays)]) {
     await storage.delete(key).catch(() => {});
   }
   return true;

@@ -38,7 +38,7 @@ import {
   type ChangeCategory,
 } from "@mykavo/comparison-engine";
 import { diffKey, normalizeUrl, parseFingerprint } from "@mykavo/shared";
-import { getDefaultStorage, type ArtifactStorage } from "@mykavo/scanner";
+import { compressDiffPng, getDefaultStorage, type ArtifactStorage } from "@mykavo/scanner";
 import { loadSnapshotHistory } from "./scan-history-store";
 import { logger } from "./logger";
 import { loadSnapshotText, saveSnapshotText } from "./text-store";
@@ -406,7 +406,9 @@ export async function runComparisonForScan(
                   scanId,
                   monitoredPageId: snapshot.monitoredPageId,
                 });
-                await storage.put(key, visual.diffPng, "image/png");
+                // Palette PNG at display width: same key and type, a
+                // fraction of the bytes (compressDiffPng in @mykavo/scanner).
+                await storage.put(key, await compressDiffPng(visual.diffPng), "image/png");
                 changes.push({
                   ...scored,
                   metadata: {

@@ -21,12 +21,13 @@ import {
   getWorkspaceEntitlement,
   autoPauseWebsites,
   resumeAutoPaused,
-  DORMANT_AFTER_DAYS,
+  workspaceLastActiveAt,
   isMissingTableError,
   platformAdminEmails,
   type Entitlement,
 } from "@mykavo/database";
 import {
+  DORMANT_AFTER_DAYS,
   pulledForwardNextScan,
   scanFrequencyForTier,
   toPlanTier,
@@ -240,24 +241,6 @@ async function endExpiredTrials(now: Date): Promise<number> {
   return pausedTotal;
 }
 
-/** Latest sign of life from any member: app or plugin activity, or a session in use. */
-async function lastActiveAt(workspaceId: string): Promise<Date | null> {
-  const members = await prisma.workspaceMember.findMany({ where: { workspaceId }, select: { userId: true } });
-  const userIds = members.map((m) => m.userId);
-  if (userIds.length === 0) return null;
-  const [activity, session] = await Promise.all([
-    prisma.userActivityDay
-      .aggregate({ where: { userId: { in: userIds } }, _max: { lastAt: true } })
-      .catch((err: unknown) => {
-        if (isMissingTableError(err)) return { _max: { lastAt: null } };
-        throw err;
-      }),
-    prisma.session.aggregate({ where: { userId: { in: userIds } }, _max: { updatedAt: true } }),
-  ]);
-  const times = [activity._max.lastAt, session._max.updatedAt].filter((t): t is Date => t instanceof Date);
-  return times.length ? new Date(Math.max(...times.map((t) => t.getTime()))) : null;
-}
-
 async function pauseDormantWorkspaces(now: Date): Promise<number> {
   const cutoff = new Date(now.getTime() - DORMANT_AFTER_DAYS * DAY_MS);
   const candidates = await prisma.website.findMany({
@@ -270,7 +253,7 @@ async function pauseDormantWorkspaces(now: Date): Promise<number> {
   for (const { workspaceId } of candidates) {
     const ent = await getWorkspaceEntitlement(prisma, workspaceId);
     if (ent && ent.planId !== "free") continue; // paying and trial workspaces are never paused
-    const last = await lastActiveAt(workspaceId);
+    const last = await workspaceLastActiveAt(prisma, workspaceId);
     if (last && last > cutoff) continue;
     const websites = await prisma.website.findMany({
       where: { workspaceId, status: { in: ["ACTIVE", "ERROR"] } },

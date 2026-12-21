@@ -193,6 +193,9 @@ export async function buildAutomationData(
     case "trial_started":
       // Sent by plan-sweep.ts, which knows the trial and the paused websites.
       return null;
+    case "inactive_clear_warning":
+      // Sent by storage-warning-email.ts, which knows the inactive days.
+      return null;
   }
 }
 
