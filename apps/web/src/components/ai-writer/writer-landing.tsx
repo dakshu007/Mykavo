@@ -48,7 +48,7 @@ function slugOf(path: string): string {
   return path.replace(/^\/+/, "").replace(/\//g, "-").slice(0, 40) || "home";
 }
 
-const AGENT_PLANS = (["free", "starter", "pro", "agency"] as const).map((id) => {
+const AGENT_PLANS = (["free", "pro", "agency"] as const).map((id) => {
   const plan = plans.find((p) => p.id === id);
   return { id, name: plan?.name ?? id, price: plan?.priceMonthlyUsd ?? 0, ...AGENT_LIMITS[id] };
 });
@@ -329,7 +329,7 @@ export function WriterLanding({ page }: { page: WriterPage }) {
               Compare every plan <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid gap-4 md:grid-cols-3">
             {AGENT_PLANS.map((p) => (
               <div
                 key={p.id}

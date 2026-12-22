@@ -1,4 +1,5 @@
 import type { WriterPage } from "./types";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
 /**
  * AI Writer cluster, batch C: the WordPress page and two honest comparison
@@ -177,7 +178,7 @@ export const pagesC: WriterPage[] = [
     primaryKeyword: "jasper alternative",
     metaTitle: "Jasper Alternative for SEO Blog Posts: MyKavo vs Jasper",
     metaDescription:
-      "Looking for a Jasper alternative? MyKavo writes SEO blog posts from your own Search Console data, with a free plan and paid plans from $7 a month.",
+      `Looking for a Jasper alternative? MyKavo writes SEO blog posts from your own Search Console data, with a free plan and paid plans from ${PRO_PRICE} a month.`,
     keywords: [
       "jasper alternative",
       "jasper ai alternative",
@@ -195,11 +196,11 @@ export const pagesC: WriterPage[] = [
       outline: "FIT",
       accent: "for blog posts that rank.",
       lede: "Jasper is a strong platform for marketing teams. If the job is SEO blog posts for your own site, MyKavo starts from your search data and costs less.",
-      chips: ["Free plan, no card", "Paid plans from $7 a month", "Keywords from your Search Console"],
+      chips: ["Free plan, no card", `Paid plans from ${PRO_PRICE} a month`, "Keywords from your Search Console"],
       cta: "Try MyKavo free",
     },
     capsule:
-      "A good Jasper alternative depends on the job. For marketing teams that need one brand voice across many content types, Jasper is hard to beat. For SEO blog posts on your own site, MyKavo is a focused alternative: it finds what to write from your Search Console data and today's results, writes the full post, and has a free plan, with paid plans from $7 a month.",
+      `A good Jasper alternative depends on the job. For marketing teams that need one brand voice across many content types, Jasper is hard to beat. For SEO blog posts on your own site, MyKavo is a focused alternative: it finds what to write from your Search Console data and today's results, writes the full post, and has a free plan, with paid plans from ${PRO_PRICE} a month.`,
     widget: {
       kind: "anatomy",
       title: "What one MyKavo post includes",
@@ -235,7 +236,7 @@ export const pagesC: WriterPage[] = [
         title: "What you pay for a steady blog.",
         body: [
           "Jasper Pro is $59 per seat per month billed yearly, or $69 billed monthly, for one seat. Business is custom pricing. There is a 7-day free trial of Pro and no free plan. Those prices buy a broad marketing platform, which is worth it if you use all of it.",
-          "MyKavo's free plan includes one keyword report and one post a month and never expires. Starter is $7 a month for 3 posts, Pro is $20 for 10 posts with up to 3 team members, and Agency is $79 for 40 posts across 30 websites. Billing is monthly and you can cancel anytime. Every plan also includes MyKavo's website monitoring.",
+          `MyKavo's free plan includes one keyword report and one post a month and never expires. Pro is ${PRO_PRICE} a month for 10 posts with up to 3 team members, and Agency is ${AGENCY_PRICE} for 40 posts across 30 websites. Billing is monthly and you can cancel anytime. Every plan also includes MyKavo's website monitoring.`,
         ],
         links: [{ label: "Compare MyKavo plans", href: "/pricing" }],
       },
@@ -270,12 +271,12 @@ export const pagesC: WriterPage[] = [
       rows: [
         { label: "Built for", mykavo: "SEO blog posts for your own site", other: "Marketing teams writing many content types" },
         { label: "Free plan", mykavo: "Yes: 1 keyword report + 1 post a month, no card", other: "No, 7-day free trial of Pro" },
-        { label: "Entry paid price", mykavo: "$7 a month (Starter)", other: "$59 per seat a month yearly, or $69 monthly (Pro)" },
+        { label: "Entry paid price", mykavo: `${PRO_PRICE} a month (Pro)`, other: "$59 per seat a month yearly, or $69 monthly (Pro)" },
         { label: "Keywords from your Search Console", mykavo: "Yes, including positions 8 to 20", other: "Not listed on its pricing page" },
         { label: "Brand voice controls", mykavo: "A business profile you confirm once", other: "2 Brand Voices, 5 Knowledge assets, 3 Audiences on Pro" },
         { label: "Seats", mykavo: "Up to 3 team members on Pro, 15 on Agency", other: "1 seat on Pro, priced per seat" },
         { label: "Content types", mykavo: "Blog posts only", other: "Many, with Canvas and agents" },
-        { label: "Top tier", mykavo: "Agency $79: 30 websites, white-label client reports", other: "Business: custom pricing, adds Jasper Grid" },
+        { label: "Top tier", mykavo: `Agency ${AGENCY_PRICE}: 30 websites, white-label client reports`, other: "Business: custom pricing, adds Jasper Grid" },
       ],
       note: "Jasper wins if you need one brand voice across ads, emails, landing pages and social content for a marketing team. MyKavo wins if you need SEO blog posts built from your own search data, for less.",
     },
@@ -286,7 +287,7 @@ export const pagesC: WriterPage[] = [
       },
       {
         q: "Is there a cheaper alternative to Jasper?",
-        a: "For blog posts, yes. MyKavo has a free plan with one post a month, and paid plans of $7, $20 and $79 a month. Jasper Pro is $59 per seat per month billed yearly or $69 billed monthly, and it has no free plan.",
+        a: `For blog posts, yes. MyKavo has a free plan with one post a month, and paid plans of ${PRO_PRICE} and ${AGENCY_PRICE} a month. Jasper Pro is $59 per seat per month billed yearly or $69 billed monthly, and it has no free plan.`,
       },
       {
         q: "Does Jasper have a free plan?",
@@ -329,7 +330,7 @@ export const pagesC: WriterPage[] = [
     primaryKeyword: "surfer seo alternative",
     metaTitle: "Surfer SEO Alternative That Writes the Post: MyKavo vs Surfer",
     metaDescription:
-      "A Surfer SEO alternative that finds topics in your own Search Console data and writes the full post. MyKavo has a free plan and paid plans from $7 a month.",
+      `A Surfer SEO alternative that finds topics in your own Search Console data and writes the full post. MyKavo has a free plan and paid plans from ${PRO_PRICE} a month.`,
     keywords: [
       "surfer seo alternative",
       "surfer alternative",
@@ -348,11 +349,11 @@ export const pagesC: WriterPage[] = [
       outline: "SMART",
       accent: "if the blank page is the problem.",
       lede: "Surfer is excellent at scoring and optimizing content. MyKavo starts one step earlier: it finds what to write from your own search data, then writes the whole post.",
-      chips: ["Free plan, no card", "$7 to $79 a month", "Topics from your Search Console"],
+      chips: ["Free plan, no card", `${PRO_PRICE} or ${AGENCY_PRICE} a month`, "Topics from your Search Console"],
       cta: "Try MyKavo free",
     },
     capsule:
-      "A good Surfer SEO alternative depends on what slows you down. If you want a Content Editor that scores drafts and tracks AI search visibility, Surfer is the stronger tool. If you want to find what to write from your own Search Console data and get the full post written, MyKavo is a focused alternative, with a free plan and paid plans from $7 to $79 a month.",
+      `A good Surfer SEO alternative depends on what slows you down. If you want a Content Editor that scores drafts and tracks AI search visibility, Surfer is the stronger tool. If you want to find what to write from your own Search Console data and get the full post written, MyKavo is a focused alternative, with a free plan and paid plans at ${PRO_PRICE} and ${AGENCY_PRICE} a month.`,
     widget: {
       kind: "grader",
       title: "Check a post before you publish it",
@@ -388,7 +389,7 @@ export const pagesC: WriterPage[] = [
         title: "Priced for a blog, not a content operation.",
         body: [
           "Surfer's plans are billed yearly: Discovery is $49 a month for 120 documents, Standard is $99 a month for 360 documents with WordPress and Google Docs and AI prompt tracking, Pro is $182, Peace of Mind is $299 and Enterprise is custom. Surfer also offers a Start for Free option.",
-          "MyKavo bills monthly and you can cancel anytime. Free is $0 for one keyword report and one post a month. Starter is $7 for 3 posts, Pro is $20 for 10 posts, and Agency is $79 for 40 posts across 30 websites. If you publish a few strong posts a month, that is a much smaller bill.",
+          `MyKavo bills monthly and you can cancel anytime. Free is $0 for one keyword report and one post a month. Pro is ${PRO_PRICE} for 10 posts, and Agency is ${AGENCY_PRICE} for 40 posts across 30 websites. If you publish a few strong posts a month, that is a much smaller bill.`,
         ],
         links: [{ label: "Compare MyKavo plans", href: "/pricing" }],
       },
@@ -422,15 +423,15 @@ export const pagesC: WriterPage[] = [
       columns: ["MyKavo", "Surfer"],
       rows: [
         { label: "Main job", mykavo: "Find what to write, then write the full post", other: "Optimize content with Content Editor scoring" },
-        { label: "Allowance", mykavo: "3 to 40 posts a month on paid plans", other: "120 documents (Discovery), 360 (Standard)" },
+        { label: "Allowance", mykavo: "10 to 40 posts a month on paid plans", other: "120 documents (Discovery), 360 (Standard)" },
         { label: "Content score editor", mykavo: "No", other: "Yes, its core strength" },
         { label: "AI search visibility tracking", mykavo: "No", other: "Yes" },
         { label: "Free option", mykavo: "Free plan: 1 report + 1 post a month, no card", other: "Start for Free offered" },
-        { label: "Entry paid price", mykavo: "$7 a month, billed monthly", other: "$49 a month, billed yearly (Discovery)" },
+        { label: "Entry paid price", mykavo: `${PRO_PRICE} a month, billed monthly (Pro)`, other: "$49 a month, billed yearly (Discovery)" },
         { label: "SEO package per post", mykavo: "Title, slug, meta, FAQ, JSON-LD, review notes", other: "Optimization guidance in the editor" },
         { label: "WordPress", mykavo: "Free plugin saves drafts, all plans", other: "Included from Standard ($99 a month)" },
       ],
-      note: "Surfer wins if you want a content-score editor and AI search visibility tracking. MyKavo wins if you want topics from your own search data and the whole post written, from $7 a month with a free plan.",
+      note: `Surfer wins if you want a content-score editor and AI search visibility tracking. MyKavo wins if you want topics from your own search data and the whole post written, with a free plan and paid plans from ${PRO_PRICE} a month.`,
     },
     faqs: [
       {
@@ -439,7 +440,7 @@ export const pagesC: WriterPage[] = [
       },
       {
         q: "Is there a cheaper alternative to Surfer SEO?",
-        a: "For blog posts, yes. MyKavo's paid plans are $7, $20 and $79 a month, billed monthly, plus a free plan. Surfer's plans start at $49 a month billed yearly for Discovery.",
+        a: `For blog posts, yes. MyKavo's paid plans are ${PRO_PRICE} and ${AGENCY_PRICE} a month, billed monthly, plus a free plan. Surfer's plans start at $49 a month billed yearly for Discovery.`,
       },
       {
         q: "Does MyKavo have a content score like Surfer?",

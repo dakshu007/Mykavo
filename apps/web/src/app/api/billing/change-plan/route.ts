@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getApiContext, requireRole } from "@/lib/api-auth";
 import { getWorkspaceSubscription } from "@/lib/billing/subscription";
-import { PAID_PLAN_ORDER, productIdForPlan, type PaidPlan } from "@/lib/billing/config";
+import { PAID_PLAN_ORDER, PLANS_ON_SALE, productIdForPlan, type PaidPlan, type SalePlan } from "@/lib/billing/config";
 import { changeSubscriptionPlan, dodoApiConfigured } from "@/lib/billing/dodo-api";
 import { logger } from "@/lib/logger";
 
-const bodySchema = z.object({ plan: z.enum(["starter", "pro", "agency"]) });
+const bodySchema = z.object({ plan: z.enum(PLANS_ON_SALE) });
 
 /**
- * Move a paying workspace between Starter, Pro and Agency on its EXISTING Dodo
+ * Move a paying workspace to Pro or Agency on its EXISTING Dodo
  * subscription. Upgrades apply now with a prorated charge; downgrades wait
  * for the next billing date. Nothing is written here: the entitlement
  * changes only when Dodo's verified subscription.plan_changed webhook
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const denied = requireRole(ctx, "OWNER");
   if (denied) return denied;
 
-  let target: PaidPlan;
+  let target: SalePlan;
   try {
     target = bodySchema.parse(await request.json()).plan;
   } catch {

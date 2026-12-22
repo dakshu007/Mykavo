@@ -36,6 +36,7 @@ export async function POST(request: Request) {
     runRounds({
       conversationId: conversation.id,
       workspaceId: viewer.workspaceId,
+      userId: viewer.userId,
       plan: viewer.planId,
       model: conversation.model,
       emit,

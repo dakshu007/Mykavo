@@ -126,7 +126,7 @@ final class MyKavo_Health {
 
 	/**
 	 * Known security issues in installed plugins, as MyKavo reports them:
-	 * on every plan a count; from Starter the details and the fixed version.
+	 * on every plan a count; on paid plans the details and the fixed version.
 	 *
 	 * @param mixed $raw The vulnerabilities part of the answer.
 	 * @return array{count:int,items:array|null}

@@ -1,4 +1,6 @@
+import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import type { SupportArticle } from "./types";
+import { AGENCY_PRICE, AGENCY_YEARLY_PRICE, PRO_PRICE, PRO_YEARLY_PRICE } from "@/config/prices";
 
 export const ARTICLES: SupportArticle[] = [
   {
@@ -34,7 +36,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["pricing", "price", "cost", "plans", "tiers", "fee"],
     answer:
-      "MyKavo has four plans, all billed monthly in US dollars:\n\n- **Free** - $0: 1 website, 5 monitored pages, weekly scans, 30-day history.\n- **Starter** - $7/month: 2 websites, 10 monitored pages each, daily scans, 90-day history, every monitoring feature, 1 user.\n- **Pro** - $20/month: 8 websites, 15 monitored pages each, daily scans, 1-year history, up to 3 team members.\n- **Agency** - $79/month: 30 websites, 25 monitored pages each, daily scans, 1-year history, white-label client reports, up to 15 team members.\n\nEvery new account starts on the **Free plan**, no card needed. There is no free trial of Pro, and every paid plan can be started at any time.\n\nEmail alerts, the WordPress plugin and the **AI Keywords & Blog Writer** are included on every plan, from 1 keyword report and 1 blog post a month on Free to 30 reports and 40 posts on Agency. See the full side-by-side comparison on the [pricing page](/pricing).",
+      `MyKavo has three plans, priced in US dollars:\n\n- **Free** - $0: 1 website, 5 monitored pages, weekly scans, 30-day history.\n- **Pro** - ${PRO_PRICE}/month: 8 websites, 15 monitored pages each, daily scans, 1-year history, up to 3 team members.\n- **Agency** - ${AGENCY_PRICE}/month: 30 websites, 25 monitored pages each, daily scans, 1-year history, white-label client reports, up to 15 team members.\n\nEvery new account starts on the **Free plan**, no card needed. There is no free trial of Pro, and either paid plan can be started at any time. Paying yearly gives you 12 months for the price of 10.\n\nEmail alerts, the WordPress plugin and the **AI Keywords & Blog Writer** are included on every plan, from 1 keyword report and 1 blog post a month on Free to 30 reports and 40 posts on Agency. See the full side-by-side comparison on the [pricing page](/pricing).`,
     related: ["billing-pro-plan", "billing-pro-trial", "billing-agency-plan", "billing-free-plan", "ai-keywords-allowances"],
     evalQuestions: [
       "what do your tiers run me each month",
@@ -59,7 +61,7 @@ export const ARTICLES: SupportArticle[] = [
       "ran out of blog posts",
       "no keyword reports left",
       "more blog posts per month",
-      "ai keywords starter plan",
+      "ai keywords on paid plans",
       "ai keywords pro plan",
       "ai keywords agency plan",
       "why only 10 keywords shown",
@@ -71,7 +73,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["quota",  "allowance",  "reports",  "posts",  "refill",  "reset",  "blog writer"],
     answer:
-      "Every plan includes the AI Keywords & Blog Writer, with a monthly allowance:\n\n- **Free** - 1 keyword report and 1 blog post a month, top 10 keywords shown per report\n- **Starter** - 2 reports and 3 posts a month, all keywords shown\n- **Pro** - 8 reports and 10 posts a month\n- **Agency** - 30 reports and 40 posts a month\n\nAllowances refill monthly: on your billing date on paid plans, and on your signup date on Free. Each post also includes one free rewrite.\n\nNeed more? Upgrade from [Billing](/dashboard/billing). All plans are on the [pricing page](/pricing).",
+      "Every plan includes the AI Keywords & Blog Writer, with a monthly allowance:\n\n- **Free** - 1 keyword report and 1 blog post a month, top 10 keywords shown per report\n- **Pro** - 8 reports and 10 posts a month, all keywords shown\n- **Agency** - 30 reports and 40 posts a month, all keywords shown\n\nAllowances refill monthly: on your billing date on paid plans, and on your signup date on Free. Each post also includes one free rewrite.\n\nNeed more? Upgrade from [Billing](/dashboard/billing). All plans are on the [pricing page](/pricing).",
     related: ["ai-keywords-what-is",  "billing-plans-prices",  "billing-upgrade"],
     evalQuestions: [
       "how many articles can i generate a month on the cheapest paid tier",
@@ -146,17 +148,17 @@ export const ARTICLES: SupportArticle[] = [
       "pro history how long",
       "what unlocks when i go pro",
       "pro plan details",
-      "what i get for 20 dollars",
+      `what i get for ${PLAN_PRICES_USD.pro} dollars`,
       "does pro include site audit",
       "pro limits",
       "benefit of paid plan over free",
     ],
     keywords: ["pro", "upgrade", "features", "benefits"],
     answer:
-      "**Pro** is $20/month and is built for freelancers and small teams. It includes:\n\n- 8 websites with 15 monitored pages each\n- Daily scans, plus manual scans (20 a day)\n- Post-deploy checks\n- WordPress Safe Updates - a check after every update\n- Conversion element monitoring (buttons, forms, CTAs)\n- 1-year history\n- Site audits of up to 1,500 pages per crawl\n- Up to 3 team members\n- Email alerts\n\nCompared with Free, that means 8 times the websites, daily instead of weekly scans and a full year of history. There is no free trial of Pro, but you can cancel any time. Upgrade from [Billing](/dashboard/billing).",
+      `**Pro** is ${PRO_PRICE}/month and is built for freelancers and small teams. It includes:\n\n- 8 websites with 15 monitored pages each\n- Daily scans, plus manual scans (20 a day)\n- Post-deploy checks\n- WordPress Safe Updates - a check after every update\n- Conversion element monitoring (buttons, forms, CTAs)\n- 1-year history\n- Site audits of up to 1,500 pages per crawl\n- Up to 3 team members\n- Email alerts\n\nCompared with Free, that means 8 times the websites, daily instead of weekly scans and a full year of history. There is no free trial of Pro, but you can cancel any time. Upgrade from [Billing](/dashboard/billing).`,
     related: ["billing-agency-plan", "billing-upgrade", "billing-pro-trial"],
     evalQuestions: [
-      "what's included for twenty bucks a month",
+      `what's included for ${PLAN_PRICES_USD.pro} bucks a month`,
       "tell me the perks of the middle tier",
       "if i move off free what features do i gain",
     ],
@@ -175,7 +177,7 @@ export const ARTICLES: SupportArticle[] = [
       "do i need agency for client reports",
       "how many websites on agency",
       "agency team members limit",
-      "is agency worth 79",
+      `is agency worth ${PLAN_PRICES_USD.agency}`,
       "plan for agencies with many clients",
       "can i put my own logo on reports",
       "branded client reports",
@@ -190,7 +192,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["agency", "white-label", "branding", "clients", "reports"],
     answer:
-      "**Agency** is $79/month and is made for teams running client websites. On top of everything in Pro, you get:\n\n- 30 websites with 25 monitored pages each\n- White-label client reports with your name, logo and accent color\n- Automatic client report emails\n- Manual scans (100 a day)\n- Site audits of up to 2,000 pages per crawl\n- Up to 15 team members\n\nPro fits up to 8 websites. If you manage client sites and want reports under your own brand, Agency is the one. Compare both on the [pricing page](/pricing).",
+      `**Agency** is ${AGENCY_PRICE}/month and is made for teams running client websites. On top of everything in Pro, you get:\n\n- 30 websites with 25 monitored pages each\n- White-label client reports with your name, logo and accent color\n- Automatic client report emails\n- Manual scans (100 a day)\n- Site audits of up to 2,000 pages per crawl\n- Up to 15 team members\n\nPro fits up to 8 websites. If you manage client sites and want reports under your own brand, Agency is the one. Compare both on the [pricing page](/pricing).`,
     related: ["billing-pro-plan", "billing-pro-to-agency", "billing-plans-prices"],
     evalQuestions: [
       "which tier lets me send reports with my agency branding",
@@ -372,7 +374,7 @@ export const ARTICLES: SupportArticle[] = [
     related: ["billing-pro-plan", "billing-agency-plan", "billing-owner-only"],
     evalQuestions: [
       "where's the button to start paying",
-      "i'd like to buy the $20 plan, steps?",
+      `i'd like to buy the ${PRO_PRICE} plan, steps?`,
       "just paid and dashboard still says free plan",
     ],
   },
@@ -386,7 +388,7 @@ export const ARTICLES: SupportArticle[] = [
       "switch pro to agency",
       "proration",
       "prorated charge",
-      "will i pay full 79 when upgrading from pro",
+      `will i pay full ${PLAN_PRICES_USD.agency} when upgrading from pro`,
       "do i pay twice if i upgrade mid month",
       "pro to agency cost difference",
       "change plan to agency",
@@ -405,7 +407,7 @@ export const ARTICLES: SupportArticle[] = [
       "On Pro, open [Billing](/dashboard/billing) and click **Upgrade to Agency**. The change applies straight away and you pay only the prorated difference for the rest of the current billing period. It changes your existing subscription, so you never end up with two.\n\nIf that charge doesn't go through, you simply stay on Pro.\n\nIf your subscription is set to cancel, you'll need to resume it from **Manage billing** before you can upgrade. Paying through Shopify? Upgrade from the MyKavo app in your Shopify admin instead.",
     related: ["billing-agency-plan", "billing-agency-to-pro", "billing-shopify"],
     evalQuestions: [
-      "going from 20 to 79 mid-cycle, what will i be billed",
+      `going from ${PLAN_PRICES_USD.pro} to ${PLAN_PRICES_USD.agency} mid-cycle, what will i be billed`,
       "how to bump my pro subscription up a tier",
       "do i get credit for the pro days i already paid when moving up",
     ],
@@ -434,10 +436,10 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["downgrade", "switch", "cheaper", "lower"],
     answer:
-      "On Agency, open [Billing](/dashboard/billing) and click **Switch to Pro**, then confirm.\n\nThe switch happens at the end of the billing period you've already paid for, so you keep every Agency feature until then. After that you're billed $20/month for Pro.\n\nKeep in mind that Pro covers up to 8 websites with 15 pages each and doesn't include white-label client reports. If you'd rather go all the way back to Free, cancel your subscription instead.",
+      `On Agency, open [Billing](/dashboard/billing) and click **Switch to Pro**, then confirm.\n\nThe switch happens at the end of the billing period you've already paid for, so you keep every Agency feature until then. After that you're billed ${PRO_PRICE}/month for Pro.\n\nKeep in mind that Pro covers up to 8 websites with 15 pages each and doesn't include white-label client reports. If you'd rather go all the way back to Free, cancel your subscription instead.`,
     related: ["billing-cancel", "billing-pro-to-agency", "billing-after-downgrade"],
     evalQuestions: [
-      "i want to pay 20 instead of 79 now",
+      `i want to pay ${PLAN_PRICES_USD.pro} instead of ${PLAN_PRICES_USD.agency} now`,
       "is moving down from the agency tier immediate",
       "how can i go one plan lower",
     ],
@@ -675,7 +677,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["currency", "usd", "dollars", "dodo", "processor", "secure"],
     answer:
-      "All MyKavo prices are in US dollars, and you're charged in USD: $20/month for Pro and $79/month for Agency.\n\nPayments are processed by **Dodo Payments**, our merchant of record. That's why the checkout and billing portal are run by Dodo. Your card number goes straight to Dodo Payments and never touches MyKavo's servers, so we never see or store your card details.\n\nThere are no separate local-currency prices. Questions about a specific charge? Email [support@mykavo.app](mailto:support@mykavo.app).",
+      `All MyKavo prices are in US dollars, and you're charged in USD: ${PRO_PRICE}/month for Pro and ${AGENCY_PRICE}/month for Agency.\n\nPayments are processed by **Dodo Payments**, our merchant of record. That's why the checkout and billing portal are run by Dodo. Your card number goes straight to Dodo Payments and never touches MyKavo's servers, so we never see or store your card details.\n\nThere are no separate local-currency prices. Questions about a specific charge? Email [support@mykavo.app](mailto:support@mykavo.app).`,
     related: ["billing-manage-payment", "billing-india-autopay", "billing-plans-prices"],
     evalQuestions: [
       "am i billed in dollars or my own money",
@@ -706,7 +708,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["annual", "yearly", "year", "lifetime"],
     answer:
-      "Right now every paid plan is billed monthly: $20/month for Pro and $79/month for Agency. You can cancel any time from [Billing](/dashboard/billing), and you keep your plan until the end of the period you've paid for.\n\nAnnual plans with a discount are on the roadmap, but they aren't available yet. There's no lifetime or one-time payment option.\n\nIf annual billing matters to you, email [support@mykavo.app](mailto:support@mykavo.app). Hearing that helps shape what gets built next.",
+      `Yes. Pay yearly and you get 12 months for the price of 10: ${PRO_YEARLY_PRICE} a year for Pro and ${AGENCY_YEARLY_PRICE} a year for Agency. Monthly billing is ${PRO_PRICE}/month for Pro and ${AGENCY_PRICE}/month for Agency.\n\nTo pay yearly, open [Billing](/dashboard/billing), switch the plans to **Yearly** and upgrade. You can cancel any time, and you keep your plan until the end of the period you've paid for.\n\nThere's no lifetime or one-time payment option.`,
     related: ["billing-plans-prices", "billing-discount-code", "billing-cancel"],
     evalQuestions: [
       "can i be invoiced once for the whole year",
@@ -771,7 +773,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["shopify", "app store", "store", "admin"],
     answer:
-      "When you use MyKavo through its Shopify app, you pay through Shopify, not through Dodo Payments. The plans and prices are the same: Free, Pro at $20/month and Agency at $79/month.\n\nTo upgrade, change or cancel, use your store's Shopify admin under **Apps > MyKavo**. On mykavo.app, the [Billing](/dashboard/billing) page shows that your plan is paid for through Shopify, with a **Manage plan in Shopify** link.\n\nIf the Shopify plan ends (for example you cancel or uninstall), your workspace goes back to Free, unless it also has a plan paid on mykavo.app, and daily scans become weekly.",
+      `When you use MyKavo through its Shopify app, you pay through Shopify, not through Dodo Payments. The plans and prices are the same: Free, Pro at ${PRO_PRICE}/month and Agency at ${AGENCY_PRICE}/month.\n\nTo upgrade, change or cancel, use your store's Shopify admin under **Apps > MyKavo**. On mykavo.app, the [Billing](/dashboard/billing) page shows that your plan is paid for through Shopify, with a **Manage plan in Shopify** link.\n\nIf the Shopify plan ends (for example you cancel or uninstall), your workspace goes back to Free, unless it also has a plan paid on mykavo.app, and daily scans become weekly.`,
     related: ["billing-cancel", "billing-after-downgrade", "shopify-app-availability"],
     evalQuestions: [
       "my plan comes from the shopify app, where do i change it",

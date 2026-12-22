@@ -5,12 +5,13 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { PlanBadge, planMetal } from "@/components/brand/plan-badge";
 import { campaignCovers, campaignPrice, formatUsd } from "@/config/campaign";
+import type { PlanId } from "@/config/plans";
 import { useLiveCampaign } from "@/lib/campaign-client";
 import { BillingIntervalSwitch, perMonth, usd, yearlySaving, type BillingInterval } from "./billing-interval";
 
 /** A plan as the pricing cards need it: plain data, so a server page can pass it. */
 export interface PricingPlan {
-  id: "free" | "starter" | "pro" | "agency";
+  id: PlanId;
   name: string;
   headline: string;
   priceMonthlyUsd: number;
@@ -28,7 +29,7 @@ export interface PricingPlan {
 const display = "[font-family:var(--font-poppins),ui-sans-serif,system-ui,sans-serif] tracking-[-0.03em]";
 
 /**
- * The pricing page's plans, all four in one row: emblem, price, the same
+ * The pricing page's plans, all three in one centred row: emblem, price, the same
  * three facts on every card (websites, pages each, scans), the button, then
  * the features, with the rest one click away. Pro is the dark card in the
  * middle of the row. A running campaign (Black Friday, say) shows its price
@@ -57,7 +58,7 @@ export function PricingPlans({
           <BillingIntervalSwitch value={interval} onChange={setBillingInterval} tone={tone} />
         </div>
       )}
-      <div className="mx-auto grid max-w-md gap-5 pt-4 md:max-w-3xl md:grid-cols-2 xl:max-w-7xl xl:grid-cols-4">
+      <div className="mx-auto grid max-w-md gap-5 pt-4 lg:max-w-6xl lg:grid-cols-3">
         {plans.map((plan) => {
           const pro = plan.highlighted;
           // Cards with light text: Pro always, and every card on a dark page.
@@ -94,9 +95,9 @@ export function PricingPlans({
               key={plan.id}
               className={`relative flex flex-col rounded-[28px] p-7 transition-transform duration-300 motion-reduce:transition-none ${
                 pro && dark
-                  ? "bg-[radial-gradient(120%_90%_at_50%_0%,#2a2205,#0B0B0B_60%)] text-white shadow-[0_0_0_1px_#FFCF00,0_30px_90px_-20px_rgba(255,207,0,0.35)] xl:-translate-y-3"
+                  ? "bg-[radial-gradient(120%_90%_at_50%_0%,#2a2205,#0B0B0B_60%)] text-white shadow-[0_0_0_1px_#FFCF00,0_30px_90px_-20px_rgba(255,207,0,0.35)] lg:-translate-y-3"
                   : pro
-                    ? "bg-[#111111] text-white shadow-[0_30px_80px_-20px_rgba(17,17,17,0.55)] ring-1 ring-black xl:-translate-y-3"
+                    ? "bg-[#111111] text-white shadow-[0_30px_80px_-20px_rgba(17,17,17,0.55)] ring-1 ring-black lg:-translate-y-3"
                     : dark
                       ? "bg-white/[0.035] text-white ring-1 ring-white/10 hover:-translate-y-1"
                       : "bg-white text-[#151515] ring-1 ring-black/[0.07] hover:-translate-y-1"

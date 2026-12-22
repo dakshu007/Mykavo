@@ -1,12 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const findMany = vi.fn();
-const findFirst = vi.fn();
+/** The newest completed audits, latest first. */
+const audits = vi.fn();
+const pageRows = vi.fn();
+const member = vi.fn();
+const start = vi.fn();
 vi.mock("@mykavo/database", () => ({
   prisma: {
     website: { findMany: (a: unknown) => findMany(a) },
-    siteAudit: { findFirst: (a: unknown) => findFirst(a) },
+    siteAudit: { findMany: (a: unknown) => audits(a) },
+    gscDimensionRow: { findMany: (a: unknown) => pageRows(a) },
+    workspaceMember: { findFirst: (a: unknown) => member(a) },
   },
+}));
+vi.mock("@/lib/site-audit-start", () => ({
+  startSiteAudit: (a: unknown) => start(a),
+  auditsUsedToday: async () => 0,
+  AUDIT_STALE_MS: 1,
 }));
 
 import { ASK_TOOLS, MAX_RESULT_CHARS, runAskTool } from "@/lib/ask/tools";
@@ -54,7 +65,10 @@ const ISSUES = [
 
 beforeEach(() => {
   findMany.mockReset().mockResolvedValue(SITES);
-  findFirst.mockReset().mockResolvedValue(auditRow(ISSUES));
+  audits.mockReset().mockResolvedValue([auditRow(ISSUES)]);
+  pageRows.mockReset().mockResolvedValue([]);
+  member.mockReset().mockResolvedValue({ role: "MEMBER" });
+  start.mockReset().mockResolvedValue({ ok: true, auditId: "audit_2" });
 });
 
 describe("get_site_audit", () => {
@@ -67,7 +81,7 @@ describe("get_site_audit", () => {
     const r = await runAskTool("get_site_audit", { website: "site_a" }, ctx);
     expect(r.isError).toBe(false);
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: "ws_1" } }));
-    expect(findFirst).toHaveBeenCalledWith(
+    expect(audits).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { websiteId: "site_a", status: "COMPLETED" },
         orderBy: { completedAt: "desc" },
@@ -77,10 +91,10 @@ describe("get_site_audit", () => {
 
   it("finds the site by domain, with or without scheme and www", async () => {
     for (const website of ["acme.com", "https://www.acme.com/pricing", "ACME"]) {
-      findFirst.mockClear();
+      audits.mockClear();
       const r = await runAskTool("get_site_audit", { website }, ctx);
       expect(r.isError).toBe(false);
-      expect(findFirst.mock.calls[0]![0]).toMatchObject({ where: { websiteId: "site_a" } });
+      expect(audits.mock.calls[0]![0]).toMatchObject({ where: { websiteId: "site_a" } });
     }
   });
 
@@ -88,15 +102,14 @@ describe("get_site_audit", () => {
     const r = await runAskTool("get_site_audit", { website: "other_workspace_site" }, ctx);
     expect(r.isError).toBe(true);
     expect(JSON.parse(r.content).error).toContain("No website in this workspace matches");
-    expect(findFirst).not.toHaveBeenCalled();
+    expect(audits).not.toHaveBeenCalled();
   });
 
   it("lists issues most important first, with fixes and capped examples", async () => {
     const r = await runAskTool("get_site_audit", { website: "acme.com" }, ctx);
     const data = JSON.parse(r.content);
     expect(data.audit).toMatchObject({ healthScore: 72, errors: 9, warnings: 30, report: "/dashboard/site-audit/audit_1" });
-    // Errors before notices whatever the count, then by pages affected;
-    // unknown checks are dropped.
+    // Errors before notices whatever the count; unknown checks are dropped.
     expect(data.issues.map((i: { issue: string }) => i.issue)).toEqual(["Missing title tag", "4XX page", "3XX redirect"]);
     const broken = data.issues[1];
     expect(broken).toMatchObject({ severity: "ERROR", issue: "4XX page", pages: 3 });
@@ -112,7 +125,7 @@ describe("get_site_audit", () => {
   });
 
   it("says so when the site has no completed audit yet", async () => {
-    findFirst.mockResolvedValue(null);
+    audits.mockResolvedValue([]);
     const r = await runAskTool("get_site_audit", { website: "site_b" }, ctx);
     expect(r.isError).toBe(false);
     expect(JSON.parse(r.content)).toMatchObject({ audit: null, note: expect.stringContaining("no completed Site Audit") });
@@ -138,7 +151,7 @@ describe("get_site_audit", () => {
         foundOn: Array.from({ length: 10 }, () => `https://acme.com/${"z".repeat(280)}`),
       })),
     }));
-    findFirst.mockResolvedValue(auditRow(many));
+    audits.mockResolvedValue([auditRow(many)]);
     const r = await runAskTool("get_site_audit", { website: "acme.com" }, ctx);
     expect(r.content.length).toBeLessThanOrEqual(MAX_RESULT_CHARS);
     const data = JSON.parse(r.content);
@@ -148,7 +161,7 @@ describe("get_site_audit", () => {
   });
 
   it("tolerates a malformed issues column", async () => {
-    findFirst.mockResolvedValue(auditRow({ not: "an array" }));
+    audits.mockResolvedValue([auditRow({ not: "an array" })]);
     const r = await runAskTool("get_site_audit", { website: "acme.com" }, ctx);
     expect(r.isError).toBe(false);
     expect(JSON.parse(r.content).issues).toEqual([]);
@@ -164,6 +177,52 @@ describe("get_site_audit", () => {
 
   it("shows a Reading label in the chat", () => {
     expect(toolActivityLabel("get_site_audit", { website: "acme.com" })).toBe("Reading the site audit");
+  });
+});
+
+describe("the plan behind the audit tool", () => {
+  it("adds Google traffic and what changed since the audit before", async () => {
+    pageRows.mockResolvedValue([{ key: "https://www.acme.com/a", clicks: 120, impressions: 4000 }]);
+    audits.mockResolvedValue([
+      auditRow(ISSUES),
+      auditRow([{ checkId: "h1-missing", count: 2, urls: [] }, { checkId: "http-4xx", count: 1, urls: [] }], { id: "audit_0", healthScore: 60 }),
+    ]);
+    const data = JSON.parse((await runAskTool("get_site_audit", { website: "acme.com" }, ctx)).content);
+    expect(data.audit.previousHealthScore).toBe(60);
+    expect(data.goneSinceLastAudit).toHaveLength(1);
+    expect(data.issues[0]).toMatchObject({ issue: "4XX page", googleClicks: 120, sinceLastAudit: "worse" });
+    expect(data.order).toContain("Google traffic");
+  });
+});
+
+describe("start_site_audit", () => {
+  const asker = { ...ctx, userId: "u1" };
+  it("starts one for a site of this workspace and says it is not done yet", async () => {
+    const r = await runAskTool("start_site_audit", { website: "acme.com" }, asker);
+    expect(start).toHaveBeenCalledWith({ workspaceId: "ws_1", websiteId: "site_a" });
+    expect(member).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: "ws_1", userId: "u1" } }));
+    expect(JSON.parse(r.content)).toMatchObject({ started: true, note: expect.stringContaining("Do not wait") });
+    expect(toolActivityLabel("start_site_audit", {})).toBe("Starting a new site audit");
+  });
+  it("refuses read-only members, strangers and other workspaces' sites", async () => {
+    member.mockResolvedValue({ role: "VIEWER" });
+    expect((await runAskTool("start_site_audit", { website: "acme.com" }, asker)).isError).toBe(true);
+    member.mockResolvedValue(null);
+    expect((await runAskTool("start_site_audit", { website: "acme.com" }, asker)).isError).toBe(true);
+    expect((await runAskTool("start_site_audit", { website: "acme.com" }, ctx)).isError).toBe(true);
+    member.mockResolvedValue({ role: "OWNER" });
+    expect((await runAskTool("start_site_audit", { website: "elsewhere" }, asker)).isError).toBe(true);
+    expect(start).not.toHaveBeenCalled();
+  });
+  it("passes on the daily limit, and treats one already running as fine", async () => {
+    start.mockResolvedValue({ ok: false, code: "quota", error: "You've used all 3 site audits for today." });
+    const over = await runAskTool("start_site_audit", { website: "acme.com" }, asker);
+    expect(over.isError).toBe(true);
+    expect(over.content).toContain("used all 3");
+    start.mockResolvedValue({ ok: false, code: "running", error: "x", auditId: "a" });
+    const on = await runAskTool("start_site_audit", { website: "acme.com" }, asker);
+    expect(on.isError).toBe(false);
+    expect(JSON.parse(on.content)).toMatchObject({ started: false, alreadyRunning: true });
   });
 });
 

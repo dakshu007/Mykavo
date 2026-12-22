@@ -7,15 +7,15 @@
 import type { BillingInterval } from "@mykavo/shared/plan-tier";
 import { site } from "@/config/site";
 
-/** The $20 Pro product id in Dodo (LIVE-mode product; override via env). */
+/** The monthly Pro product id in Dodo (LIVE-mode product; override via env). */
 export const DODO_PRODUCT_ID =
   process.env.DODO_PRODUCT_ID ?? "pdt_0NjKwQ1pTRkSQhk6cmVzo";
 
-/** The $79 Agency product id in Dodo (LIVE-mode product; override via env). */
+/** The monthly Agency product id in Dodo (LIVE-mode product; override via env). */
 export const DODO_AGENCY_PRODUCT_ID =
   process.env.DODO_AGENCY_PRODUCT_ID ?? "pdt_0NoEhSbtZs80pP9y9XT0S";
 
-/** The $7 Starter product id in Dodo (LIVE-mode product; override via env). */
+/** The Starter product id in Dodo. Off sale since 22 December 2026: kept so its events are still recognised. */
 export const DODO_STARTER_PRODUCT_ID =
   process.env.DODO_STARTER_PRODUCT_ID ?? "pdt_0NqfsjgjOLzIPXdwa8K9a";
 
@@ -35,6 +35,10 @@ export type { BillingInterval };
 
 /** Paid plans from cheapest to most expensive: moving right is an upgrade. */
 export const PAID_PLAN_ORDER: readonly PaidPlan[] = ["starter", "pro", "agency"];
+
+/** The paid plans a customer can buy or move to. Starter is only recognised, never sold. */
+export const PLANS_ON_SALE = ["pro", "agency"] as const satisfies readonly PaidPlan[];
+export type SalePlan = (typeof PLANS_ON_SALE)[number];
 
 const PRODUCTS: Record<BillingInterval, Record<PaidPlan, string>> = {
   month: { starter: DODO_STARTER_PRODUCT_ID, pro: DODO_PRODUCT_ID, agency: DODO_AGENCY_PRODUCT_ID },
@@ -64,8 +68,8 @@ export function planForProductId(productId: string | null | undefined): PaidPlan
   return productInfo(productId)?.plan ?? null;
 }
 
-/** Whether every paid plan can be bought yearly: the switch shows only then. */
-export const yearlyBillingEnabled = PAID_PLAN_ORDER.every((plan) => Boolean(PRODUCTS.year[plan]));
+/** Whether every plan on sale can be bought yearly: the switch shows only then. */
+export const yearlyBillingEnabled = PLANS_ON_SALE.every((plan) => Boolean(PRODUCTS.year[plan]));
 
 export const DODO_WEBHOOK_SECRET = process.env.DODO_WEBHOOK_SECRET ?? "";
 export const DODO_API_KEY = process.env.DODO_API_KEY ?? "";
@@ -103,9 +107,6 @@ export const billingEnabled = Boolean(DODO_PRODUCT_ID);
 /** Whether Agency can be bought or upgraded to. */
 export const agencyBillingEnabled = Boolean(DODO_AGENCY_PRODUCT_ID);
 
-/** Whether Starter can be bought or switched to (its Dodo product is set). */
-export const starterBillingEnabled = Boolean(DODO_STARTER_PRODUCT_ID);
-
 /** REST API base for the active mode (test vs live). */
 export function dodoApiBase(): string {
   return DODO_MODE === "live"
@@ -132,7 +133,7 @@ export function checkoutRedirectUrl(): string {
 export function buildCheckoutUrl(params: {
   checkoutToken: string;
   email: string;
-  plan?: PaidPlan;
+  plan?: SalePlan;
   interval?: BillingInterval;
 }): string | null {
   const plan = params.plan ?? "pro";

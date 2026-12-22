@@ -78,7 +78,7 @@ const faqs = [
   },
   {
     q: "How often does it check?",
-    a: `Daily on every paid plan: Starter, Pro and Agency. Weekly on the Free plan. On a paid plan you can also run a check manually whenever you want - handy the day a rival announces something and you want to see precisely what moved on the site.`,
+    a: `Daily on the Pro and Agency plans. Weekly on the Free plan. On a paid plan you can also run a check manually whenever you want - handy the day a rival announces something and you want to see precisely what moved on the site.`,
   },
   {
     q: "Is there a free competitor monitoring plan?",

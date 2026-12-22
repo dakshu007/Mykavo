@@ -64,7 +64,6 @@ export default async function AiKeywordAgentPage() {
 
   const plans = [
     { name: "Free", price: PLAN_PRICES_USD.free, ...AGENT_LIMITS.free },
-    { name: "Starter", price: PLAN_PRICES_USD.starter, ...AGENT_LIMITS.starter },
     { name: "Pro", price: PLAN_PRICES_USD.pro, ...AGENT_LIMITS.pro },
     { name: "Agency", price: PLAN_PRICES_USD.agency, ...AGENT_LIMITS.agency },
   ];

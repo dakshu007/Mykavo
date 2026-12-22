@@ -114,7 +114,7 @@ export const SEASONAL_CAMPAIGNS: readonly SeasonalCampaign[] = [
     code: "XMAS30",
     percent: 30,
     cycles: 3,
-    plans: ["starter", "pro", "agency"],
+    plans: ["pro", "agency"],
     theme: "christmas",
     page: "/pricing",
     renews: true,
@@ -131,7 +131,7 @@ export const SEASONAL_CAMPAIGNS: readonly SeasonalCampaign[] = [
     code: "NEWYEAR40",
     percent: 40,
     cycles: 3,
-    plans: ["starter", "pro", "agency"],
+    plans: ["pro", "agency"],
     theme: "new-year",
     page: "/pricing",
     // Straight after Christmas, through 5 January. The window crosses into
@@ -189,7 +189,7 @@ export function campaignWindows(fromYear: number, years = 10): [number, number][
   return out;
 }
 
-/** The discounted monthly price, to the cent: $20 at 30% is 14, $79 is 55.3. */
+/** The discounted monthly price, to the cent: $20 at 30% is 14. */
 export function campaignPrice(regularUsd: number, percent: number): number {
   return Math.round(regularUsd * (100 - percent)) / 100;
 }

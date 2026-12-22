@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MarketingPageShell } from "@/components/landing/page-shell";
 import { LeadForm } from "@/components/marketing/lead-form";
 import { breadcrumbList, faqPage, jsonLdScript } from "@/lib/seo/structured-data";
+import { AGENCY_PRICE } from "@/config/prices";
 
 export const metadata: Metadata = withSocial({
   title: "Agency Partner Program - Monitor Client Websites with MyKavo",
@@ -29,7 +30,7 @@ const faqs = [
   },
   {
     q: "Can I put my own branding on the reports?",
-    a: "Yes, on the Agency plan ($79/month for 30 websites). Client reports carry your logo and colours, go out on a schedule, and are written to be forwarded to a client without editing.",
+    a: `Yes, on the Agency plan (${AGENCY_PRICE}/month for 30 websites). Client reports carry your logo and colours, go out on a schedule, and are written to be forwarded to a client without editing.`,
   },
   {
     q: "Do partners get a discount?",

@@ -1,3 +1,6 @@
+import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
+import { PRO_PRICE } from "@/config/prices";
+
 /**
  * The value quote, in USD.
  *
@@ -14,9 +17,9 @@
  */
 
 export const VALUE_QUOTE = {
-  lead: "Your most valuable investment isn't $20/month",
+  lead: `Your most valuable investment isn't ${PRO_PRICE}/month`,
   tail: "it's the hours you'll get back.",
-  perDay: "Just $0.67/day.",
+  perDay: `Just $${(PLAN_PRICES_USD.pro / 30).toFixed(2)}/day.`,
 } as const;
 
 /** Big, attractive marketing variant (landing + pricing, v4 fixed palette). */

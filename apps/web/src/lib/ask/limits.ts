@@ -13,13 +13,14 @@ export const ASK_FEATURE = "ask_kavo";
 
 /**
  * The models Ask Kavo offers, fastest first. Each plan unlocks a set:
- * Free has Haiku, Starter adds Sonnet, Pro and Agency add Opus.
+ * Free has Haiku; Pro and Agency add Sonnet and Opus. Starter is off sale but
+ * keeps what it had, in case a stored plan ever names it.
  * `minPlan` is the cheapest plan that unlocks the model (shown on locked
  * models in the picker).
  */
 export const ASK_MODELS = [
   { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest answers", minPlan: "free" },
-  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "starter" },
+  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "pro" },
   { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis", minPlan: "pro" },
 ] as const;
 
@@ -93,6 +94,11 @@ export function askQuotaFor(planId: string): AskQuota {
     default:
       return { kind: "lifetime", questions: 6 };
   }
+}
+
+/** Plans that can use fixes and hosting actions (Beta). */
+export function canUseFixes(planId: string): boolean {
+  return planId === "pro" || planId === "agency";
 }
 
 /** Start of the UTC day, the window daily quotas and the budget count in. */

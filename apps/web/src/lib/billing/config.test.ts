@@ -15,13 +15,14 @@ describe("Dodo product mapping", () => {
     expect(DODO_AGENCY_PRODUCT_ID).not.toBe(DODO_PRODUCT_ID);
   });
 
-  it("sells Starter through its own product", () => {
+  it("still recognises Starter, which is no longer sold", async () => {
+    const c = await import("./config");
+    expect(c.PLANS_ON_SALE).toEqual(["pro", "agency"]);
+    expect(c.productInfo(DODO_STARTER_PRODUCT_ID)).toEqual({ plan: "starter", interval: "month" });
+    expect(c.productInfo(productIdForPlan("starter", "year"))).toEqual({ plan: "starter", interval: "year" });
     expect(DODO_STARTER_PRODUCT_ID).toBeTruthy();
     expect(new Set([DODO_STARTER_PRODUCT_ID, DODO_PRODUCT_ID, DODO_AGENCY_PRODUCT_ID]).size).toBe(3);
     expect(planForProductId(productIdForPlan("starter"))).toBe("starter");
-    const url = new URL(buildCheckoutUrl({ checkoutToken: "tok", email: "a@b.test", plan: "starter" })!);
-    expect(url.pathname.endsWith(`/${DODO_STARTER_PRODUCT_ID}`)).toBe(true);
-    expect(url.searchParams.get("metadata_kind")).toBe("starter");
   });
 
   it("maps each plan to its product and back", () => {

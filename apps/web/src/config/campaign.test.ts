@@ -89,13 +89,13 @@ describe("Black Friday every year", () => {
 });
 
 describe("Christmas every year", () => {
-  it("discounts every paid plan from 16 to 26 December", () => {
+  it("discounts both paid plans from 16 to 26 December", () => {
     const x = campaignsForYear(2027).find((c) => c.id === "christmas-2027")!;
     expect(x).toMatchObject({
       code: "XMAS30",
       percent: 30,
       cycles: 3,
-      plans: ["starter", "pro", "agency"],
+      plans: ["pro", "agency"],
       theme: "christmas",
       page: "/pricing",
     });
@@ -122,11 +122,12 @@ describe("Christmas every year", () => {
     }
   });
 
-  it("covers Starter, Pro and Agency", () => {
+  it("covers Pro and Agency, not the retired Starter", () => {
     const x = campaignsForYear(2026).find((c) => c.id === "christmas-2026")!;
-    expect(campaignCovers(x, "starter")).toBe(true);
+    expect(campaignCovers(x, "starter")).toBe(false);
+    expect(campaignCovers(x, "pro")).toBe(true);
     expect(campaignCovers(x, "agency")).toBe(true);
-    expect(campaignPlansLabel(x)).toBe("Starter, Pro and Agency");
+    expect(campaignPlansLabel(x)).toBe("Pro and Agency");
     expect(campaignPrice(7, 30)).toBe(4.9);
     expect(formatUsd(4.9)).toBe("$4.90");
   });
@@ -135,7 +136,7 @@ describe("Christmas every year", () => {
 describe("New Year every year", () => {
   it("takes 40% off every paid plan from 27 December through 5 January", () => {
     const n = campaignsForYear(2026).find((c) => c.id === "new-year-2026")!;
-    expect(n).toMatchObject({ code: "NEWYEAR40", percent: 40, cycles: 3, plans: ["starter", "pro", "agency"], theme: "new-year" });
+    expect(n).toMatchObject({ code: "NEWYEAR40", percent: 40, cycles: 3, plans: ["pro", "agency"], theme: "new-year" });
     expect(n.startsAt).toEqual(ist("2026-12-27T00:00:00"));
     expect(n.endsAt).toEqual(ist("2027-01-06T00:00:00"));
   });

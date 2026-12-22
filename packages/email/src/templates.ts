@@ -2376,7 +2376,7 @@ export function trialStartedEmail(data: TrialStartedData, copy: EmailCopy = {}):
   return { subject, html: shell(inner), text };
 }
 
-// ---------- WordPress Plugin Health (Starter, Pro, Agency) ----------
+// ---------- WordPress Plugin Health (Pro, Agency) ----------
 
 export interface PluginHealthItem {
   /** Plugin name as WordPress shows it. */

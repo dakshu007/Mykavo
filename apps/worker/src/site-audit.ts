@@ -11,6 +11,8 @@ import { assertSafeUrl } from "@mykavo/shared/ssrf";
 import type { SiteAuditJob } from "@mykavo/shared";
 import { logger } from "./logger";
 
+const PROGRESS_EVERY_MS = 5_000;
+
 export async function runSiteAuditJob(job: SiteAuditJob): Promise<void> {
   const audit = await prisma.siteAudit.findUnique({
     where: { id: job.siteAuditId },
@@ -34,10 +36,20 @@ export async function runSiteAuditJob(job: SiteAuditJob): Promise<void> {
     // The URL was validated at enqueue time; re-validate at execution time
     // (spec §59: the scanning environment trusts nothing).
     await assertSafeUrl(audit.website.url);
-    const result = await runSiteAudit(audit.website.url, {
-      ...DEFAULT_LIMITS,
-      maxPages: Math.max(1, Math.min(job.maxPages, 2000)),
-    });
+    let lastProgressAt = 0;
+    const result = await runSiteAudit(
+      audit.website.url,
+      { ...DEFAULT_LIMITS, maxPages: Math.max(1, Math.min(job.maxPages, 2000)) },
+      (progress) => {
+        // For the live page count while people wait. Only ever touches a
+        // running audit, so a late write cannot change a finished one.
+        if (Date.now() - lastProgressAt < PROGRESS_EVERY_MS) return;
+        lastProgressAt = Date.now();
+        prisma.siteAudit
+          .updateMany({ where: { id: audit.id, status: "RUNNING" }, data: progress })
+          .catch(() => {});
+      },
+    );
 
     await prisma.siteAudit.update({
       where: { id: audit.id },

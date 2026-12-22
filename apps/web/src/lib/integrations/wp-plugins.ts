@@ -1,5 +1,5 @@
 /**
- * Plugin Health (Starter, Pro, Agency): the plugin uploads the site's
+ * Plugin Health (Pro, Agency): the plugin uploads the site's
  * installed plugins once a day; MyKavo checks each against WordPress.org on
  * a weekly sweep (apps/worker/src/wp-plugin-health.ts) and answers with the
  * ones that are closed or have had no release in over two years. Pure;

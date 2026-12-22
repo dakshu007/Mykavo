@@ -1811,7 +1811,7 @@
 
 		var plan = planOk
 			? ''
-			: '<div class="mk-banner">' + icon( 'zap' ) + '<span>' + esc( __( 'Theme changes are listed here on every plan. Checking the store automatically after each one comes with paid plans, from Starter.', 'mykavo' ) ) + '</span>' +
+			: '<div class="mk-banner">' + icon( 'zap' ) + '<span>' + esc( __( 'Theme changes are listed here on every plan. Checking the store automatically after each one comes with the Pro and Agency plans.', 'mykavo' ) ) + '</span>' +
 				( billing ? '<a class="mk-btn mk-btn-primary mk-btn-sm" href="' + esc( billing ) + '" target="_blank" rel="noopener noreferrer">' + esc( __( 'See plans', 'mykavo' ) ) + '</a>' : '' ) + '</div>';
 
 		var list = log.length
@@ -2202,7 +2202,7 @@
 			/* translators: %s: feature description. */
 			return sprintf( __( '%s is rolling out to your plan. It appears here as soon as MyKavo switches it on.', 'mykavo' ), what );
 		}
-		var names = { starter: __( 'paid plans, from Starter', 'mykavo' ), pro: __( 'Pro and Agency', 'mykavo' ), agency: __( 'Agency', 'mykavo' ) };
+		var names = { starter: __( 'Pro and Agency', 'mykavo' ), pro: __( 'Pro and Agency', 'mykavo' ), agency: __( 'Agency', 'mykavo' ) };
 		/* translators: 1: feature description, 2: plans. */
 		return sprintf( __( '%1$s comes with %2$s.', 'mykavo' ), what, names[ need ] );
 	}

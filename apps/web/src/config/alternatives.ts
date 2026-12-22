@@ -1,3 +1,4 @@
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 /**
  * Named-vendor comparison pages ("MyKavo vs X", "X alternative").
  *
@@ -38,7 +39,7 @@ export const VERIFIED_ON = "September 20, 2026";
  * pages' dateModified and sitemap lastmod, so it must move whenever these
  * pages do. VERIFIED_ON stays the date the competitor facts were checked.
  */
-export const PAGES_UPDATED_ON = { label: "November 21, 2026", iso: "2026-11-21" } as const;
+export const PAGES_UPDATED_ON = { label: "December 22, 2026", iso: "2026-12-22" } as const;
 
 export interface AlternativeRow {
   capability: string;
@@ -114,7 +115,7 @@ export const ALTERNATIVES: Alternative[] = [
       {
         capability: "Check frequency",
         them: "Down to five-minute intervals on paid plans.",
-        us: "Weekly on Free, daily on Starter, Pro and Agency, plus manual scans on paid plans. Uptime and SSL are checked separately every five minutes.",
+        us: "Weekly on Free, daily on Pro and Agency, plus manual scans on both. Uptime and SSL are checked separately every five minutes.",
       },
       {
         capability: "What is compared",
@@ -156,7 +157,7 @@ export const ALTERNATIVES: Alternative[] = [
       },
       {
         q: "Which is cheaper?",
-        a: "Both have free tiers. MyKavo Starter is $7/month for 2 websites with 10 monitored pages each, checked daily; Pro is $20/month for 8 websites with 15 pages each, a year of history and 3 seats; Agency is $79/month for 30 websites. Visualping's paid pricing is tiered by check volume and frequency; check their pricing page for the current figures, since they change more often than a comparison page can track.",
+        a: `Both have free tiers. MyKavo Pro is ${PRO_PRICE}/month for 8 websites with 15 monitored pages each, checked daily, a year of history and 3 seats; Agency is ${AGENCY_PRICE}/month for 30 websites. Visualping's paid pricing is tiered by check volume and frequency; check their pricing page for the current figures, since they change more often than a comparison page can track.`,
       },
       {
         q: "Does MyKavo highlight what changed on a screenshot?",
@@ -247,7 +248,7 @@ export const ALTERNATIVES: Alternative[] = [
       "You want one tool watching infrastructure as well as web pages - DNS, SFTP, IMAP and mail servers are in Hexometer's scope and outside MyKavo's entirely.",
       "You want spelling, grammar and W3C validation checks as part of monitoring. MyKavo does not proofread.",
       "You want the broadest possible list of automated checks rather than a deep answer to one question.",
-      "Its entry plan is published at $12/month. MyKavo Starter is $7/month for 2 websites checked daily and Pro is $20/month for 8, so compare on what each plan monitors rather than the headline price.",
+      `You want the lower entry price. Hexometer's entry plan is published at $12/month and MyKavo's is Pro at ${PRO_PRICE}/month, which covers 8 websites checked daily.`,
     ],
     bestFor:
       "Pick MyKavo if the thing that hurts you is regression - a deploy that silently removed a canonical tag, a plugin update that dropped the analytics script, a theme change that broke the pricing page - and you need evidence of exactly what changed, when, and against what approved state. Pick Hexometer if you want a broad QA sweep across web and server infrastructure in one subscription.",
@@ -451,7 +452,7 @@ export const ALTERNATIVES: Alternative[] = [
       {
         capability: "Entry price",
         them: "Pro at $29/month. A free trial rather than a free plan.",
-        us: `Free plan that does not expire (1 website, 5 pages, weekly, no card). Then $7/month for 2 websites with 10 pages each, $20/month for 8 websites with 15 pages each, or $79/month for 30 websites.`,
+        us: `Free plan that does not expire (1 website, 5 pages, weekly, no card). Then ${PRO_PRICE}/month for 8 websites with 15 pages each, or ${AGENCY_PRICE}/month for 30 websites.`,
       },
     ],
     whereTheyWin: [
@@ -474,7 +475,7 @@ export const ALTERNATIVES: Alternative[] = [
       },
       {
         q: "How does pricing compare?",
-        a: `They are metered differently, which matters more than the headline figures. Hexowatch sells a pool of monthly checks (4,500 on Pro at $29/month), so frequency and page count compete for the same budget. MyKavo sells websites and pages ($7/month for 2 websites with 10 monitored pages each, or $20/month for 8 websites with 15 pages each, scanned daily), so adding a page does not force you to slow down the others. MyKavo also has a free plan that does not expire, with no card.`,
+        a: `They are metered differently, which matters more than the headline figures. Hexowatch sells a pool of monthly checks (4,500 on Pro at $29/month), so frequency and page count compete for the same budget. MyKavo sells websites and pages (${PRO_PRICE}/month for 8 websites with 15 monitored pages each, scanned daily), so adding a page does not force you to slow down the others. MyKavo also has a free plan that does not expire, with no card.`,
       },
       {
         q: "How current is this comparison?",

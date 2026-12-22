@@ -1,5 +1,5 @@
 /**
- * WordPress Plugin Health sweep (Starter, Pro, Agency).
+ * WordPress Plugin Health sweep (Pro, Agency).
  *
  * The MyKavo plugin uploads each connected site's installed plugins once a
  * day (POST /api/wp/v1/plugins -> wp_plugin_inventory). This sweep asks

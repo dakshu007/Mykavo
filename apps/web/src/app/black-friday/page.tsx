@@ -77,8 +77,8 @@ const faqs = [
     a: `No. When you check out Pro on monthly billing during the sale, ${BF.code} is applied for you. The code is on this page in case you want it.`,
   },
   {
-    q: "Does the deal include Starter or Agency?",
-    a: "No, Black Friday is a Pro deal. Starter and Agency stay at their regular prices, and every plan can also be paid yearly for 12 months at the price of 10.",
+    q: "Does the deal include Agency?",
+    a: "No, Black Friday is a Pro deal. Agency stays at its regular price, and both paid plans can also be paid yearly for 12 months at the price of 10.",
   },
   {
     q: "Can I combine it with yearly billing?",

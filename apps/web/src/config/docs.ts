@@ -23,6 +23,7 @@
 
 import { AGENT_LIMITS } from "@mykavo/keyword-agent/pure";
 import { FREE_REWRITES_PER_POST, FREE_VISIBLE_KEYWORDS, keywordAllowanceSummary } from "./ai-keywords";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
 export type DocBlock =
   | { type: "p"; text: string }
@@ -89,7 +90,7 @@ export const DOC_SECTIONS: DocSection[] = [
               },
               {
                 title: "Add a website",
-                text: "Enter the full URL including https://. MyKavo validates that the address resolves and is reachable, and rejects addresses that point at private or internal networks. The Free plan allows one website, Starter two, Pro eight and Agency thirty.",
+                text: "Enter the full URL including https://. MyKavo validates that the address resolves and is reachable, and rejects addresses that point at private or internal networks. The Free plan allows one website, Pro eight and Agency thirty.",
               },
               {
                 title: "Let MyKavo discover your pages",
@@ -97,7 +98,7 @@ export const DOC_SECTIONS: DocSection[] = [
               },
               {
                 title: "Choose the pages to monitor",
-                text: "Select the pages that carry revenue or risk: homepage, pricing, checkout, key landing pages, the contact form. Monitoring everything is rarely useful; monitoring the pages you would be woken up for is. Free allows five monitored pages, Starter ten per website and Pro fifteen per website.",
+                text: "Select the pages that carry revenue or risk: homepage, pricing, checkout, key landing pages, the contact form. Monitoring everything is rarely useful; monitoring the pages you would be woken up for is. Free allows five monitored pages, Pro fifteen per website and Agency twenty-five per website.",
               },
               {
                 title: "Run the baseline scan",
@@ -457,11 +458,11 @@ export const DOC_SECTIONS: DocSection[] = [
           { type: "h2", text: "Allowances" },
           {
             type: "table",
-            head: ["", "Free", "Starter", "Pro", "Agency"],
+            head: ["", "Free", "Pro", "Agency"],
             rows: [
-              ["Keyword reports a month", String(AGENT_LIMITS.free.reports), String(AGENT_LIMITS.starter.reports), String(AGENT_LIMITS.pro.reports), String(AGENT_LIMITS.agency.reports)],
-              ["Blog posts a month", String(AGENT_LIMITS.free.posts), String(AGENT_LIMITS.starter.posts), String(AGENT_LIMITS.pro.posts), String(AGENT_LIMITS.agency.posts)],
-              ["Keywords shown per report", `Top ${FREE_VISIBLE_KEYWORDS}`, "All", "All", "All"],
+              ["Keyword reports a month", String(AGENT_LIMITS.free.reports), String(AGENT_LIMITS.pro.reports), String(AGENT_LIMITS.agency.reports)],
+              ["Blog posts a month", String(AGENT_LIMITS.free.posts), String(AGENT_LIMITS.pro.posts), String(AGENT_LIMITS.agency.posts)],
+              ["Keywords shown per report", `Top ${FREE_VISIBLE_KEYWORDS}`, "All", "All"],
             ],
           },
           {
@@ -501,16 +502,16 @@ export const DOC_SECTIONS: DocSection[] = [
         slug: "plans-and-limits",
         title: "Plans and limits",
         description:
-          "What the Free, Starter, Pro and Agency plans include, what the limits are, and how they are enforced.",
+          "What the Free, Pro and Agency plans include, what the limits are, and how they are enforced.",
         keywords: ["mykavo pricing", "website monitoring pricing", "free website monitoring", "mykavo free plan"],
         capsule:
-          "MyKavo has four plans. Free covers one website with five monitored pages, weekly scans and 30 days of history. Starter is $7 a month for two websites with ten pages each, daily scans, 90 days of history and every monitoring feature, for one person. Pro is $20 a month for eight websites with fifteen pages each, daily scans and a year of history. Agency is $79 a month for thirty websites with twenty-five pages each and white-label client reports. New accounts start on Free, with no card.",
+          `MyKavo has three plans. Free covers one website with five monitored pages, weekly scans and 30 days of history. Pro is ${PRO_PRICE} a month for eight websites with fifteen pages each, daily scans and a year of history. Agency is ${AGENCY_PRICE} a month for thirty websites with twenty-five pages each and white-label client reports. New accounts start on Free, with no card.`,
         blocks: [
           {
             type: "table",
             head: ["", "Free", "Pro", "Agency"],
             rows: [
-              ["Price", "$0", "$20 / month", "$79 / month"],
+              ["Price", "$0", `${PRO_PRICE} / month`, `${AGENCY_PRICE} / month`],
               ["Websites", "1", "8", "30"],
               ["Monitored pages per website", "5", "15", "25"],
               ["Scan frequency", "Weekly", "Daily", "Daily"],
@@ -530,7 +531,7 @@ export const DOC_SECTIONS: DocSection[] = [
           { type: "h2", text: "Starting on Free" },
           {
             type: "p",
-            text: "Every new account starts on the Free plan. No card is required and Free has no time limit. Upgrade to Starter, Pro or Agency from the Billing page whenever you need more websites, more pages or daily scans.",
+            text: "Every new account starts on the Free plan. No card is required and Free has no time limit. Upgrade to Pro or Agency from the Billing page whenever you need more websites, more pages or daily scans.",
           },
           {
             type: "p",

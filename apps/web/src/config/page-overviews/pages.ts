@@ -3,7 +3,6 @@ import { AI_KEYWORDS_NAME, keywordAllowanceSummary } from "@/config/ai-keywords"
 import type { PageOverview } from "./types";
 
 const free = getPlan("free");
-const starter = getPlan("starter");
 const pro = getPlan("pro");
 const agency = getPlan("agency");
 
@@ -219,7 +218,7 @@ export const PAGE_OVERVIEWS: Record<string, PageOverview> = {
       "Hexometer also watches DNS, SFTP, IMAP and email servers, which are outside MyKavo's scope.",
       "MyKavo does not proofread; pick Hexometer if you want spelling, grammar and W3C validation checks.",
       "MyKavo adds approved baselines, INFO to CRITICAL severity, pixel diffs and Search Console correlation.",
-      `Hexometer's published plans start at $12/month; MyKavo has a free plan, Starter at $${starter.priceMonthlyUsd}/month and Pro at $${pro.priceMonthlyUsd}/month.`,
+      `Hexometer's published plans start at $12/month; MyKavo has a free plan, then Pro at $${pro.priceMonthlyUsd}/month for ${sites(pro.limits.websites)}.`,
     ],
   },
 
@@ -253,7 +252,7 @@ export const PAGE_OVERVIEWS: Record<string, PageOverview> = {
     takeaways: [
       "Fix steps are written in your platform's own terms, such as WordPress, Shopify, Webflow, Wix or Next.js.",
       "Every website also gets a short AI status note covering the last 7 days.",
-      `Every plan includes it: ${free.limits.aiExplanationsPerMonth} explanations a month on Free, ${starter.limits.aiExplanationsPerMonth} on Starter, ${pro.limits.aiExplanationsPerMonth} on Pro and ${agency.limits.aiExplanationsPerMonth} on Agency.`,
+      `Every plan includes it: ${free.limits.aiExplanationsPerMonth} explanations a month on Free, ${pro.limits.aiExplanationsPerMonth} on Pro and ${agency.limits.aiExplanationsPerMonth} on Agency.`,
       "Explanations run on Anthropic's Claude and see only the change details, never passwords or your dashboard.",
     ],
   },
@@ -274,7 +273,7 @@ export const PAGE_OVERVIEWS: Record<string, PageOverview> = {
       "The MyKavo WordPress plugin is a free plugin on WordPress.org that connects your site to MyKavo monitoring. With Safe Updates, it checks your key pages against their approved baseline right after every plugin, theme, WordPress or translation update, then shows in wp-admin whether anything changed and which update caused it.",
     takeaways: [
       "It adds nothing to the pages visitors load: no scripts, styles, database queries, autoloaded options or cron jobs.",
-      "Safe Updates comes with paid plans from Starter.",
+      "Safe Updates comes with the Pro and Agency plans.",
       "Approve, fix or ignore changes inside wp-admin, or scan from WP-CLI with wp mykavo scan --wait.",
       "Install it from Plugins, Add New by searching for MyKavo, then connect with one approval on mykavo.app.",
     ],
@@ -303,10 +302,10 @@ export const PAGE_OVERVIEWS: Record<string, PageOverview> = {
   },
 
   "/pricing": {
-    answer: `MyKavo has four plans: Free at $0 for ${FREE_PLAN}, Starter at $${starter.priceMonthlyUsd}/month for ${sites(starter.limits.websites)}, Pro at $${pro.priceMonthlyUsd}/month for ${sites(pro.limits.websites)} and Agency at $${agency.priceMonthlyUsd}/month for ${sites(agency.limits.websites)}, with daily scans on every paid plan. Every plan includes website monitoring and the ${AI_KEYWORDS_NAME}, and every new account starts on Free, with no card.`,
+    answer: `MyKavo has three plans: Free at $0 for ${FREE_PLAN}, Pro at $${pro.priceMonthlyUsd}/month for ${sites(pro.limits.websites)} and Agency at $${agency.priceMonthlyUsd}/month for ${sites(agency.limits.websites)}, with daily scans on every paid plan. Every plan includes website monitoring and the ${AI_KEYWORDS_NAME}, and every new account starts on Free, with no card.`,
     takeaways: [
       `AI keyword reports and blog posts: ${keywordAllowanceSummary()}, refilled monthly.`,
-      `Starter covers ${formatLimit(starter.limits.pagesPerWebsite)} pages per website, Pro ${formatLimit(pro.limits.pagesPerWebsite)} and Agency ${formatLimit(agency.limits.pagesPerWebsite)}; Pro adds up to ${pro.limits.maxMembers} team members and a year of history.`,
+      `Pro covers ${formatLimit(pro.limits.pagesPerWebsite)} pages per website and Agency ${formatLimit(agency.limits.pagesPerWebsite)}; Pro adds up to ${pro.limits.maxMembers} team members and a year of history.`,
       `Agency adds white-label client reports that email themselves to clients, and room for ${agency.limits.maxMembers} people.`,
       "If you reach a limit, monitoring continues; you are asked to upgrade before adding more websites or pages.",
     ],

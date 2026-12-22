@@ -20,7 +20,6 @@ import {
 import {
   agencyBillingEnabled,
   billingEnabled,
-  starterBillingEnabled,
   yearlyBillingEnabled,
   type BillingInterval,
 } from "@/lib/billing/config";
@@ -67,7 +66,6 @@ export default async function BillingPage({
   const trialEndsAt = plan.trial?.endsAt ?? null;
   const isPaid = plan.id !== "free" && !trialEndsAt;
   const free = getPlan("free");
-  const starter = getPlan("starter");
   const pro = getPlan("pro");
   const agency = getPlan("agency");
   // Paid for through Shopify by a linked store (Shopify App Pricing): the
@@ -91,25 +89,12 @@ export default async function BillingPage({
     ? Math.max(0, Math.ceil((periodEnd.getTime() - requestedAt.getTime()) / 86_400_000))
     : null;
 
-  // The three plan offers for one billing interval (Free and trial only).
-  // The three plan offers for one billing interval (Free and trial only),
-  // side by side: Starter, Pro (highlighted) and Agency in one view.
+  // The plan offers for one billing interval (Free and trial only), side by
+  // side: Pro (highlighted) and Agency.
   const trialNote = (to: number) =>
     trialEndsAt ? `Paying ends your trial; your limit becomes ${formatLimit(to)} websites.` : null;
   const planOffers = (interval: BillingInterval) => (
-    <div className="grid items-stretch gap-4 pt-3 md:grid-cols-3">
-      <PlanOffer
-        plan={starter}
-        checkoutHref="/api/billing/checkout?plan=starter"
-        available={starterBillingEnabled}
-        interval={interval}
-        highlighted={false}
-        note={
-          trialEndsAt
-            ? `Paying ends your trial. Websites over ${formatLimit(starter.limits.websites)} are paused, not deleted.`
-            : null
-        }
-      />
+    <div className="grid items-stretch gap-4 pt-3 md:grid-cols-2">
       <PlanOffer
         plan={pro}
         checkoutHref="/api/billing/checkout"
@@ -133,7 +118,7 @@ export default async function BillingPage({
 
   return (
     // Free and trial workspaces get the room to see every plan side by side.
-    <div className={`${isPaid ? "max-w-2xl" : "max-w-5xl"} space-y-6`}>
+    <div className={`${isPaid ? "max-w-2xl" : "max-w-3xl"} space-y-6`}>
       {justCheckedOut && (
         <div className="flex items-start gap-3 rounded-card bg-primary-soft px-5 py-4">
           <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
@@ -273,14 +258,6 @@ export default async function BillingPage({
                   confirmMessage={`Switch to Pro ($${pro.priceMonthlyUsd}/month) at the end of this billing period? You keep Agency until then. Pro monitors up to ${pro.limits.websites} websites and has no white-label reports.`}
                 />
               )}
-              {plan.id === "pro" && canChangePlan && starterBillingEnabled && (
-                <ChangePlanButton
-                  target="starter"
-                  variant="quiet"
-                  label="Switch to Starter"
-                  confirmMessage={`Switch to Starter ($${starter.priceMonthlyUsd}/month) at the end of this billing period? You keep Pro until then. Starter monitors up to ${starter.limits.websites} websites with ${starter.limits.pagesPerWebsite} pages each, for one person; websites over the limit are paused, not deleted.`}
-                />
-              )}
               {!subscription?.cancelAtPeriodEnd && (
                 <CancelSubscriptionButton apiCancel planName={plan.name} />
               )}
@@ -323,7 +300,7 @@ export default async function BillingPage({
         </Card>
       )}
 
-      {/* Starter -> Pro: changes the existing subscription, never a second one. */}
+      {/* Starter (off sale) -> Pro: changes the existing subscription, never a second one. */}
       {plan.id === "starter" && !trialEndsAt && (
         <Card className="ring-2 ring-accent">
           <PlanBadge plan="pro" size={48} title="Pro plan" />

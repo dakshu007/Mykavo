@@ -13,6 +13,7 @@ import {
   PinOff,
   Plug,
   Plus,
+  ScanSearch,
   Search,
   Sun,
   Trash2,
@@ -63,6 +64,7 @@ export function AskSidebar({
   onExport,
   onConnections,
   onShortcuts,
+  onSeo,
   onKeywords,
   onFixes,
   openFixes,
@@ -86,6 +88,7 @@ export function AskSidebar({
   onExport: (id: string) => void;
   onConnections: () => void;
   onShortcuts: () => void;
+  onSeo: () => void;
   onKeywords: () => void;
   onFixes: () => void;
   /** Fixes still to do, across every conversation. */
@@ -135,6 +138,9 @@ export function AskSidebar({
         </button>
         {signedIn ? (
           <>
+            <button type="button" onClick={onSeo} className={navRow}>
+              <ScanSearch className="size-4" aria-hidden /> SEO Engineer
+            </button>
             <button type="button" onClick={onKeywords} className={navRow}>
               <TrendingUp className="size-4" aria-hidden /> Keywords
             </button>

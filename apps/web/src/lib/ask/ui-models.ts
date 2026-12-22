@@ -1,4 +1,4 @@
-/** "Starter" or "Pro" for a model the person's plan doesn't include; null when the free plan has it. */
+/** "Pro" for a model the person's plan doesn't include; null when the free plan has it. */
 export function planBadge(minPlan: string | undefined): string | null {
   switch (minPlan) {
     case "starter":

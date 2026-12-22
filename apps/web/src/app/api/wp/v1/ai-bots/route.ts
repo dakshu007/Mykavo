@@ -8,7 +8,7 @@ import { getWorkspacePlan } from "@/lib/limits";
 import { aiBotsQuerySchema, historySince } from "@/lib/integrations/wp-ai-insights";
 
 /**
- * AI Insights (Starter, Pro, Agency): the site's AI crawler history kept on
+ * AI Insights (Pro, Agency): the site's AI crawler history kept on
  * MyKavo, up to a year (the plugin itself keeps 30 days), and the first day
  * each crawler was ever seen.
  *
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   const plan = await getWorkspacePlan(ctx.workspaceId);
   if (!plan.limits.wpAiInsights) {
     return NextResponse.json(
-      { error: "AI crawler history and alerts are included in Starter, Pro and Agency.", reason: "PLAN" },
+      { error: "AI crawler history and alerts are included in Pro and Agency.", reason: "PLAN" },
       { status: 403 },
     );
   }

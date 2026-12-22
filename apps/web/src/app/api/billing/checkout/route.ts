@@ -8,7 +8,7 @@ import {
   checkoutRedirectUrl,
   productIdForPlan,
   type BillingInterval,
-  type PaidPlan,
+  type SalePlan,
 } from "@/lib/billing/config";
 import { createCheckoutSession, dodoApiConfigured } from "@/lib/billing/dodo-api";
 import { getWorkspaceSubscription } from "@/lib/billing/subscription";
@@ -19,7 +19,8 @@ import { logger } from "@/lib/logger";
 
 /**
  * Redirect the signed-in user to Dodo's hosted checkout for Pro or Agency
- * (`?plan=agency`; anything else means Pro). A random, server-recorded
+ * (`?plan=agency`; anything else means Pro). Starter is no longer sold: an old
+ * link to it goes back to Billing to choose, never to a dearer checkout. A random, server-recorded
  * checkout token (not the raw workspace id) is stamped into metadata so the
  * webhook can attribute the payment without trusting any client-editable
  * value (security review fix). The intent records the plan, so the webhook
@@ -42,7 +43,8 @@ export async function GET(request: Request) {
 
   const params = new URL(request.url).searchParams;
   const requested = params.get("plan");
-  const plan: PaidPlan = requested === "agency" || requested === "starter" ? requested : "pro";
+  if (requested === "starter") return NextResponse.redirect(`${appBaseUrl()}/dashboard/billing`);
+  const plan: SalePlan = requested === "agency" ? "agency" : "pro";
   // Yearly only where its product exists; anything else is monthly.
   const interval: BillingInterval =
     params.get("interval") === "year" && productIdForPlan(plan, "year") ? "year" : "month";

@@ -23,7 +23,7 @@ export interface ModelOption {
   id: string;
   name: string;
   blurb: string;
-  /** The cheapest plan that unlocks it: "free", "starter" or "pro". */
+  /** The cheapest plan that unlocks it: "free" or "pro". */
   minPlan?: string;
 }
 
