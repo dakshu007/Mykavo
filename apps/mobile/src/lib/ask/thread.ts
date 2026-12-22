@@ -5,7 +5,7 @@
  * same way.
  */
 
-import type { ChatMessage, LocalMessage } from "./types";
+import type { AskMeta, ChatMessage, LocalMessage } from "./types";
 
 /** A one-line title from the first question. */
 export function titleOf(messages: readonly ChatMessage[]): string {
@@ -160,6 +160,15 @@ export function modelHint(id: string): string | null {
   if (name.includes("sonnet")) return "Balanced";
   if (name.includes("opus")) return "Deepest";
   return null;
+}
+
+/** What is left to use, in words: AI credits, or questions on a server that still counts those. */
+export function allowanceLabel(meta: Pick<AskMeta, "credits" | "questionsLeft" | "quota">): string {
+  const c = meta.credits;
+  if (!c) return quotaLabel(meta.questionsLeft, meta.quota);
+  if (c.left <= 0) return c.kind === "monthly" ? "No credits left this month" : "No free credits left";
+  const n = c.left < 10 ? String(Math.round(c.left * 10) / 10) : String(Math.round(c.left)).replace(/\B(?=(\d{3})+$)/g, ",");
+  return `${n} ${n === "1" ? "credit" : "credits"} left`;
 }
 
 /** How many questions are left, in words. */

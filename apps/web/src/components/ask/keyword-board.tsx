@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, Loader2, PenLine, TrendingUp, X } from "lucide-react";
 import { KavoPal } from "@/components/mascot/kavo-pal";
+import { SiteSwitcher } from "@/components/ask/site-switcher";
 import { mainUrl } from "@/lib/ask/host";
 import { improvePrompt, pagePath, postPrompt, type KeywordKind, type KeywordPick } from "@/lib/ask/ui-keywords";
 import type { KeywordBoardData, KeywordSite } from "@/lib/ask/keyword-data";
@@ -141,25 +142,13 @@ export function KeywordBoard({
         aria-labelledby="keyword-board-title"
         className="ask-drawer flex h-full w-full max-w-[540px] flex-col border-l border-kv-ink bg-kv-bg text-kv-ink"
       >
-        <header className="flex items-center gap-3 px-5 pb-3 pt-4">
-          <TrendingUp className="size-5 shrink-0" aria-hidden />
+        <header className="flex items-start gap-3 px-5 pb-4 pt-5">
+          <TrendingUp className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
             <h2 id="keyword-board-title" className="text-[17px] font-semibold leading-6">
               Keywords
             </h2>
-            {data && data.sites.length > 1 && site ? (
-              <SitePicker
-                sites={data.sites}
-                value={site.id}
-                onChange={(id) => {
-                  setTab(null);
-                  setData({ ...data, site: data.sites.find((s) => s.id === id) ?? site, groups: { close: [], unclicked: [], slipping: [] } });
-                  setWanted(id);
-                }}
-              />
-            ) : (
-              <p className="truncate text-[12.5px] leading-4 text-kv-mut">{site?.host ?? "What you already rank for"}</p>
-            )}
+            <p className="text-[13px] leading-5 text-kv-mut">Google searches you already show up for, and what to do about them.</p>
           </div>
           <button
             ref={closeButton}
@@ -171,6 +160,18 @@ export function KeywordBoard({
             <X className="size-5" aria-hidden />
           </button>
         </header>
+
+        {data && site ? (
+          <SiteSwitcher
+            sites={data.sites.map((s) => ({ id: s.id, host: s.host, note: s.state === "connect" ? "Not connected" : "Connected" }))}
+            value={site.id}
+            onChange={(id) => {
+              setTab(null);
+              setData({ ...data, site: data.sites.find((s) => s.id === id) ?? site, groups: { close: [], unclicked: [], slipping: [] } });
+              setWanted(id);
+            }}
+          />
+        ) : null}
 
         {site?.state === "ready" && data ? (
           <div role="group" aria-label="Which searches" className="flex shrink-0 gap-1 overflow-x-auto px-4 shadow-[inset_0_-1px_0_color-mix(in_srgb,var(--kv-ink)_10%,transparent)]" data-lenis-prevent>
@@ -246,32 +247,11 @@ export function KeywordBoard({
 
         {site?.state === "ready" ? (
           <p className="border-t border-kv-ink/10 px-5 py-3 text-[12px] leading-4 text-kv-mut">
-            From Google Search Console, last 28 days. Extra clicks are estimates. Handing one to Kavo uses one question.
+            From Google Search Console, last 28 days. Extra clicks are estimates. Handing one to Kavo uses AI credits.
           </p>
         ) : null}
       </div>
     </div>
-  );
-}
-
-function SitePicker({ sites, value, onChange }: { sites: KeywordSite[]; value: string; onChange: (id: string) => void }) {
-  return (
-    <label className="relative -ml-1 inline-flex max-w-full items-center rounded text-kv-mut hover:text-kv-ink">
-      <span className="sr-only">Website</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="field-sizing-content max-w-full cursor-pointer appearance-none truncate rounded bg-transparent py-0.5 pl-1 pr-5 text-[13px] focus-visible:outline-2 focus-visible:outline-kv-ink"
-      >
-        {sites.map((s) => (
-          <option key={s.id} value={s.id} className="bg-kv-bg text-kv-ink">
-            {s.host}
-            {s.state === "connect" ? " (not connected)" : ""}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-0.5 size-3.5" aria-hidden />
-    </label>
   );
 }
 

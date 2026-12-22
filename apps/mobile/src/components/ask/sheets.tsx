@@ -14,7 +14,7 @@ import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
 
 import { Sheet, SheetRow } from "@/components/sheet";
 import { askApi } from "@/lib/ask/client";
-import { modelHint, planBadge, quotaLabel } from "@/lib/ask/thread";
+import { modelHint, planBadge, allowanceLabel } from "@/lib/ask/thread";
 import type { AskMeta, ConnectionsResponse, LocalConversationMeta, ModelInfo } from "@/lib/ask/types";
 import { API_BASE } from "@/lib/auth";
 import { timeAgoMs } from "@/lib/format";
@@ -55,7 +55,7 @@ export function ModelSheet({
         onClose();
       }}
       title="Model"
-      subtitle={meta ? quotaLabel(meta.questionsLeft, meta.quota) : undefined}
+      subtitle={meta ? allowanceLabel(meta) : undefined}
     >
       {models.all.map((m) => {
         const allowed = models.allowed.includes(m.id);
@@ -207,7 +207,7 @@ export function ChatsSheet({
     ]);
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Chats" subtitle={meta ? quotaLabel(meta.questionsLeft, meta.quota) : "Kept on this phone"}>
+    <Sheet visible={visible} onClose={onClose} title="Chats" subtitle={meta ? allowanceLabel(meta) : "Kept on this phone"}>
       <SheetRow
         icon={<SquarePen size={20} color={palette.ink} />}
         title="New chat"

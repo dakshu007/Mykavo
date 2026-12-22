@@ -91,6 +91,7 @@ function toLocal(messages: ChatMessage[]): LocalMessage[] {
             ...(m.proposals?.length ? { proposals: m.proposals } : {}),
             ...(m.feedback ? { feedback: m.feedback } : {}),
             ...(m.stopped ? { stopped: true } : {}),
+            ...(m.credits ? { credits: Math.round(m.credits * 100) / 100 } : {}),
           },
     );
 }
@@ -98,9 +99,9 @@ function toLocal(messages: ChatMessage[]): LocalMessage[] {
 /** Before the plan is known (signed out, or still loading): Haiku, the others shown locked. */
 const FALLBACK_MODELS: ModelInfo = {
   all: [
-    { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest answers", minPlan: "free" },
+    { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest, fewest credits", minPlan: "free" },
     { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "pro" },
-    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis", minPlan: "pro" },
+    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest, most credits", minPlan: "pro" },
   ],
   allowed: ["claude-haiku-5-5"],
   default: "claude-haiku-5-5",
@@ -111,6 +112,7 @@ type StreamLine =
   | { type: "status"; text: string }
   | { type: "text"; text: string }
   | { type: "proposal"; proposal: ProposalView }
+  | { type: "usage"; credits: number }
   | { type: "done" }
   | { type: "rewind"; chars: number }
   | { type: "continue"; slow?: boolean }
@@ -310,8 +312,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       if (!res.ok) return;
       const data = (await res.json()) as {
         storageKey: string;
-        quota: QuotaView["quota"];
-        questionsLeft: number;
+        credits: QuotaView["credits"];
         plan: string;
         models: ModelInfo;
       };
@@ -329,7 +330,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         const draft = initialQuestion ? "" : loadDraft(data.storageKey);
         if (draft) setInputState((prev) => prev || draft);
       }
-      setQuota({ quota: data.quota, left: data.questionsLeft, plan: data.plan });
+      setQuota({ credits: data.credits, plan: data.plan });
       setModels(data.models);
       // The plan's default, until the person picks one themselves.
       if (!modelTouched.current) setModel(data.models.default);
@@ -458,6 +459,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               break;
             case "proposal":
               patchLast((m) => ({ ...m, proposals: [...(m.proposals ?? []), line.proposal] }));
+              break;
+            case "usage":
+              patchLast((m) => ({ ...m, credits: (m.credits ?? 0) + line.credits }));
+              setQuota((q) => q && { ...q, credits: { ...q.credits, left: Math.max(0, q.credits.left - line.credits) } });
               break;
             case "rewind": {
               tail = 0;
@@ -658,6 +663,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           return currentId;
         });
         void refreshSidebar();
+        // A stopped answer is booked a moment after the connection closes.
+        if (controller.signal.aborted) window.setTimeout(() => void refreshSidebar(), 3_000);
       }
     },
     [

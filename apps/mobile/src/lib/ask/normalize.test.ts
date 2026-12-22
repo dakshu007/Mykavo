@@ -18,6 +18,7 @@ describe("normalizeMeta", () => {
       plan: "pro",
       quota: { kind: "daily", questions: 50 },
       questionsLeft: 12,
+      credits: { kind: "monthly", total: 800, left: 412.5 },
       models: {
         all: [
           { id: "a", name: "A", blurb: "Quick", minPlan: "free" },
@@ -44,6 +45,7 @@ describe("normalizeMeta", () => {
       plan: "free",
       quota: { kind: "lifetime", questions: 0 },
       questionsLeft: 0,
+      credits: null,
       models: FALLBACK_MODELS,
     });
   });

@@ -3,8 +3,9 @@
  * database or the API.
  *
  * Two independent guards keep the AI credit safe:
- *  - per workspace, a number of questions by plan (free: a lifetime taste;
- *    paid: a daily allowance), counted from the questions people typed;
+ *  - per workspace, AI credits by plan (free: once; paid: every month),
+ *    counted from what its answers really cost in the ai_usage ledger, so an
+ *    answer stopped early only uses what ran up to then;
  *  - across everyone, a hard dollar cap per UTC day, summed from the
  *    ai_usage ledger, so no single day can drain the credit.
  */
@@ -19,9 +20,9 @@ export const ASK_FEATURE = "ask_kavo";
  * models in the picker).
  */
 export const ASK_MODELS = [
-  { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest answers", minPlan: "free" },
+  { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest, fewest credits", minPlan: "free" },
   { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "pro" },
-  { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest analysis", minPlan: "pro" },
+  { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest, most credits", minPlan: "pro" },
 ] as const;
 
 export type AskModelId = (typeof ASK_MODELS)[number]["id"];
@@ -75,25 +76,45 @@ export const MAX_TOOL_ROUNDS = 8;
 /** Longest question a person may type, in characters. */
 export const MAX_QUESTION_CHARS = 4_000;
 
-export type AskQuota =
-  | { kind: "lifetime"; questions: number }
-  | { kind: "daily"; questions: number };
+/** One AI credit is one US cent of model cost, so an answer costs what it really used. */
+export const CREDIT_MICRO_USD = 10_000;
 
-/**
- * Questions per plan. Free gets a taste (the first audit plus follow-ups),
- * once; paid plans get a daily allowance.
- */
+/** Free gets its credits once; paid plans get them every calendar month (UTC). */
+export type AskQuota = { kind: "lifetime" | "monthly"; credits: number };
+
+/** AI credits per plan, shared by everyone in the workspace. */
 export function askQuotaFor(planId: string): AskQuota {
   switch (planId) {
     case "agency":
-      return { kind: "daily", questions: 60 };
+      return { kind: "monthly", credits: 3_000 };
     case "pro":
-      return { kind: "daily", questions: 30 };
+      return { kind: "monthly", credits: 800 };
     case "starter":
-      return { kind: "daily", questions: 15 };
+      return { kind: "monthly", credits: 400 };
     default:
-      return { kind: "lifetime", questions: 6 };
+      return { kind: "lifetime", credits: 20 };
   }
+}
+
+/** A cost in credits, to a hundredth. */
+export function toCredits(microUsd: number): number {
+  return Math.round((microUsd / CREDIT_MICRO_USD) * 100) / 100;
+}
+
+/** What is left of an allowance, to a tenth and never below zero. */
+export function creditsLeft(quota: AskQuota, spentMicroUsd: number): number {
+  return Math.max(0, Math.floor((quota.credits - spentMicroUsd / CREDIT_MICRO_USD) * 10) / 10);
+}
+
+/** "800 AI credits a month", for plan cards and pages. */
+export function creditsLine(planId: string): string {
+  const q = askQuotaFor(planId);
+  return `${q.credits.toLocaleString("en-US")} AI credits ${q.kind === "lifetime" ? "to start" : "a month"}`;
+}
+
+/** Start of the UTC month, when monthly credits start again. */
+export function startOfUtcMonth(now: Date, monthsAhead = 0): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + monthsAhead, 1));
 }
 
 /** Plans that can use fixes and hosting actions (Beta). */
@@ -115,7 +136,7 @@ export function askBetas(model: string): string[] {
   return ["thinking-binding-controls-2026-08-01", ...(NO_FALLBACK_MODELS.has(model) ? [] : ["server-side-fallback-2026-07-01"])];
 }
 
-/** Start of the UTC day, the window daily quotas and the budget count in. */
+/** Start of the UTC day, the window the budget counts in. */
 export function startOfUtcDay(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }

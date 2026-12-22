@@ -18,7 +18,7 @@ import type { BRANDS } from "@/components/ask/brand-logos";
 import { LiteYouTube } from "@/components/video/lite-youtube";
 import { TrackOnView } from "@/components/track-on-view";
 import { withSocial } from "@/lib/social-metadata";
-import { ASK_MODELS, askQuotaFor } from "@/lib/ask/limits";
+import { ASK_MODELS, creditsLine } from "@/lib/ask/limits";
 import { getPlan, type PlanId } from "@/config/plans";
 import { ANDROID_MIN_VERSION } from "@/config/android-app";
 import { site } from "@/config/site";
@@ -103,17 +103,14 @@ const SAFETY: { title: string; desc: string }[] = [
   },
 ];
 
-/** Plans, models and question allowances, read from the same config the product enforces. */
+/** Plans, models and AI credits, read from the same config the product enforces. */
 const PLAN_ROWS: { id: PlanId; models: string; extra: string }[] = [
   { id: "free", models: "Haiku 5.5", extra: "A free first audit with follow-up questions. Reads your connected services; fixes come as exact steps and code." },
   { id: "pro", models: "Haiku 5.5, Sonnet 5.5 and Opus 5.5", extra: "Fixes as pull and merge requests, approved hosting actions, watched deploys and rollback." },
-  { id: "agency", models: "Haiku 5.5, Sonnet 5.5 and Opus 5.5", extra: "Everything in Pro, with the largest daily allowance for client sites." },
+  { id: "agency", models: "Haiku 5.5, Sonnet 5.5 and Opus 5.5", extra: "Everything in Pro, with the most credits for client sites." },
 ];
 
-function quotaLine(id: PlanId): string {
-  const q = askQuotaFor(id);
-  return q.kind === "lifetime" ? `${q.questions} questions to start` : `${q.questions} questions a day`;
-}
+const quotaLine = (id: PlanId): string => creditsLine(id);
 
 const FAQS = [
   {
@@ -143,6 +140,10 @@ const FAQS = [
   {
     q: "Which plan do I need?",
     a: `Free includes Haiku 5.5 and a free first audit with follow-up questions (${quotaLine("free")}). Pro (${quotaLine("pro")}) and Agency (${quotaLine("agency")}) add Sonnet 5.5, Opus 5.5 and fixes as pull requests with watched deploys and rollback.`,
+  },
+  {
+    q: "How do AI credits work?",
+    a: "Each answer uses credits for the AI work it really did. A quick Haiku answer usually takes less than 1 credit; a deep Opus investigation can take 10 or more. Stop Kavo early and you only use what ran up to then. Every answer shows what it used, and paid credits start again on the 1st of each month.",
   },
   {
     q: "Is Ask Kavo finished?",

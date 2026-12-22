@@ -24,12 +24,20 @@ export interface ModelInfo {
 
 export type AskQuota = { kind: "lifetime"; questions: number } | { kind: "daily"; questions: number };
 
+/** AI credits left, on servers that count them (each answer uses what its AI work cost). */
+export interface AskCredits {
+  kind: "lifetime" | "monthly";
+  total: number;
+  left: number;
+}
+
 /** GET /api/ask/conversations */
 export interface AskMeta {
   storageKey: string;
   plan: string;
   quota: AskQuota;
   questionsLeft: number;
+  credits: AskCredits | null;
   models: ModelInfo;
 }
 

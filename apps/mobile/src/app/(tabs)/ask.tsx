@@ -40,7 +40,7 @@ import { Boundary, InlineError, RouteError } from "@/components/error-boundary";
 import { FadeIn } from "@/components/fade-in";
 import { HeaderButton, ScreenHeader } from "@/components/screen";
 import { ticksFor } from "@/lib/ask/checklist";
-import { lastUserIndex, quotaLabel, siteFor, STARTERS } from "@/lib/ask/thread";
+import { lastUserIndex, allowanceLabel, siteFor, STARTERS } from "@/lib/ask/thread";
 import type { AnswerFeedback, ChatMessage, ProposalView } from "@/lib/ask/types";
 import { useAsk } from "@/lib/ask/use-ask";
 import { composerInset } from "@/lib/keyboard-inset";
@@ -266,7 +266,7 @@ export default function AskScreen() {
   const current = ask.conversationId ? ask.index.find((x) => x.id === ask.conversationId) : undefined;
   const subtitle = empty
     ? meta
-      ? quotaLabel(meta.questionsLeft, meta.quota)
+      ? allowanceLabel(meta)
       : "Beta"
     : busy
       ? "Kavo is working"

@@ -21,7 +21,10 @@ import {
   askCostMicroUsd,
   askQuotaFor,
   dailyBudgetMicroUsd,
+  creditsLeft,
   startOfUtcDay,
+  startOfUtcMonth,
+  toCredits,
   NO_FALLBACK_MODELS,
   THINKING,
   askBetas,
@@ -34,7 +37,7 @@ import { CUT_OFF, answerText, openToolUseIds, stoppedResults } from "@/lib/ask/t
  * A manual tool loop on the Messages API (streaming), so every round can be
  * persisted, priced and booked before the next one starts:
  *   1. guards: API key, the admin kill switch, the daily dollar cap, and for
- *      a new question the workspace's question quota (assertCanAsk);
+ *      a new question the workspace's AI credits (assertCanAsk);
  *   2. the whole conversation is sent exactly as stored (thinking blocks
  *      must be replayed unchanged, so the history is append-only);
  *   3. each response is booked in the ai_usage ledger, stored, and its tool
@@ -51,6 +54,8 @@ export type AskEvent =
   | { type: "status"; text: string }
   | { type: "proposal"; proposal: ProposalView }
   | { type: "text"; text: string }
+  /** AI credits a step just used. */
+  | { type: "usage"; credits: number }
   | { type: "done" }
   /** The round in progress was cut short: drop the last `chars` of streamed text, it will be written again. */
   | { type: "rewind"; chars: number }
@@ -151,17 +156,28 @@ export async function askSpendTodayMicroUsd(now: Date = new Date()): Promise<num
   return agg._sum.costMicroUsd ?? 0;
 }
 
-/** Questions this workspace may still ask: today on paid plans, ever on Free. */
-export async function questionsLeft(workspaceId: string, planId: string, now: Date = new Date()): Promise<number> {
+export interface AskCredits {
+  kind: "lifetime" | "monthly";
+  total: number;
+  left: number;
+  /** When a monthly allowance starts again; null for Free's one-time credits. */
+  resetsAt: string | null;
+}
+
+/** The workspace's AI credits: this month's on paid plans, one-time on Free. */
+export async function askCredits(workspaceId: string, planId: string, now: Date = new Date()): Promise<AskCredits> {
   const quota = askQuotaFor(planId);
-  // Counted from the content-free log: conversations are deleted after 24h.
-  const asked = await prisma.askQuestionLog.count({
-    where: {
-      workspaceId,
-      ...(quota.kind === "daily" ? { createdAt: { gte: startOfUtcDay(now) } } : {}),
-    },
+  const monthly = quota.kind === "monthly";
+  const spent = await prisma.aiUsage.aggregate({
+    where: { workspaceId, feature: ASK_FEATURE, ...(monthly ? { createdAt: { gte: startOfUtcMonth(now) } } : {}) },
+    _sum: { costMicroUsd: true },
   });
-  return Math.max(0, quota.questions - asked);
+  return {
+    kind: quota.kind,
+    total: quota.credits,
+    left: creditsLeft(quota, spent._sum.costMicroUsd ?? 0),
+    resetsAt: monthly ? startOfUtcMonth(now, 1).toISOString() : null,
+  };
 }
 
 /** Throws an AskError when a new question may not be answered right now. */
@@ -173,23 +189,24 @@ export async function assertCanAsk(workspaceId: string, planId: string): Promise
   if ((await askSpendTodayMicroUsd()) >= dailyBudgetMicroUsd(env.ASK_KAVO_DAILY_BUDGET_USD)) {
     throw new AskError("budget", "Kavo has answered all the questions it can for today. Please come back tomorrow.");
   }
-  if ((await questionsLeft(workspaceId, planId)) <= 0) {
-    const quota = askQuotaFor(planId);
+  const credits = await askCredits(workspaceId, planId);
+  if (credits.left <= 0) {
     throw new AskError(
       "quota",
-      quota.kind === "lifetime"
-        ? "You've used your free questions. Upgrade to keep asking Kavo."
-        : "You've reached today's questions for your plan. Your allowance resets at midnight UTC.",
+      credits.kind === "lifetime"
+        ? "You've used your free AI credits. Upgrade to keep asking Kavo."
+        : `You've used this month's AI credits. They reset on ${startOfUtcMonth(new Date(), 1).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.`,
     );
   }
 }
 
+/** Books one model call and returns what it cost. */
 async function bookUsage(params: {
   workspaceId: string;
   plan: string;
   message: Anthropic.Beta.Messages.BetaMessage;
   outcome: "ok" | "unusable";
-}): Promise<void> {
+}): Promise<number> {
   const u = params.message.usage;
   const cost = askCostMicroUsd(params.message.model, {
     inputTokens: u.input_tokens,
@@ -214,6 +231,7 @@ async function bookUsage(params: {
     // A lost ledger row under-counts the budget slightly; never fail the answer for it.
     logger.error("ask: could not book usage", { error: err instanceof Error ? err.message : String(err) });
   }
+  return cost;
 }
 
 async function appendMessage(
@@ -288,7 +306,7 @@ async function assertCanRun(): Promise<void> {
 }
 
 /**
- * Store a new question (and log it for the quota). When the browser sent the
+ * Store a new question (and log that one was asked). When the browser sent the
  * earlier part of a conversation the server no longer holds, it goes first,
  * in its own text block. The caller checks assertCanAsk first.
  */
@@ -460,7 +478,7 @@ export async function runRounds(params: {
     } catch (err) {
       // Cut short: the tokens used so far are still billed, so book them.
       const partial = roundSignal.aborted ? stream?.currentMessage : undefined;
-      if (partial) await bookUsage({ workspaceId, plan, message: partial, outcome: "unusable" }).catch(() => undefined);
+      if (partial) emit({ type: "usage", credits: toCredits(await bookUsage({ workspaceId, plan, message: partial, outcome: "unusable" })) });
       if (params.signal?.aborted) return "error";
       if (deadline.signal.aborted) {
         if (roundChars > 0) emit({ type: "rewind", chars: roundChars });
@@ -488,7 +506,7 @@ export async function runRounds(params: {
     }
 
     const refused = message.stop_reason === "refusal";
-    await bookUsage({ workspaceId, plan, message, outcome: refused ? "unusable" : "ok" });
+    emit({ type: "usage", credits: toCredits(await bookUsage({ workspaceId, plan, message, outcome: refused ? "unusable" : "ok" })) });
     // Stored exactly as received, so the next turn replays it unchanged.
     const answerId = await appendStep(conversationId, lastId, "assistant", message.content);
     if (!answerId) return "superseded";

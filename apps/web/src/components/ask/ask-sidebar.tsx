@@ -24,6 +24,7 @@ import { KavoMark } from "@/components/ask/kavo-mark";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { useModKey } from "@/components/ask/ask-shortcuts";
 import { mainUrl } from "@/lib/ask/host";
+import { creditNumber, resetLine, shareLeft, type CreditsView } from "@/lib/ask/ui-credits";
 import type { LocalConversation } from "@/lib/ask/local-store";
 import { groupConversations, searchConversations, type SearchHit } from "@/lib/ask/ui-sidebar";
 
@@ -35,8 +36,7 @@ import { groupConversations, searchConversations, type SearchHit } from "@/lib/a
  */
 
 export interface QuotaView {
-  quota: { kind: "lifetime" | "daily"; questions: number };
-  left: number;
+  credits: CreditsView;
   plan: string;
 }
 
@@ -250,16 +250,25 @@ export function AskSidebar({
       </nav>
       <div className="px-2 pb-2.5 pt-1.5 text-[13px] text-kv-mut">
         {quota ? (
-          <p className="flex items-center gap-2 px-2.5 pb-1.5">
-            <span>
-              {quota.left} {quota.quota.kind === "daily" ? "questions left today" : "free questions left"}
-            </span>
-            {quota.plan === "free" ? (
-              <a href={mainUrl("/pricing")} className="ml-auto font-medium text-kv-ink underline decoration-[#FFD400] decoration-2 underline-offset-4">
-                Upgrade
-              </a>
-            ) : null}
-          </p>
+          <div className="px-2.5 pb-2.5" title="Each answer uses credits for the AI work it really did. Stop early and you only use what ran.">
+            <p className="flex items-baseline gap-2">
+              <span className="font-medium tabular-nums text-kv-ink">{creditNumber(quota.credits.left)} credits left</span>
+              {quota.plan === "free" ? (
+                <a href={mainUrl("/pricing")} className="ml-auto font-medium text-kv-ink underline decoration-[#FFD400] decoration-2 underline-offset-4">
+                  Upgrade
+                </a>
+              ) : null}
+            </p>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-kv-ink/10" aria-hidden>
+              <div
+                className={`h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none ${shareLeft(quota.credits) <= 0.1 ? "bg-kv-red" : "bg-kv-ink"}`}
+                style={{ width: `${shareLeft(quota.credits) * 100}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-[12px] leading-4 text-kv-faint">
+              of {quota.credits.total.toLocaleString("en-US")}. {resetLine(quota.credits)}
+            </p>
+          </div>
         ) : null}
         <div className="flex items-center gap-0.5">
           <a href={mainUrl("/dashboard")} className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-kv-ink transition-colors hover:bg-kv-ink/5">

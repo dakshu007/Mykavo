@@ -8,6 +8,7 @@ import {
   lastUserIndex,
   modelHint,
   planBadge,
+  allowanceLabel,
   quotaLabel,
   siteFor,
   titleOf,
@@ -102,6 +103,17 @@ describe("model picker", () => {
     expect(modelHint("claude-sonnet-5-5")).toBe("Balanced");
     expect(modelHint("claude-opus-5-5")).toBe("Deepest");
     expect(modelHint("other")).toBeNull();
+  });
+
+  it("says how many credits are left, or questions on an older server", () => {
+    const quota = { kind: "daily" as const, questions: 60 };
+    const label = (left: number, kind: "monthly" | "lifetime" = "monthly") =>
+      allowanceLabel({ credits: { kind, total: 800, left }, questionsLeft: 60, quota });
+    expect(label(2999.6)).toBe("3,000 credits left");
+    expect(label(7.46)).toBe("7.5 credits left");
+    expect(label(0)).toBe("No credits left this month");
+    expect(label(0, "lifetime")).toBe("No free credits left");
+    expect(allowanceLabel({ credits: null, questionsLeft: 3, quota })).toBe("3 questions left today");
   });
 
   it("says how many questions are left", () => {
