@@ -112,7 +112,8 @@ export function FilterSelect<T>({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 12,
-                paddingVertical: 13,
+                minHeight: 48,
+                paddingVertical: 12,
                 paddingHorizontal: 4,
                 opacity: pressed ? 0.6 : 1,
               })}
@@ -181,12 +182,15 @@ function OptionSheet({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Close"
-        onPress={onClose}
-        style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.45)" }}
-      >
+      <View style={{ flex: 1, justifyContent: "flex-end" }}>
+        {/* Beside the sheet, not around it: a button that wraps the options
+            hides them from screen readers. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+          onPress={onClose}
+          style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.45)" }}
+        />
         <Animated.View
           style={{
             opacity: slide,
@@ -195,9 +199,7 @@ function OptionSheet({
             ],
           }}
         >
-          {/* Stops a tap inside the sheet from reaching the scrim. */}
-          <Pressable
-            onPress={() => {}}
+          <View
             style={{
               backgroundColor: palette.card,
               borderTopLeftRadius: 26,
@@ -222,9 +224,9 @@ function OptionSheet({
             <ScrollView style={{ maxHeight }} showsVerticalScrollIndicator={false}>
               {children}
             </ScrollView>
-          </Pressable>
+          </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 }
