@@ -137,9 +137,9 @@ Workers scale horizontally, retry idempotently, tolerate partial failures, and s
 - Screenshot determinism: fixed viewport/scale/browser/locale/timezone, masks, ignored selectors.
 - Configurable thresholds; visual diff % alone never sets final severity.
 - Grouped alerts ("17 internal links became broken"), consecutive-scan confirmation for flappy signals.
-- **From a difference to an alert** (`apps/worker/src/compare-scan.ts`): find differences (`packages/comparison-engine`), score them (`packages/severity-engine`; `null` means nobody can act on it, so it is dropped), look again at what may be a glitch (page errors, broken links; scripts and response times wait for a second scan), then `selectAlerts` (`comparison-engine/src/alerts.ts`) drops what is already open, joins the same change on several pages into one event, and applies what the website's own history says.
+- **From a difference to an alert** (`apps/worker/src/compare-scan.ts`): find differences (`packages/comparison-engine`), score them (`packages/severity-engine`; `null` means nobody can act on it, so it is dropped), look again at what may be a glitch (page errors, broken links; scripts and response times wait for a second scan, brought forward to an hour from now when an important script is missing), then `selectAlerts` (`comparison-engine/src/alerts.ts`) drops what is already open, joins the same change on several pages into one event, and applies what the website's own history says.
 - **Grouped changes** have no `monitoredPageId`; their pages are in `metadata.pages`. Read them with `@mykavo/shared/change-groups` (`groupedPages`, `changeLocation`), never by hand.
-- **Learning** is a fixed rule over the last 90 days of the same website (`learnFrom`), never AI and never CRITICAL. It lowers the severity below the alert level and records why in `metadata.learned`. "Alert me about this" sets `metadata.keepAlerting`, which wins from then on.
+- **Learning** is a fixed rule over the last 120 days of the same website (`learnFrom`), never AI and never CRITICAL. It lowers the severity below the alert level and records why in `metadata.learned`. "Alert me about this" sets `metadata.keepAlerting`, which wins from then on.
 - **Closing**: `closeWhatIsOver` marks an open change RESOLVED when the scan no longer finds it.
 
 ## 9. Security Posture

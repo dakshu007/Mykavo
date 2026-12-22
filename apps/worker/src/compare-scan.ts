@@ -31,6 +31,7 @@ import {
   isLoginUrl,
   bothSignInScreens,
   isPageRedesign,
+  isKnown,
   isOver,
   KNOWN_CHANGE_STATUSES,
   learnFrom,
@@ -139,6 +140,9 @@ const NEEDS_CONFIRMATION: ReadonlySet<string> = new Set([
   "platform_components_removed",
   "response_time_increased",
 ]);
+
+/** On bigger websites a whole extra scan costs more than waiting for the next one. */
+const SECOND_LOOK_MAX_PAGES = 50;
 
 /** The same change, as far as confirmation goes: type and what was there before. */
 function confirmationKey(change: ScoredChange): string {
@@ -269,6 +273,12 @@ export interface ComparisonResult {
   highest: ChangeSeverity | null;
   pagesCompared: number;
   pagesFailed: number;
+  /**
+   * Analytics or a payment script is missing, and only a second scan can tell
+   * whether it is really gone: worth scanning again soon. One extra scan at
+   * most, since by then it is either confirmed and reported, or over.
+   */
+  lookAgainSoon: boolean;
 }
 
 export async function runComparisonForScan(
@@ -292,7 +302,7 @@ export async function runComparisonForScan(
     },
   });
   if (!scan || scan.triggerType === "BASELINE")
-    return { changes: 0, highest: null, pagesCompared: 0, pagesFailed: 0 };
+    return { changes: 0, highest: null, pagesCompared: 0, pagesFailed: 0, lookAgainSoon: false };
 
   const historySource: HistorySource = { storage, workspaceId: scan.website.workspaceId };
 
@@ -344,6 +354,8 @@ export async function runComparisonForScan(
   };
   let pagesCompared = 0;
   let pagesFailed = 0;
+  /** An important change was held back until a second scan sees it too. */
+  let waiting = false;
 
   // Per-page link observations feed one grouped site-wide broken-links
   // comparison after the loop (spec §20). Monitored pages' own URLs are
@@ -532,10 +544,13 @@ export async function runComparisonForScan(
             ? compareSnapshots(base.comparable, (await toComparable(previous, historySource)).comparable).map(confirmationKey)
             : [],
         );
-        changes = changes.filter(
-          (c) =>
-            !(NEEDS_CONFIRMATION.has(c.changeType) || (unclearError && c === broken)) || seenBefore.has(confirmationKey(c)),
-        );
+        const known = history.knownByPage.get(snapshot.monitoredPageId) ?? [];
+        changes = changes.filter((c) => {
+          if (!NEEDS_CONFIRMATION.has(c.changeType) && !(unclearError && c === broken)) return true;
+          if (seenBefore.has(confirmationKey(c))) return true;
+          waiting ||= (c.severity === "HIGH" || c.severity === "CRITICAL") && !isKnown(c, known);
+          return false;
+        });
       }
 
       const textChange = changes.find((c) => c.changeType === "text_changed");
@@ -707,7 +722,7 @@ export async function runComparisonForScan(
     pagesRedesigned,
     closed,
   });
-  return { changes: totalChanges, highest, pagesCompared, pagesFailed };
+  return { changes: totalChanges, highest, pagesCompared, pagesFailed, lookAgainSoon: waiting && snapshots.length <= SECOND_LOOK_MAX_PAGES };
 }
 
 /** One page after its comparison. */
