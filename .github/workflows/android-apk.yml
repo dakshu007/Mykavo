@@ -211,14 +211,16 @@ jobs:
           grep -m1 -A1 'signingConfig signingConfigs' android/app/build.gradle || true
 
       # --------------------------------------------------------------- build
+      # The generated project allows Gradle 2 GB, which ran out ("Java heap
+      # space") with all four CPU architectures. The runner has 16 GB.
       - name: Build release APK
         working-directory: apps/mobile/android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx2g
 
       - name: Build Play App Bundle (AAB)
         if: steps.signing.outputs.release_signing == 'true'
         working-directory: apps/mobile/android
-        run: ./gradlew bundleRelease --no-daemon
+        run: ./gradlew bundleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Pkotlin.daemon.jvmargs=-Xmx2g
 
       # A release build that quietly came out on the debug certificate is the
       # exact thing this workflow exists to prevent, so assert it rather than
