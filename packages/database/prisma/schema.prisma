@@ -2428,18 +2428,19 @@ model IntegrationCredential {
 /// Something Kavo proposed that changes a customer's systems: a pull request
 /// with file edits, or a hosting action (purge a Cloudflare cache, redeploy a
 /// Netlify site). Nothing runs until the person approves it in the chat.
+/// Also holds "Check what customers see" results (kind "customer_check").
 model AskProposal {
   id             String    @id @default(cuid())
   workspaceId    String
   workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   conversationId String?
-  /// "pull_request" | "cloudflare_purge" | "netlify_redeploy"
+  /// "pull_request" | "cloudflare_purge" | "netlify_redeploy" | "blog_post" | "customer_check"
   kind           String
   title          String
   summary        String
   /// What to do: repo, branch and file edits for a pull request; zone or site for an action.
   payload        Json
-  /// "pending" | "applied" | "merged" | "dismissed" | "failed"
+  /// "pending" | "applied" | "merged" | "dismissed" | "failed"; a check: "checking" | "checked" | "locked"
   status         String    @default("pending")
   /// The pull request, once opened.
   resultUrl      String?

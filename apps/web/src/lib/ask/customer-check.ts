@@ -11,6 +11,7 @@ import {
   customerChecksSchema,
   includesCustomerChecks,
   parseCustomerCheck,
+  watchElement,
   type CustomerCheck,
   type CustomerCheckPayload,
 } from "@mykavo/shared/customer-check";
@@ -422,9 +423,8 @@ export async function keepWatching(row: AskProposal, viewer: AskViewer): Promise
     if (!page!.enabled) await tx.monitoredPage.update({ where: { id: pageId }, data: { enabled: true } });
     for (const w of targets) {
       const seen = {
-        name: checkLabel(p.checks[w.check]!).slice(0, 120),
+        ...watchElement(p.checks[w.check]!),
         selector: w.selector,
-        importance: "IMPORTANT" as const,
         expectedExistence: true,
         expectedVisibility: true,
       };

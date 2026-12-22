@@ -119,6 +119,30 @@ SCAN_WEBSITE job
 
 Workers scale horizontally, retry idempotently, tolerate partial failures, and shut down gracefully. Browser concurrency is pooled and capped (max browsers per worker, max pages per browser, restart after N uses).
 
+### Check what customers see (Ask Kavo)
+
+A one-page, on-demand check next to the scan pipeline. It reuses the scanner, the browser pool, artifact storage and monitored elements.
+
+```
+Question in Ask Kavo
+  → check_customer_view tool: plan, role, workspace, same-site and credit checks;
+    every expected value must have been said in the chat        apps/web/src/lib/ask/customer-check.ts
+  → AskProposal row (kind "customer_check", status "checking")   packages/database/src/customer-check.ts
+  → customer-check queue → worker, shared browser pool           apps/worker/src/customer-check.ts
+      → robots.txt → scanPage with an `inspect` hook → page view → links followed hop by hop
+                                                                 packages/scanner/src/customer-check.ts
+      → fixed rules decide pass / fail / could not check         packages/shared/src/customer-check.ts, money.ts
+  → result + credits written in one transaction (once per run, free when it could not check)
+  → card in the chat                                             apps/web/src/components/ask/customer-check-card.tsx
+  → "Keep watching this" → MonitoredPage + MonitoredElement → normal scheduled scans and alerts
+```
+
+- The AI only turns the question into checks and explains the result. It never decides one.
+- "Could not check" is its own outcome. It is never shown as a pass or a fail.
+- Limits and the credit price live in `packages/shared/src/customer-check.ts`. One check runs at a time per workspace.
+- "This text is NOT visible" can be checked but not watched: a monitored element follows one spot on a page, not the absence of a text.
+- What the check saw is written to the page's active baseline as a `MonitoredElementResult`, so the next scan already compares. No pinned text is saved, so approving an expected change works as usual.
+
 ## 8. False-Positive Defense (core feature, not polish)
 
 - Scan stabilization: DOMContentLoaded + fonts + bounded network-quiet + post-load delay; animations/transitions disabled; volatile attributes stripped.
