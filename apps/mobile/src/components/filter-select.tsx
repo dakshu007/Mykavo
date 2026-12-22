@@ -29,6 +29,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { CardTitle, Small } from "@/components/ui";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 export interface FilterOption<T> {
@@ -81,7 +82,7 @@ export function FilterSelect<T>({
       >
         <Small
           color={isDefault ? palette.inkSecondary : palette.accent}
-          style={{ fontWeight: "600" }}
+          style={{ fontFamily: fonts.bodySemiBold }}
           numberOfLines={1}
         >
           {selected?.label ?? label}

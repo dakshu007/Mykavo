@@ -5,7 +5,6 @@ import {
   DMSans_700Bold,
 } from "@expo-google-fonts/dm-sans";
 import { GeistMono_400Regular, GeistMono_500Medium } from "@expo-google-fonts/geist-mono";
-import { Poppins_500Medium, Poppins_600SemiBold } from "@expo-google-fonts/poppins";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
 import { Stack, usePathname, useRouter } from "expo-router";
@@ -251,7 +250,9 @@ function Root() {
           headerShown: false,
           contentStyle: { backgroundColor: palette.canvas },
         }}
-      />
+      >
+        <Stack.Screen name="settings" options={{ presentation: "modal", animation: "slide_from_bottom" }} />
+      </Stack>
     </View>
   );
 }
@@ -266,8 +267,6 @@ export default function RootLayout() {
     DMSans_500Medium,
     DMSans_600SemiBold,
     DMSans_700Bold,
-    Poppins_500Medium,
-    Poppins_600SemiBold,
     GeistMono_400Regular,
     GeistMono_500Medium,
   });

@@ -13,7 +13,6 @@
 import { useRouter, type ErrorBoundaryProps } from "expo-router";
 import {
   Activity,
-  ChevronRight,
   Code,
   FileText,
   Gauge,
@@ -27,14 +26,13 @@ import { memo, useState } from "react";
 import { Text, View } from "react-native";
 
 import { RouteError } from "@/components/error-boundary";
-import { SeverityBadge, ChangeStatusBadge } from "@/components/badges";
 import { FilterSelect, type FilterOption } from "@/components/filter-select";
 import { Screen } from "@/components/screen";
-import { Button, Card, EmptyState, ErrorState, ListRow, LoadingState, Thumb } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorState, Group, ListRow, LoadingState, Small, Thumb } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
-import { categoryLabels, fonts, severityColors, type ChangeCategory, type Severity } from "@/lib/theme";
+import { categoryLabels, changeStatusColors, fonts, severityColors, type ChangeCategory, type Severity } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { ChangeListItem } from "@/lib/types";
 
@@ -84,32 +82,25 @@ const ChangeRow = memo(function ChangeRow({ change }: { change: ChangeListItem }
   const { palette } = useTheme();
   const router = useRouter();
   const Icon = CATEGORY_ICONS[change.category] ?? Activity;
+  const tone = severityColors(palette, change.severity);
+  const status = change.status === "NEW" ? "" : `, ${changeStatusColors(palette, change.status).label.toLowerCase()}`;
   return (
     <ListRow
       onPress={() => router.push(`/change/${change.id}`)}
-      accessibilityLabel={`${severityColors(palette, change.severity).label}: ${change.title}`}
+      accessibilityLabel={`${tone.label}: ${change.title}, ${change.websiteName}`}
       thumb={
-        <Thumb tone={toneFor(change.severity)}>
-          <Icon size={22} color={palette.ink} strokeWidth={1.9} />
+        <Thumb tone={toneFor(change.severity)} size={42}>
+          <Icon size={19} color={palette.ink} strokeWidth={1.9} />
         </Thumb>
       }
       title={change.title}
       meta={
-        <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: palette.inkSecondary }}>
-          {change.websiteName}
-          {" · "}
-          {change.pagePath ?? "Site-wide"}
-          {" · "}
-          {timeAgo(change.detectedAt)}
+        <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.inkSecondary }}>
+          <Text style={{ fontFamily: fonts.bodySemiBold, color: tone.text }}>{tone.label}</Text>
+          {`  ${change.pagePath ?? "Site-wide"}, ${change.websiteName}${status}`}
         </Text>
       }
-      below={
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 }}>
-          <SeverityBadge severity={change.severity} />
-          <ChangeStatusBadge status={change.status} />
-        </View>
-      }
-      trailing={<ChevronRight size={18} color={palette.inkFaint} />}
+      trailing={<Small color={palette.inkFaint}>{timeAgo(change.detectedAt)}</Small>}
     />
   );
 });
@@ -149,7 +140,7 @@ export default function ChangesScreen() {
         list = (
           <EmptyState
             title="No changes detected yet"
-            message="Once a website is scanned again after its baseline, meaningful changes - visual, SEO, links, scripts, performance - appear here with severity and before-and-after views."
+            message="Once a website is scanned again after its baseline, meaningful changes (visual, SEO, links, scripts, performance) appear here with severity and before-and-after views."
           />
         );
       } else if (hasRefinement) {
@@ -189,7 +180,7 @@ export default function ChangesScreen() {
     } else {
       list = data.changes.map((change) => <ChangeRow key={change.id} change={change} />);
     }
-    body = data.changes.length === 0 ? <Card>{list}</Card> : <View style={{ gap: 4 }}>{list}</View>;
+    body = data.changes.length === 0 ? <Card>{list}</Card> : <Group inset={72}>{list}</Group>;
   } else {
     body = <LoadingState />;
   }
@@ -207,7 +198,6 @@ export default function ChangesScreen() {
           alignItems: "center",
           gap: 8,
           flexWrap: "wrap",
-          marginBottom: 12,
         }}
       >
         <FilterSelect

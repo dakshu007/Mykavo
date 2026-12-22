@@ -19,6 +19,7 @@ import { Check, CircleUser, MailCheck, X } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, View } from "react-native";
 
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
 import {
   Card,
@@ -33,6 +34,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { AppRequestRow } from "@/lib/types";
 
@@ -53,7 +55,7 @@ function StatusPill({ status }: { status: AppRequestRow["status"] }) {
         backgroundColor: tone.bg,
       }}
     >
-      <Small color={tone.fg} style={{ fontWeight: "600", fontSize: 11 }}>
+      <Small color={tone.fg} style={{ fontFamily: fonts.bodySemiBold, fontSize: 11 }}>
         {tone.label}
       </Small>
     </View>
@@ -102,7 +104,7 @@ function RequestRow({
               are deliberately not one transaction, so "approved but the email
               failed" is a real state the operator has to be able to see. */}
           {row.status === "APPROVED" && !row.emailSent ? (
-            <Small color={palette.criticalStrong} style={{ fontWeight: "600", fontSize: 11.5 }}>
+            <Small color={palette.criticalStrong} style={{ fontFamily: fonts.bodySemiBold, fontSize: 11.5 }}>
               email failed - tap Re-send
             </Small>
           ) : null}
@@ -145,7 +147,7 @@ function RequestRow({
             )}
             <Small
               color={row.status === "APPROVED" ? palette.inkSecondary : palette.successStrong}
-              style={{ fontWeight: "600" }}
+              style={{ fontFamily: fonts.bodySemiBold }}
             >
               {row.status === "APPROVED" ? "Re-send" : "Approve"}
             </Small>
@@ -166,7 +168,7 @@ function RequestRow({
               })}
             >
               <X size={14} color={palette.inkSecondary} />
-              <Small color={palette.inkSecondary} style={{ fontWeight: "600" }}>
+              <Small color={palette.inkSecondary} style={{ fontFamily: fonts.bodySemiBold }}>
                 Decline
               </Small>
             </Pressable>
@@ -260,6 +262,7 @@ export default function AppRequestsScreen() {
       refreshing={refreshing}
       onRefresh={refresh}
     >
+      <AdminNav current="app-requests" />
       {header}
 
       {data.error ? (
@@ -271,7 +274,7 @@ export default function AppRequestsScreen() {
         />
       ) : (
         <>
-          <Card>
+          <Card list>
             {data.rows.map((row, index) => (
               <View key={row.id}>
                 {index > 0 ? <Divider /> : null}
@@ -284,7 +287,7 @@ export default function AppRequestsScreen() {
             ))}
           </Card>
 
-          <Small color={palette.inkSecondary} style={{ marginTop: 14 }}>
+          <Small color={palette.inkSecondary} style={{ paddingHorizontal: 6 }}>
             Approving emails the download link and reveals the app in that person&apos;s
             dashboard. Access is tied to the email address, so they have to sign in with
             the same one. Pull down to re-read.

@@ -1,7 +1,7 @@
 /**
- * Floating tab bar: a liquid-glass pill with a sliding MyKavo-yellow capsule
- * under the active tab, and a separate round glass button beside it that
- * opens the app menu (Scans, Settings and the rest).
+ * Floating tab bar: a white pill with a grey, thinly outlined capsule that
+ * slides under the active tab, and a separate round button beside it for
+ * scans (with a live dot while one is running).
  *
  * Two ways to use it:
  *   - Tap a tab.
@@ -16,17 +16,17 @@
  * when it lifts. So the capsule keeps up with the finger at full frame rate
  * even while the screen behind it is busy rendering.
  *
- * TabBarProvider owns the hide-on-scroll animation; Screen feeds it scroll
- * offsets through useTabBar().
+ * The bar is always there, except while the keyboard is up.
  */
 
 import * as Haptics from "expo-haptics";
+import { LinearGradient } from "expo-linear-gradient";
 import {
   GitCompareArrows,
   Globe,
   House,
-  LayoutGrid,
   MessageCircle,
+  Radar,
   type LucideIcon,
 } from "lucide-react-native";
 import {
@@ -49,10 +49,12 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle, Ellipse, Path } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { useAppMenu } from "@/components/app-menu";
+import { scanning, useAppShell } from "@/components/app-shell";
 import { GlassSurface } from "@/components/glass";
+import { CountBadge } from "@/components/ui";
 import { useReducedMotion } from "@/lib/reduced-motion";
 import {
   BAR_GAP,
@@ -65,63 +67,31 @@ import {
 } from "@/lib/tab-geometry";
 import { TAB_EASING_UI } from "@/lib/tab-motion";
 import { TAB_TRANSITION_MS } from "@/lib/tab-transition";
-import { gold } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 /** Height reserved at the bottom of tab screens so content clears the bar. */
 export const TAB_BAR_CLEARANCE = BAR_HEIGHT + 40;
 
-interface TabBarContextValue {
-  /** Feed vertical scroll offsets here; drives hide-on-scroll. */
-  onScroll: (offsetY: number) => void;
-  /** Show the bar again (a screen that never scrolls, or a focused input). */
-  reveal: () => void;
-}
-
-const TabBarContext = createContext<TabBarContextValue | null>(null);
 const HiddenContext = createContext<SharedValue<number> | null>(null);
 
-/** Null outside the tab group - detail screens have no floating bar. */
-export function useTabBar(): TabBarContextValue | null {
-  return useContext(TabBarContext);
+/** True inside the tab group, where the floating bar covers the bottom edge. */
+export function useInTabs(): boolean {
+  return useContext(HiddenContext) !== null;
 }
 
-/** Springs the bar in and out; reduced motion makes it a quick fade-length slide. */
+/** Slides the bar away while the keyboard is up, and back afterwards. */
 const HIDE_SPRING = { damping: 26, stiffness: 260, mass: 0.9 } as const;
 
 export function TabBarProvider({ children }: { children: ReactNode }) {
   // 0 = visible, 1 = hidden. A shared value, so the slide never touches JS.
   const hidden = useSharedValue(0);
-  const lastYRef = useRef(0);
-  const hiddenRef = useRef(false);
   const reduced = useReducedMotion();
-
-  const setHidden = useCallback(
-    (next: boolean) => {
-      if (hiddenRef.current === next) return;
-      hiddenRef.current = next;
-      hidden.set(reduced ? withTiming(next ? 1 : 0, { duration: 120 }) : withSpring(next ? 1 : 0, HIDE_SPRING));
-    },
-    [hidden, reduced],
-  );
-
-  const onScroll = useCallback(
-    (offsetY: number) => {
-      const delta = offsetY - lastYRef.current;
-      if (offsetY < 48) setHidden(false);
-      else if (delta > 6) setHidden(true);
-      else if (delta < -6) setHidden(false);
-      lastYRef.current = offsetY;
-    },
-    [setHidden],
-  );
-
-  const reveal = useCallback(() => setHidden(false), [setHidden]);
-  const value = useMemo(() => ({ onScroll, reveal }), [onScroll, reveal]);
 
   // Out of the way while the keyboard is up: on Android a resized window
   // would otherwise lift the bar over the Ask Kavo composer.
   useEffect(() => {
+    const setHidden = (next: boolean) =>
+      hidden.set(reduced ? withTiming(next ? 1 : 0, { duration: 120 }) : withSpring(next ? 1 : 0, HIDE_SPRING));
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
     const show = Keyboard.addListener(showEvent, () => setHidden(true));
@@ -130,19 +100,15 @@ export function TabBarProvider({ children }: { children: ReactNode }) {
       show.remove();
       hide.remove();
     };
-  }, [setHidden]);
+  }, [hidden, reduced]);
 
-  return (
-    <TabBarContext.Provider value={value}>
-      <HiddenContext.Provider value={hidden}>{children}</HiddenContext.Provider>
-    </TabBarContext.Provider>
-  );
+  return <HiddenContext.Provider value={hidden}>{children}</HiddenContext.Provider>;
 }
 
 /** The tabs drawn in the pill, in order. Every other route is reached from the menu. */
 export const BAR_TABS: readonly { name: string; label: string; icon: LucideIcon }[] = [
-  { name: "ask", label: "Ask Kavo", icon: MessageCircle },
   { name: "index", label: "Home", icon: House },
+  { name: "ask", label: "Ask Kavo", icon: MessageCircle },
   { name: "changes", label: "Changes", icon: GitCompareArrows },
   { name: "websites", label: "Websites", icon: Globe },
 ];
@@ -189,27 +155,59 @@ const SETTLE_SPRING = { damping: 24, stiffness: 300, mass: 0.8 } as const;
 /** How long a press must be held before it becomes a sweep. */
 const HOLD_MS = 170;
 
+/** The selected tab's icon, solid. `hole` is the colour behind it. */
+function FilledIcon({ name, ink, hole }: { name: string; ink: string; hole: string }) {
+  const line = { stroke: hole, strokeWidth: 1.6, fill: "none" } as const;
+  const bold = { stroke: ink, strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
+  return (
+    <Svg width={25} height={25} viewBox="0 0 24 24">
+      {name === "index" ? (
+        <>
+          <Path d="M3 10a2 2 0 0 1 .7-1.53l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" fill={ink} stroke={ink} strokeWidth={1.6} strokeLinejoin="round" />
+          <Path d="M9.2 21v-6.5a1.3 1.3 0 0 1 1.3-1.3h3a1.3 1.3 0 0 1 1.3 1.3V21z" fill={hole} />
+        </>
+      ) : name === "ask" ? (
+        <Path d="M3 20.3l1.2-4.3A9 9 0 1 1 8 19.8z" fill={ink} stroke={ink} strokeWidth={2} strokeLinejoin="round" />
+      ) : name === "changes" ? (
+        <>
+          <Circle cx={5} cy={6} r={3.4} fill={ink} />
+          <Circle cx={19} cy={18} r={3.4} fill={ink} />
+          <Path d="M12 6h5a2 2 0 0 1 2 2v7M15 9l-3-3 3-3M12 18H7a2 2 0 0 1-2-2V9M9 15l3 3-3 3" {...bold} />
+        </>
+      ) : (
+        <>
+          <Circle cx={12} cy={12} r={10.4} fill={ink} />
+          <Ellipse cx={12} cy={12} rx={4.2} ry={10} {...line} />
+          <Path d="M2 12h20" {...line} />
+        </>
+      )}
+    </Svg>
+  );
+}
+
 /**
- * One tab's icon. Two stacked copies: the resting colour, and ink-on-yellow
+ * One tab's icon. Two stacked copies: the outline at rest, and the solid one
  * that fades in as the capsule arrives - derived from the capsule's position,
- * so the colour can never outrun the capsule (an icon is ink BECAUSE there is
- * yellow behind it).
+ * so the icon can never outrun it.
  */
 function TabIcon({
+  name,
   icon: Icon,
+  badge,
   index,
   itemWidth,
   capsuleX,
   capsuleOpacity,
-  restColor,
 }: {
+  name: string;
   icon: LucideIcon;
+  badge: number;
   index: number;
   itemWidth: number;
   capsuleX: SharedValue<number>;
   capsuleOpacity: SharedValue<number>;
-  restColor: string;
 }) {
+  const { palette } = useTheme();
   const offset = itemOffset(index, itemWidth);
   const litStyle = useAnimatedStyle(() => {
     const lit = interpolate(
@@ -232,11 +230,12 @@ function TabIcon({
   return (
     <View style={{ width: itemWidth, height: BAR_HEIGHT, alignItems: "center", justifyContent: "center" }}>
       <Animated.View style={restStyle}>
-        <Icon size={25} color={restColor} strokeWidth={1.9} />
+        <Icon size={24} color={palette.inkSecondary} strokeWidth={1.8} />
       </Animated.View>
       <Animated.View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }, litStyle]}>
-        <Icon size={25} color={gold.ink} strokeWidth={2.4} />
+        <FilledIcon name={name} ink={palette.ink} hole={palette.capsule} />
       </Animated.View>
+      <CountBadge count={badge} style={{ position: "absolute", top: 11, left: itemWidth / 2 + 5 }} />
     </View>
   );
 }
@@ -246,7 +245,7 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
   const { width: screenWidth } = useWindowDimensions();
   const { palette } = useTheme();
   const hidden = useContext(HiddenContext);
-  const menu = useAppMenu();
+  const shell = useAppShell();
   const reduced = useReducedMotion();
 
   const routes = BAR_TABS.map((tab) => ({
@@ -422,9 +421,20 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
     transform: [{ translateX: capsuleX.get() }, { scaleY: 1 + 0.06 * lift.get() }],
   }));
 
-  const restColor = palette.ink;
+  const openChanges = shell?.overview.data?.stats.openChanges ?? 0;
+  const live = scanning(shell?.overview.data ?? null);
+  const onScans = activeName === "scans";
+  const fadeHeight = insets.bottom + 12 + BAR_HEIGHT + 26;
 
   return (
+    <>
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, right: 0, bottom: 0, height: fadeHeight }, barStyle]}>
+      <LinearGradient
+        colors={[`${palette.canvas}00`, `${palette.canvas}e6`, palette.canvas]}
+        locations={[0, 0.6, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+    </Animated.View>
     <Animated.View
       pointerEvents="box-none"
       style={[
@@ -457,7 +467,9 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
                 width: itemWidth,
                 height: BAR_HEIGHT - BAR_PADDING * 2,
                 borderRadius: (BAR_HEIGHT - BAR_PADDING * 2) / 2,
-                backgroundColor: palette.primary,
+                backgroundColor: palette.capsule,
+                borderWidth: 1,
+                borderColor: palette.capsuleLine,
               },
               capsuleStyle,
             ]}
@@ -468,17 +480,18 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
                 key={tab.route.key}
                 accessible
                 accessibilityRole="tab"
-                accessibilityLabel={tab.label}
+                accessibilityLabel={tab.name === "changes" && openChanges > 0 ? `${tab.label}, ${openChanges} open` : tab.label}
                 accessibilityState={{ selected: index === activeIndex }}
                 onAccessibilityTap={() => commit(index)}
               >
                 <TabIcon
+                  name={tab.name}
                   icon={tab.icon}
+                  badge={tab.name === "changes" ? openChanges : 0}
                   index={index}
                   itemWidth={itemWidth}
                   capsuleX={capsuleX}
                   capsuleOpacity={capsuleOpacity}
-                  restColor={restColor}
                 />
               </View>
             ))}
@@ -489,26 +502,55 @@ export function FloatingTabBar({ state, navigation }: FloatingTabBarProps) {
       <Pressable
         onPress={() => {
           tick();
-          menu?.open();
+          navigation.navigate("scans");
         }}
         accessibilityRole="button"
-        accessibilityLabel="More: scans, settings and the rest of MyKavo"
+        accessibilityLabel={live ? "Scans, one is running" : "Scans"}
+        accessibilityState={{ selected: onScans }}
         style={({ pressed }) => ({ transform: [{ scale: pressed && !reduced ? 0.94 : 1 }] })}
       >
         <GlassSurface
           radius={BAR_HEIGHT / 2}
           strongShadow
-          style={{
-            width: BAR_HEIGHT,
-            height: BAR_HEIGHT,
-            alignItems: "center",
-            justifyContent: "center",
-            ...(activeIndex < 0 ? { backgroundColor: palette.primary } : null),
-          }}
+          style={{ width: BAR_HEIGHT, height: BAR_HEIGHT, alignItems: "center", justifyContent: "center" }}
         >
-          <LayoutGrid size={24} color={activeIndex < 0 ? gold.ink : palette.ink} strokeWidth={1.9} />
+          {onScans ? (
+            <View
+              style={{
+                position: "absolute",
+                top: BAR_PADDING,
+                left: BAR_PADDING,
+                right: BAR_PADDING,
+                bottom: BAR_PADDING,
+                borderRadius: BAR_HEIGHT / 2,
+                backgroundColor: palette.capsule,
+                borderWidth: 1,
+                borderColor: palette.capsuleLine,
+              }}
+            />
+          ) : null}
+          {/* In a View of its own so it stacks above the capsule. */}
+          <View>
+            <Radar size={24} color={onScans ? palette.ink : palette.inkSecondary} strokeWidth={onScans ? 2.3 : 1.8} />
+          </View>
+          {live ? (
+            <View
+              style={{
+                position: "absolute",
+                top: 15,
+                right: 15,
+                width: 11,
+                height: 11,
+                borderRadius: 6,
+                borderWidth: 2,
+                borderColor: onScans ? palette.capsule : palette.chrome,
+                backgroundColor: palette.success,
+              }}
+            />
+          ) : null}
         </GlassSurface>
       </Pressable>
     </Animated.View>
+    </>
   );
 }

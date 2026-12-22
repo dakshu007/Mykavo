@@ -448,7 +448,7 @@ const ADMIN = {
   "/api/mobile/keywords": () => ({
     websites: WEBSITES.map((w, i) => ({ id: w.id, name: w.name, url: w.url, ready: i < 2, searchConsole: i === 0, wordpress: i === 0, posts: 3 - i, ideas: 12 - i * 4 })),
     writing: 0,
-    allowance: { postsLeft: 8, reportsLeft: 2, postsLimit: 10, reportsLimit: 3, refillsOn: iso(-12 * DAY), blocked: null },
+    allowance: { postsLeft: 8, reportsLeft: 2, postsLimit: 10, reportsLimit: 3, refillsOn: "January 3", blocked: null },
   }),
 };
 
@@ -518,7 +518,7 @@ function writerSite(id) {
     posts: [{ id: "wpost_1", keyword: "emergency plumber", title: "What Counts as a Plumbing Emergency?", status: "READY", updatedAt: iso(DAY), wpDraft: null }],
     wordpress: { siteUrl: w.url, pluginVersion: "1.3.2", supportsDrafts: true, draftsUrl: `${w.url}/wp-admin/edit.php?post_status=draft` },
     writing: {},
-    allowance: { postsLeft: 8, reportsLeft: 2, postsLimit: 10, reportsLimit: 3, refillsOn: iso(-12 * DAY), blocked: null, upgrade: null },
+    allowance: { postsLeft: 8, reportsLeft: 2, postsLimit: 10, reportsLimit: 3, refillsOn: "January 3", blocked: null, upgrade: null },
   };
 }
 

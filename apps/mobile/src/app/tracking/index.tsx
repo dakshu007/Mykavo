@@ -13,6 +13,7 @@ import { Pressable, View } from "react-native";
 
 import { Bar, channelColor, channelTone, Chip, KeyRow } from "@/components/admin";
 import { FilterSelect, type FilterOption } from "@/components/filter-select";
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
 import {
   Card,
@@ -25,10 +26,12 @@ import {
   Pill,
   Small,
   StatTile,
+  Section,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import {
   TRACKING_CHANNEL_LABEL,
@@ -53,7 +56,7 @@ function UserRow({ row, onPress }: { row: TrackingRow; onPress: () => void }) {
     >
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Small color={palette.ink} style={{ fontWeight: "600", flexShrink: 1 }} numberOfLines={1}>
+          <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold, flexShrink: 1 }} numberOfLines={1}>
             {row.name}
           </Small>
           {row.paid || row.plan === "pro_trial" ? (
@@ -132,26 +135,27 @@ export default function TrackingScreen() {
       refreshing={refreshing}
       onRefresh={refresh}
     >
+      <AdminNav current="tracking" />
       {header}
 
       {!data.recording ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <Small color={palette.warningStrong}>
             Activity is not being recorded yet: the user_activity migration has not run on the server.
           </Small>
         </Card>
       ) : null}
 
-      <View style={{ flexDirection: "row", gap: 10, marginBottom: 10 }}>
+      <View style={{ flexDirection: "row", gap: 10, marginBottom: -10 }}>
         <StatTile label="Users" value={kpis.users} />
         <StatTile label="Active today" value={kpis.activeToday} />
       </View>
-      <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
+      <View style={{ flexDirection: "row", gap: 10 }}>
         <StatTile label="Active 7 days" value={kpis.active7d} />
         <StatTile label="Active 30 days" value={kpis.active30d} />
       </View>
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 2 }}>Where people use MyKavo</CardTitle>
         <Small color={palette.inkSecondary}>Active means used in the last 7 days.</Small>
         {TRACKING_CHANNELS.map((ch) => {
@@ -164,7 +168,7 @@ export default function TrackingScreen() {
                 value={
                   <View style={{ flexDirection: "row", gap: 6, alignItems: "center" }}>
                     <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: channelColor(palette, ch) }} />
-                    <Small color={palette.ink} style={{ fontWeight: "600" }}>
+                    <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
                       {c.adopted} set up · {c.active} active
                     </Small>
                     {c.stuck > 0 ? (
@@ -178,13 +182,13 @@ export default function TrackingScreen() {
         })}
       </Card>
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 8 }}>How far people get</CardTitle>
         {kpis.funnel.map((step) => (
           <View key={step.label} style={{ paddingVertical: 6, gap: 5 }}>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <Small color={palette.ink}>{step.label}</Small>
-              <Small color={palette.ink} style={{ fontWeight: "600" }}>
+              <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
                 {step.count}
               </Small>
             </View>
@@ -194,13 +198,13 @@ export default function TrackingScreen() {
       </Card>
 
       {data.extension && data.extension.installs > 0 ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 8 }}>Chrome extension</CardTitle>
           {data.extension.steps.map((step) => (
             <View key={step.label} style={{ paddingVertical: 6, gap: 5 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <Small color={palette.ink}>{step.label}</Small>
-                <Small color={palette.ink} style={{ fontWeight: "600" }}>
+                <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
                   {step.count}
                 </Small>
               </View>
@@ -218,8 +222,8 @@ export default function TrackingScreen() {
       {data.rows.length === 0 ? (
         <EmptyState title="Nobody here" message="No one matches this filter right now." />
       ) : (
+        <Section title="People">
         <Card>
-          <CardTitle style={{ marginBottom: 2 }}>People</CardTitle>
           <Small color={palette.inkSecondary}>
             {data.total > data.rows.length
               ? `The ${data.rows.length} most recently active of ${data.total}`
@@ -232,6 +236,7 @@ export default function TrackingScreen() {
             </View>
           ))}
         </Card>
+        </Section>
       )}
     </Screen>
   );

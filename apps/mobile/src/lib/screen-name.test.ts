@@ -7,6 +7,9 @@ describe("screenName", () => {
     expect(screenName("/changes")).toBe("Changes");
     expect(screenName("/change/cm9x2k4lq0000abc")).toBe("Change detail");
     expect(screenName("/website/new")).toBe("Add website");
+    expect(screenName("/admin")).toBe("Admin");
+    expect(screenName("/kavo")).toBe("Kavo");
+    expect(screenName("/tracking/usr_1")).toBe("Tracked person");
     expect(screenName("/website/abc123")).toBe("Website detail");
   });
 

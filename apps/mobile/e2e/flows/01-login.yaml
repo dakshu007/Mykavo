@@ -14,6 +14,6 @@ appId: app.mykavo.mobile
 - hideKeyboard
 - tapOn: "Sign in"
 - extendedWaitUntil:
-    visible: "Smoke Agency"
+    visible: "Hey, .*"
     timeout: 45000
 - takeScreenshot: 02-home

@@ -12,8 +12,6 @@
  * more than anyone will scroll on a phone.
  */
 
-import { useRouter } from "expo-router";
-import { ArrowLeft } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
@@ -26,7 +24,6 @@ const NOTICES_URL =
   "https://github.com/dakshu007/Mykavo-app-download/blob/main/THIRD-PARTY-NOTICES.md";
 
 export default function LicensesScreen() {
-  const router = useRouter();
   const { palette } = useTheme();
   const [query, setQuery] = useState("");
 
@@ -43,17 +40,8 @@ export default function LicensesScreen() {
   return (
     <Screen
       title="Open source licences"
-      subtitle={`${THIRD_PARTY_PACKAGES.length} packages ship inside MyKavo`}
+      subtitle={`${THIRD_PARTY_PACKAGES.length} packages`}
     >
-      <Pressable
-        onPress={() => router.back()}
-        hitSlop={10}
-        style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-      >
-        <ArrowLeft size={15} color={palette.inkSecondary} />
-        <Small>Settings</Small>
-      </Pressable>
-
       <Card>
         <Body>
           MyKavo is built on open-source software. These are the packages it

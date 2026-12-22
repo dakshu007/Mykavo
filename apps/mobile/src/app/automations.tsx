@@ -10,9 +10,10 @@
 
 import { Stack } from "expo-router";
 import { useState } from "react";
-import { Alert, Switch, View } from "react-native";
+import { Alert, View } from "react-native";
 
 import { Chip, KeyRow } from "@/components/admin";
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
 import {
   Card,
@@ -21,10 +22,12 @@ import {
   ErrorState,
   LoadingState,
   Small,
+  Toggle,
 } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { AutomationItem, FlowListItem, UpdateEmailPanel } from "@/lib/types";
 
@@ -50,7 +53,7 @@ function AutomationRow({
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11 }}>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <Small color={palette.ink} style={{ fontWeight: "600" }}>
+          <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
             {item.name}
           </Small>
           {item.customised ? <Chip label="Edited" fg={palette.ink} bg={palette.surface} /> : null}
@@ -67,12 +70,10 @@ function AutomationRow({
           {s.lastSentAt ? ` · last ${timeAgo(s.lastSentAt)}` : ""}
         </Small>
       </View>
-      <Switch
+      <Toggle
         value={item.enabled}
         disabled={busy}
         onValueChange={onToggle}
-        trackColor={{ false: palette.line, true: palette.primary }}
-        thumbColor={item.enabled ? palette.primaryContrast : palette.card}
         accessibilityLabel={`${item.name}: ${item.enabled ? "on" : "off"}`}
       />
     </View>
@@ -90,7 +91,7 @@ function UpdatePanel({ title, panel }: { title: string; panel: UpdateEmailPanel 
   const release = panel.release;
   return (
     <View style={{ paddingVertical: 8 }}>
-      <Small color={palette.ink} style={{ fontWeight: "600" }}>
+      <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
         {title}
       </Small>
       <Small color={palette.inkSecondary}>
@@ -176,10 +177,11 @@ export default function AutomationsScreen() {
       refreshing={refreshing}
       onRefresh={refresh}
     >
+      <AdminNav current="automations" />
       {header}
 
       {!data.ready ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <Small color={palette.warningStrong}>
             Settings cannot be saved yet: run the email_automation migration on the server first.
           </Small>
@@ -187,7 +189,7 @@ export default function AutomationsScreen() {
       ) : null}
 
       {data.unsubscribes ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <KeyRow
             label="Unsubscribed from optional emails"
             value={data.unsubscribes.total}
@@ -200,7 +202,7 @@ export default function AutomationsScreen() {
         const items = data.automations.filter((a) => a.group === group);
         if (items.length === 0) return null;
         return (
-          <Card key={group} style={{ marginBottom: 14 }}>
+          <Card key={group}>
             <CardTitle style={{ marginBottom: 4 }}>{group}</CardTitle>
             {items.map((item, i) => (
               <View key={item.key}>
@@ -216,7 +218,7 @@ export default function AutomationsScreen() {
         );
       })}
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 4 }}>Flows</CardTitle>
         {data.systemFlows.map((f, i) => (
           <View key={f.id}>
@@ -237,7 +239,7 @@ export default function AutomationsScreen() {
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 11 }}>
                   <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                      <Small color={palette.ink} style={{ fontWeight: "600", flexShrink: 1 }} numberOfLines={1}>
+                      <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold, flexShrink: 1 }} numberOfLines={1}>
                         {f.name}
                       </Small>
                       <Chip label={f.status.toLowerCase()} fg={tone.fg} bg={tone.bg} />
@@ -246,12 +248,10 @@ export default function AutomationsScreen() {
                       {f.steps} steps · {f.sent} sent · {f.runs.active} in progress · {f.runs.completed} finished
                     </Small>
                   </View>
-                  <Switch
+                  <Toggle
                     value={f.status === "ACTIVE"}
                     disabled={busy !== null}
                     onValueChange={() => void toggleFlow(f)}
-                    trackColor={{ false: palette.line, true: palette.primary }}
-                    thumbColor={f.status === "ACTIVE" ? palette.primaryContrast : palette.card}
                     accessibilityLabel={`${f.name}: ${f.status === "ACTIVE" ? "on" : "off"}`}
                   />
                 </View>
@@ -261,7 +261,7 @@ export default function AutomationsScreen() {
         )}
       </Card>
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 2 }}>Update emails</CardTitle>
         <UpdatePanel title="WordPress plugin" panel={data.updates.plugin} />
         <Divider />

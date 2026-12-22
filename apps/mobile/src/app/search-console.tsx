@@ -39,6 +39,7 @@ import { api } from "@/lib/api";
 import { deltaPresentation, percentChange } from "@/lib/delta";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { GscDimensionItem, GscWebsiteReport } from "@/lib/types";
 
@@ -84,9 +85,10 @@ function StatTile({
       style={{
         flexGrow: 1,
         flexBasis: "45%",
-        backgroundColor: palette.surface,
-        borderRadius: 16,
-        padding: 13,
+        backgroundColor: palette.card,
+        borderRadius: 20,
+        paddingHorizontal: 16,
+        paddingVertical: 14,
         gap: 3,
       }}
     >
@@ -96,7 +98,7 @@ function StatTile({
       <CardTitle style={{ fontSize: 22, lineHeight: 27 }}>{value}</CardTitle>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
         <Arrow size={13} color={tone} strokeWidth={2.4} />
-        <Small color={tone} style={{ fontWeight: "600" }}>
+        <Small color={tone} style={{ fontFamily: fonts.bodySemiBold }}>
           {deltaLabel ?? "no earlier data"}
         </Small>
         <Small color={palette.inkFaint}>vs prev {windowDays}d</Small>
@@ -133,7 +135,7 @@ function Sparkline({ values }: { values: number[] }) {
             borderRadius: 2,
             // The most recent day carries the accent; the rest recede, so the
             // eye lands on "today" without a label.
-            backgroundColor: index === lastIndex ? palette.chartGold : palette.inkFaint,
+            backgroundColor: index === lastIndex ? palette.primary : palette.bar,
             opacity: index === lastIndex ? 1 : 0.45,
           }}
         />
@@ -171,7 +173,7 @@ function DimensionRow({ row, mono }: { row: GscDimensionItem; mono?: boolean }) 
             {row.key}
           </Small>
         )}
-        <Small color={palette.ink} style={{ fontWeight: "600" }}>
+        <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
           {formatNumber(row.clicks)}
         </Small>
       </View>
@@ -179,7 +181,7 @@ function DimensionRow({ row, mono }: { row: GscDimensionItem; mono?: boolean }) 
         <Small color={palette.inkFaint}>{formatNumber(row.impressions)} impressions</Small>
         <Small color={palette.inkFaint}>pos {row.position.toFixed(1)}</Small>
         {delta !== null && delta !== 0 ? (
-          <Small color={tone} style={{ fontWeight: "600" }}>
+          <Small color={tone} style={{ fontFamily: fonts.bodySemiBold }}>
             {delta > 0 ? "+" : ""}
             {formatNumber(delta)} clicks
           </Small>
@@ -196,8 +198,8 @@ function ReportBody({ report }: { report: GscWebsiteReport }) {
   return (
     <>
       {report.lastError ? (
-        <Card style={{ marginBottom: 14, backgroundColor: palette.criticalSoft }}>
-          <Small color={palette.criticalStrong} style={{ fontWeight: "600" }}>
+        <Card style={{ backgroundColor: palette.criticalSoft }}>
+          <Small color={palette.criticalStrong} style={{ fontFamily: fonts.bodySemiBold }}>
             Last sync failed
           </Small>
           <Small color={palette.criticalStrong}>{report.lastError}</Small>
@@ -233,7 +235,7 @@ function ReportBody({ report }: { report: GscWebsiteReport }) {
       </View>
 
       {report.trend.length > 1 ? (
-        <Card style={{ marginTop: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 2 }}>Clicks per day</CardTitle>
           <Small color={palette.inkSecondary} style={{ marginBottom: 10 }}>
             Last {report.trend.length} days
@@ -243,7 +245,7 @@ function ReportBody({ report }: { report: GscWebsiteReport }) {
       ) : null}
 
       {report.topQueries.length > 0 ? (
-        <Card style={{ marginTop: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 2 }}>Top queries</CardTitle>
           {report.topQueries.map((row, index) => (
             <View key={row.key}>
@@ -255,7 +257,7 @@ function ReportBody({ report }: { report: GscWebsiteReport }) {
       ) : null}
 
       {report.topPages.length > 0 ? (
-        <Card style={{ marginTop: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 2 }}>Top pages</CardTitle>
           {report.topPages.map((row, index) => (
             <View key={row.key}>
@@ -266,7 +268,7 @@ function ReportBody({ report }: { report: GscWebsiteReport }) {
         </Card>
       ) : null}
 
-      <Small color={palette.inkSecondary} style={{ marginTop: 14 }}>
+      <Small color={palette.inkSecondary} style={{ paddingHorizontal: 6 }}>
         {report.property ? `${report.property} · ` : ""}
         Synced {timeAgo(report.lastSyncAt)}. Figures come from MyKavo&apos;s copy of Search
         Console, refreshed by the daily sync.
@@ -348,7 +350,7 @@ export default function SearchConsoleScreen() {
               })}
             >
               <ExternalLink size={14} color={palette.inkSecondary} />
-              <Small color={palette.inkSecondary} style={{ fontWeight: "600" }}>
+              <Small color={palette.inkSecondary} style={{ fontFamily: fonts.bodySemiBold }}>
                 Open the dashboard
               </Small>
             </Pressable>
@@ -357,12 +359,12 @@ export default function SearchConsoleScreen() {
       ) : (
         <>
           {data.websites.length > 1 ? (
-            <View style={{ flexDirection: "row", marginBottom: 12 }}>
+            <View style={{ flexDirection: "row" }}>
               <FilterSelect
                 label="Website"
                 value={report?.websiteId ?? null}
                 options={options}
-                isDefault={false}
+                isDefault
                 onChange={setWebsiteId}
               />
             </View>

@@ -17,6 +17,7 @@ import {
   LoadingState,
   Mono,
   Small,
+  Section,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDateTime, hostOf, timeAgo } from "@/lib/format";
@@ -61,7 +62,7 @@ export default function TrackingUserScreen() {
     <Screen title={row.name} subtitle={row.email} refreshing={refreshing} onRefresh={refresh}>
       {header}
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <KeyRow label="Plan" value={row.plan === "pro_trial" ? "Pro trial" : row.plan} note={row.paid ? "Paying" : null} />
         <Divider />
         <KeyRow label="Signed up" value={timeAgo(row.signedUpAt)} note={formatDateTime(row.signedUpAt)} />
@@ -83,7 +84,7 @@ export default function TrackingUserScreen() {
         ) : null}
       </Card>
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 4 }}>Channels</CardTitle>
         {TRACKING_CHANNELS.map((ch, i) => {
           const state = row.channels[ch];
@@ -102,7 +103,7 @@ export default function TrackingUserScreen() {
       </Card>
 
       {data.heat.length > 0 ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 2 }}>Last 30 days</CardTitle>
           <Small color={palette.inkSecondary} style={{ marginBottom: 10 }}>
             One square per day, filled when they used that channel.
@@ -131,7 +132,7 @@ export default function TrackingUserScreen() {
         </Card>
       ) : null}
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 4 }}>Timeline</CardTitle>
         {data.timeline.length === 0 ? (
           <Small color={palette.inkSecondary}>Nothing recorded yet.</Small>
@@ -167,7 +168,7 @@ export default function TrackingUserScreen() {
       </Card>
 
       {data.pages.length > 0 ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 4 }}>Pages they use</CardTitle>
           {data.pages.map((p, i) => (
             <View key={p.route}>
@@ -179,7 +180,7 @@ export default function TrackingUserScreen() {
       ) : null}
 
       {data.devices.length > 0 ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 4 }}>Devices</CardTitle>
           {data.devices.map((d, i) => (
             <View key={`${d.label}-${i}`}>
@@ -195,7 +196,7 @@ export default function TrackingUserScreen() {
       ) : null}
 
       {data.workspaces.length > 0 ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 4 }}>Workspaces</CardTitle>
           {data.workspaces.map((w, i) => (
             <View key={w.id}>
@@ -207,8 +208,8 @@ export default function TrackingUserScreen() {
       ) : null}
 
       {data.websites.length > 0 ? (
-        <Card>
-          <CardTitle style={{ marginBottom: 4 }}>Websites</CardTitle>
+        <Section title="Websites">
+        <Card list>
           {data.websites.map((w, i) => (
             <View key={w.id}>
               {i > 0 ? <Divider /> : null}
@@ -222,6 +223,7 @@ export default function TrackingUserScreen() {
             </View>
           ))}
         </Card>
+        </Section>
       ) : null}
     </Screen>
   );

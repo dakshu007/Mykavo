@@ -13,7 +13,7 @@
  */
 
 import { useLocalSearchParams, useRouter, type ErrorBoundaryProps } from "expo-router";
-import { AlertTriangle, ArrowLeft, Search } from "lucide-react-native";
+import { AlertTriangle, Search } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -165,17 +165,6 @@ export default function NewWebsiteScreen() {
     });
   }
 
-  const back = (
-    <Pressable
-      onPress={() => (step === "select" ? router.replace("/(tabs)/websites") : router.back())}
-      hitSlop={10}
-      style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-    >
-      <ArrowLeft size={15} color={palette.inkSecondary} />
-      <Small>{step === "select" ? "Websites" : "Back"}</Small>
-    </Pressable>
-  );
-
   const errorBanner = error ? (
     <View
       style={{
@@ -195,8 +184,7 @@ export default function NewWebsiteScreen() {
 
   if (step === "url") {
     return (
-      <Screen title="Add a website" subtitle="Paste the address and MyKavo finds the pages.">
-        {back}
+      <Screen title="Add a website" subtitle="MyKavo finds its pages">
         <Card>
           <View style={{ gap: 16 }}>
             <Field
@@ -247,8 +235,6 @@ export default function NewWebsiteScreen() {
           : `${selected.size} selected`
       }
     >
-      {back}
-
       {warnings.length > 0 || truncated ? (
         <View
           style={{

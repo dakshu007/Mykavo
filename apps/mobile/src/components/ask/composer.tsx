@@ -14,7 +14,7 @@ import { Pressable, Text, TextInput, View } from "react-native";
 
 import { GlassSurface } from "@/components/glass";
 import { useReducedMotion } from "@/lib/reduced-motion";
-import { fonts, gold, radius } from "@/lib/theme";
+import { fonts, radius } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 const MAX_CHARS = 4000;
@@ -119,14 +119,14 @@ export const Composer = forwardRef<
             borderRadius: 23,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: busy || canSend ? gold.ink : palette.line,
+            backgroundColor: busy || canSend ? palette.ink : palette.surface,
             transform: [{ scale: pressed && !reduced ? 0.92 : 1 }],
           })}
         >
           {busy ? (
-            <Square size={15} color={gold.gold} fill={gold.gold} />
+            <Square size={15} color={palette.inkInverse} fill={palette.inkInverse} />
           ) : (
-            <ArrowUp size={22} color={canSend ? gold.gold : palette.inkFaint} strokeWidth={2.4} />
+            <ArrowUp size={22} color={canSend ? palette.inkInverse : palette.inkFaint} strokeWidth={2.4} />
           )}
         </Pressable>
       </GlassSurface>

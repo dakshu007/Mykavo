@@ -4,11 +4,15 @@
  * fx palette; never hardcode colors in screens.
  */
 
-import { LinearGradient } from "expo-linear-gradient";
-import { type ReactNode } from "react";
+import { ChevronDown, ChevronRight, ExternalLink, Search, X, type LucideIcon } from "lucide-react-native";
+import { Children, Fragment, isValidElement, useEffect, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Pressable,
+  StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -19,7 +23,7 @@ import {
 
 import { useReducedMotion } from "@/lib/reduced-motion";
 import { useTheme } from "@/lib/theme-context";
-import { cardShadow, radius, type, fonts } from "@/lib/theme";
+import { floatShadow, radius, type, fonts } from "@/lib/theme";
 
 /* ------------------------------ text ------------------------------------- */
 
@@ -94,11 +98,11 @@ export function Small({ children, color, style, numberOfLines }: TextProps) {
   );
 }
 
-/** 11px uppercase tracked label - the web `label-micro` utility. */
+/** Small quiet label in sentence case, for the line above a value or a group. */
 export function MicroLabel({ children, color, style }: TextProps) {
   const { palette } = useTheme();
   return (
-    <Text style={[type.micro, { color: color ?? palette.inkFaint, textTransform: "uppercase" }, style]}>
+    <Text style={[type.micro, { color: color ?? palette.inkSecondary }, style]}>
       {children}
     </Text>
   );
@@ -123,22 +127,25 @@ export function Card({
   children,
   style,
   padded = true,
+  list = false,
 }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   padded?: boolean;
+  /** Holds rows that bring their own vertical space. */
+  list?: boolean;
 }) {
-  const { palette, theme } = useTheme();
+  const { palette } = useTheme();
   return (
     <View
       style={[
         {
           backgroundColor: palette.card,
           borderRadius: radius.card,
-          padding: padded ? 20 : 0,
+          padding: padded ? 18 : 0,
+          paddingVertical: padded ? (list ? 6 : 18) : 0,
           overflow: padded ? undefined : "hidden",
         },
-        cardShadow(theme),
         style,
       ]}
     >
@@ -147,63 +154,260 @@ export function Card({
   );
 }
 
-/** Stat tile: micro label on top, large value, optional caption + gradient. */
+/** Stat tile: a big number with its quiet label underneath. */
 export function StatTile({
   label,
   value,
   caption,
-  gradient,
+  onPress,
+  tone,
   style,
 }: {
   label: string;
   value: string | number;
   caption?: ReactNode;
-  gradient?: [string, string, string];
+  onPress?: () => void;
+  /** Colour of the number, for one that needs attention. */
+  tone?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { palette, theme } = useTheme();
-  const inner = (
-    <View style={{ padding: 16, gap: 10, minHeight: 96, justifyContent: "space-between" }}>
-      <MicroLabel color={gradient && theme === "light" ? "#16181d99" : undefined}>
-        {label}
-      </MicroLabel>
-      <View style={{ gap: 2 }}>
-        <Text
-          style={{
-            fontFamily: fonts.bodySemiBold,
-            fontSize: 26,
-            lineHeight: 32,
-            color: palette.ink,
-          }}
-        >
-          {value}
-        </Text>
-        {caption ? <View>{slot(caption, [type.small, { color: palette.inkSecondary }])}</View> : null}
-      </View>
-    </View>
-  );
-
-  if (gradient) {
-    return (
-      <LinearGradient
-        colors={gradient}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={[{ borderRadius: radius.tile, flex: 1 }, cardShadow(theme), style]}
-      >
-        {inner}
-      </LinearGradient>
-    );
-  }
+  const { palette } = useTheme();
   return (
-    <View
-      style={[
-        { backgroundColor: palette.card, borderRadius: radius.tile, flex: 1 },
-        cardShadow(theme),
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      style={({ pressed }) => [
+        {
+          backgroundColor: palette.card,
+          borderRadius: radius.card,
+          flex: 1,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+          gap: 2,
+          opacity: pressed ? 0.75 : 1,
+        },
         style,
       ]}
     >
-      {inner}
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
+        style={{ fontFamily: fonts.bodySemiBold, fontSize: 24, lineHeight: 30, letterSpacing: -0.4, color: tone ?? palette.ink }}
+      >
+        {value}
+      </Text>
+      <Small numberOfLines={1}>{label}</Small>
+      {caption ? <View>{slot(caption, [type.small, { color: palette.inkFaint }])}</View> : null}
+    </Pressable>
+  );
+}
+
+/**
+ * A labelled group: the small grey label sits outside the card, an optional
+ * action to its right, and an optional footnote under it.
+ */
+export function Section({
+  title,
+  action,
+  footnote,
+  children,
+}: {
+  title?: string;
+  action?: { label: string; onPress: () => void };
+  footnote?: string;
+  children: ReactNode;
+}) {
+  const { palette } = useTheme();
+  return (
+    <View style={{ gap: 8 }}>
+      {title ? (
+        <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 6, minHeight: 20 }}>
+          <Text accessibilityRole="header" style={{ flex: 1, fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: palette.inkSecondary }}>
+            {title}
+          </Text>
+          {action ? (
+            <Pressable onPress={action.onPress} hitSlop={12} accessibilityRole="button" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: palette.inkSecondary }}>{action.label}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      {children}
+      {footnote ? <Small style={{ paddingHorizontal: 6, fontSize: 13, lineHeight: 18 }}>{footnote}</Small> : null}
+    </View>
+  );
+}
+
+/** A Section whose content folds away when its title is tapped. */
+export function FoldSection({
+  title,
+  count,
+  initiallyOpen = true,
+  children,
+}: {
+  title: string;
+  count?: number;
+  initiallyOpen?: boolean;
+  children: ReactNode;
+}) {
+  const { palette } = useTheme();
+  const reduced = useReducedMotion();
+  const [open, setOpen] = useState(initiallyOpen);
+  const [turn] = useState(() => new Animated.Value(initiallyOpen ? 1 : 0));
+  useEffect(() => {
+    if (reduced) {
+      turn.setValue(open ? 1 : 0);
+      return;
+    }
+    const animation = Animated.timing(turn, { toValue: open ? 1 : 0, duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [open, reduced, turn]);
+  return (
+    <View style={{ gap: 8 }}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        hitSlop={8}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 6, alignSelf: "flex-start", opacity: pressed ? 0.6 : 1 })}
+      >
+        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: palette.inkSecondary }}>
+          {count === undefined ? title : `${title} · ${count}`}
+        </Text>
+        <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ["-90deg", "0deg"] }) }] }}>
+          <ChevronDown size={15} color={palette.inkSecondary} />
+        </Animated.View>
+      </Pressable>
+      {open ? children : null}
+    </View>
+  );
+}
+
+/** A white card of rows with thin inset lines between them. */
+export function Group({ children, inset = 52 }: { children: ReactNode; inset?: number }) {
+  const items = Children.toArray(children).filter((c) => isValidElement(c));
+  if (items.length === 0) return null;
+  return (
+    <Card padded={false}>
+      {items.map((child, i) => (
+        <Fragment key={isValidElement(child) && child.key !== null ? child.key : i}>
+          {i > 0 ? <Divider style={{ marginLeft: inset, marginRight: 16 }} /> : null}
+          {child}
+        </Fragment>
+      ))}
+    </Card>
+  );
+}
+
+/**
+ * One row of a Group: a bare line icon, a title, an optional quiet second
+ * line, and a value, switch or chevron at the end.
+ */
+export function Row({
+  icon: Icon,
+  leading,
+  title,
+  caption,
+  captionLines = 2,
+  value,
+  trailing,
+  onPress,
+  external = false,
+  tone,
+  disabled = false,
+  accessibilityLabel,
+}: {
+  icon?: LucideIcon;
+  /** Instead of an icon: a status ring, a letter, an avatar. */
+  leading?: ReactNode;
+  title: string;
+  caption?: ReactNode;
+  captionLines?: number;
+  value?: string | number;
+  trailing?: ReactNode;
+  onPress?: () => void;
+  /** Opens the browser: a different glyph at the end. */
+  external?: boolean;
+  /** Text and icon colour (sign out). */
+  tone?: string;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const { palette } = useTheme();
+  const colour = tone ?? palette.ink;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled || !onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        minHeight: 54,
+        paddingHorizontal: 18,
+        paddingVertical: 12,
+        backgroundColor: pressed ? palette.surface : "transparent",
+        opacity: disabled ? 0.5 : 1,
+      })}
+    >
+      {Icon ? <Icon size={20} color={colour} strokeWidth={1.8} /> : slot(leading)}
+      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+        <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colour }}>
+          {title}
+        </Text>
+        {typeof caption === "string" || typeof caption === "number" ? (
+          <Text numberOfLines={captionLines} style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.inkSecondary }}>
+            {caption}
+          </Text>
+        ) : (
+          caption
+        )}
+      </View>
+      {value !== undefined ? (
+        <Text numberOfLines={1} style={{ maxWidth: "46%", fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: palette.inkSecondary }}>
+          {value}
+        </Text>
+      ) : null}
+      {trailing !== undefined ? (
+        slot(trailing, { fontFamily: fonts.body, fontSize: 14, color: palette.inkSecondary })
+      ) : onPress && !tone ? (
+        external ? (
+          <ExternalLink size={16} color={palette.inkFaint} strokeWidth={1.8} />
+        ) : (
+          <ChevronRight size={18} color={palette.inkFaint} strokeWidth={1.8} />
+        )
+      ) : null}
+    </Pressable>
+  );
+}
+
+/** A small count: ink on yellow, the app's one loud colour. */
+export function CountBadge({ count, style }: { count: number; style?: StyleProp<ViewStyle> }) {
+  const { palette } = useTheme();
+  if (count <= 0) return null;
+  return (
+    <View
+      style={[
+        {
+          minWidth: 20,
+          height: 20,
+          borderRadius: 10,
+          paddingHorizontal: 5,
+          backgroundColor: palette.primary,
+          alignItems: "center",
+          justifyContent: "center",
+        },
+        style,
+      ]}
+    >
+      <Text allowFontScaling={false} style={{ fontFamily: fonts.bodyBold, fontSize: 11.5, lineHeight: 15, color: palette.primaryContrast }}>
+        {count > 99 ? "99+" : count}
+      </Text>
     </View>
   );
 }
@@ -225,13 +429,13 @@ export function LargeTitle({ children, trailing }: { children: string; trailing?
 }
 
 /**
- * Rounded-square thumbnail for list rows: a tinted tile with an icon or a
+ * Round thumbnail for list rows: a softly tinted circle with an icon or a
  * letter. `tone` picks a status tint so a row can say "critical" at a glance.
  */
 export function Thumb({
   children,
   tone = "neutral",
-  size = 56,
+  size = 44,
 }: {
   children: ReactNode;
   tone?: "neutral" | "gold" | "critical" | "warning" | "success" | "ink";
@@ -251,10 +455,8 @@ export function Thumb({
       style={{
         width: size,
         height: size,
-        borderRadius: radius.thumb,
+        borderRadius: size / 2,
         backgroundColor: bg[tone],
-        borderWidth: tone === "neutral" ? 1 : 0,
-        borderColor: palette.line,
         alignItems: "center",
         justifyContent: "center",
       }}
@@ -265,9 +467,8 @@ export function Thumb({
 }
 
 /**
- * A list row in the reference style: thumbnail, a large title, one line of
- * quiet metadata, and an optional trailing node. No card around it - rows
- * sit straight on the canvas with generous spacing.
+ * A roomier row for lists of things (websites, changes): thumbnail, title,
+ * one line of quiet metadata, and an optional trailing node. Lives in a Group.
  */
 export function ListRow({
   thumb,
@@ -288,7 +489,6 @@ export function ListRow({
   accessibilityLabel?: string;
 }) {
   const { palette } = useTheme();
-  const reducedMotion = useReducedMotion();
   return (
     <Pressable
       onPress={onPress}
@@ -298,21 +498,19 @@ export function ListRow({
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",
-        gap: 16,
-        paddingVertical: 12,
-        paddingHorizontal: 4,
-        borderRadius: 20,
+        gap: 14,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
         backgroundColor: pressed ? palette.surface : "transparent",
-        transform: [{ scale: pressed && !reducedMotion ? 0.99 : 1 }],
       })}
     >
       {slot(thumb)}
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 18, lineHeight: 24, color: palette.ink }} numberOfLines={1}>
+        <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 22, color: palette.ink }} numberOfLines={1}>
           {title}
         </Text>
         {typeof meta === "string" || typeof meta === "number" ? (
-          <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 20, color: palette.inkSecondary }} numberOfLines={1}>
+          <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.inkSecondary }} numberOfLines={1}>
             {meta}
           </Text>
         ) : (
@@ -348,13 +546,13 @@ export function Fab({
         position: "absolute",
         right: 18,
         bottom,
-        width: 68,
-        height: 68,
-        borderRadius: 34,
+        width: 60,
+        height: 60,
+        borderRadius: 30,
         backgroundColor: palette.primary,
         alignItems: "center",
         justifyContent: "center",
-        boxShadow: theme === "dark" ? "0px 10px 26px rgba(0,0,0,0.55)" : "0px 10px 26px rgba(122,92,0,0.30)",
+        boxShadow: floatShadow(theme, true),
         transform: [{ scale: pressed && !reducedMotion ? 0.94 : 1 }],
       })}
     >
@@ -365,25 +563,13 @@ export function Fab({
 
 export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
   const { palette } = useTheme();
-  return <View style={[{ height: 1, backgroundColor: palette.line }, style]} />;
+  return <View style={[{ height: StyleSheet.hairlineWidth * 2, backgroundColor: palette.line }, style]} />;
 }
 
 /* ------------------------------ buttons ----------------------------------- */
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "dark" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
-
-/** Resting shadow per variant - ink-tinted, stronger on the filled buttons. */
-function elevation(theme: "light" | "dark", variant: ButtonVariant) {
-  const strong = variant === "primary" || variant === "dark";
-  return {
-    shadowColor: "#151515",
-    shadowOpacity: theme === "dark" ? (strong ? 0.5 : 0.3) : strong ? 0.16 : 0.06,
-    shadowRadius: strong ? 8 : 3,
-    shadowOffset: { width: 0, height: strong ? 2 : 1 },
-    elevation: strong ? 3 : 1,
-  } as const;
-}
 
 export function Button({
   title,
@@ -404,7 +590,7 @@ export function Button({
   icon?: ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { palette, theme } = useTheme();
+  const { palette } = useTheme();
   const reducedMotion = useReducedMotion();
 
   const height = size === "sm" ? 38 : size === "md" ? 48 : 54;
@@ -424,6 +610,8 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={({ pressed }) => [
         {
           height,
@@ -437,15 +625,7 @@ export function Button({
           justifyContent: "center",
           gap: 8,
           opacity: disabled || loading ? 0.5 : 1,
-          // The shadow is ink-tinted, never gold-tinted: a gold glow under a
-          // gold button reads as a blur. It collapses on press so the button
-          // feels pressed rather than merely recoloured - and holds still for
-          // anyone who asked for reduced motion.
-          ...(variant === "ghost" || disabled || loading
-            ? null
-            : pressed
-              ? { shadowOpacity: 0, elevation: 0 }
-              : elevation(theme, variant)),
+          ...(pressed && variant !== "ghost" ? { opacity: 0.85 } : null),
           ...(pressed && !reducedMotion ? { transform: [{ scale: 0.985 }] } : null),
         },
         style,
@@ -475,22 +655,21 @@ export function Pill({
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { palette, theme } = useTheme();
+  const { palette } = useTheme();
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityState={{ selected: active }}
       style={({ pressed }) => [
         {
           borderRadius: radius.pill,
           backgroundColor: active ? palette.ink : palette.card,
           paddingHorizontal: 16,
           paddingVertical: 9,
-          borderWidth: active ? 0 : 1,
-          borderColor: palette.line,
           opacity: pressed ? 0.85 : 1,
         },
-        active ? cardShadow(theme) : null,
         style,
       ]}
     >
@@ -672,6 +851,68 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
       <CardTitle color={palette.criticalStrong}>Something went wrong</CardTitle>
       <Small style={{ textAlign: "center" }}>{message}</Small>
       {onRetry ? <Button title="Try again" variant="secondary" size="sm" onPress={onRetry} /> : null}
+    </View>
+  );
+}
+
+/** The app's one switch: ink when on. */
+export function Toggle({
+  value,
+  onValueChange,
+  disabled = false,
+  accessibilityLabel,
+}: {
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  disabled?: boolean;
+  accessibilityLabel: string;
+}) {
+  const { palette } = useTheme();
+  const thumb = value ? palette.inkInverse : "#ffffff";
+  return (
+    <Switch
+      value={value}
+      disabled={disabled}
+      onValueChange={onValueChange}
+      accessibilityLabel={accessibilityLabel}
+      trackColor={{ false: palette.toggleOff, true: palette.ink }}
+      thumbColor={thumb}
+      ios_backgroundColor={palette.toggleOff}
+      {...({ activeThumbColor: thumb } as object)}
+    />
+  );
+}
+
+/** The rounded search box used by Settings, Admin and long lists. */
+export function SearchField({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder: string;
+}) {
+  const { palette } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 46, borderRadius: 23, backgroundColor: palette.surface, paddingHorizontal: 16 }}>
+      <Search size={18} color={palette.inkSecondary} strokeWidth={1.9} />
+      <TextInput
+        value={value}
+        onChangeText={onChange}
+        placeholder={placeholder}
+        placeholderTextColor={palette.inkFaint}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        accessibilityLabel={placeholder}
+        style={{ flex: 1, height: 46, padding: 0, fontFamily: fonts.body, fontSize: 16, color: palette.ink }}
+      />
+      {value ? (
+        <Pressable onPress={() => onChange("")} hitSlop={12} accessibilityRole="button" accessibilityLabel="Clear the search">
+          <X size={18} color={palette.inkSecondary} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

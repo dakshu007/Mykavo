@@ -1,10 +1,10 @@
 /**
  * MyKavo mobile design tokens.
  *
- * Refreshed for the "warm canvas" look (cream #FBFAF3 / #F3F1E6, ink
- * #151515, MyKavo yellow for accents and the active state), with a warm
- * graphite dark mode. Status colours still mirror the dashboard's `--fx-*`
- * tokens so a severity reads the same on the phone and at a desk.
+ * A quiet, near-neutral canvas with white cards and very little colour:
+ * MyKavo yellow is kept for what deserves it (Kavo, badges, the add button)
+ * and the status colours, which still mirror the dashboard's `--fx-*` tokens
+ * so a severity reads the same on the phone and at a desk.
  *
  * Direct port of the dashboard `--fx-*` CSS variables in
  * apps/web/src/app/globals.css (the authoritative source). If a value changes
@@ -62,34 +62,42 @@ export interface FxPalette {
   meterWarning: string;
   chartAmber: string;
   chartViolet: string;
-  /** [start, mid, end] stops of the coral stat-tile gradient (135deg on web). */
-  gradientCoral: [string, string, string];
-  /** [start, mid, end] stops of the mint stat-tile gradient (135deg on web). */
-  gradientMint: [string, string, string];
   /** Floating circular header buttons and the round bar button. */
   chrome: string;
   /** Translucent fill of the floating bar where native liquid glass is unavailable. */
   glassTint: string;
   /** Hairline around glass surfaces. */
   glassBorder: string;
-  /** Top highlight of the glass sheen gradient (fades to transparent). */
-  glassSheen: string;
   /** Soft surface for Kavo's answers (the assistant card). */
   bubble: string;
-  /** Shadow colour: warm ink, never pure black on the cream canvas. */
+  /** Shadow colour: ink, never pure black on the light canvas. */
   shadow: string;
+  /** The selected tab's capsule and the open drawer item. */
+  capsule: string;
+  /** A switch that is off. */
+  toggleOff: string;
+  /** Past days in a small bar chart; today is yellow. */
+  bar: string;
+  /** Links inside running text. */
+  link: string;
+  /** Thin outline around that capsule. */
+  capsuleLine: string;
+  /** What the main screen slides away from when the menu opens. */
+  drawer: string;
+  /** Hero-style soft card (the briefing). */
+  soft: string;
 }
 
 export const lightPalette: FxPalette = {
-  canvas: "#fbfaf3",
-  surface: "#f3f1e6",
+  canvas: "#faf9f7",
+  surface: "#f0efec",
   card: "#ffffff",
-  ink: "#151515",
-  inkSecondary: "#64645a",
-  inkFaint: "#86867a",
+  ink: "#1a1a18",
+  inkSecondary: "#62615c",
+  inkFaint: "#83827c",
   inkInverse: "#ffffff",
   inkHover: "#000000",
-  line: "#e7e4d8",
+  line: "#eae8e4",
   panel: "#16181d",
   primary: "#ffd400",
   primaryHover: "#ffcf00",
@@ -114,26 +122,30 @@ export const lightPalette: FxPalette = {
   meterWarning: "#a67908",
   chartAmber: "#d97706",
   chartViolet: "#7c3aed",
-  gradientCoral: ["#fde5d8", "#f6e3cf", "#fbc7b6"],
-  gradientMint: ["#e4f4e6", "#d9f0e4", "#c4e8d6"],
   chrome: "#ffffff",
-  glassTint: "rgba(255,255,255,0.86)",
+  glassTint: "rgb(255,255,255)",
   glassBorder: "rgba(21,21,21,0.08)",
-  glassSheen: "rgba(255,255,255,0.95)",
-  bubble: "#f3f1e6",
-  shadow: "#2a2410",
+  bubble: "#f0efec",
+  shadow: "#1a1a18",
+  capsule: "#e6e5e1",
+  toggleOff: "#c9c7c1",
+  bar: "#aeaca5",
+  link: "#1f5fbf",
+  capsuleLine: "#8e8d87",
+  drawer: "#e9e6e1",
+  soft: "#f0efec",
 };
 
 export const darkPalette: FxPalette = {
-  canvas: "#121210",
-  surface: "#1a1a17",
-  card: "#1f1f1b",
-  ink: "#f2f1ea",
-  inkSecondary: "#b3b2a6",
-  inkFaint: "#8c8b80",
+  canvas: "#0b0b0a",
+  surface: "#292927",
+  card: "#1c1c1a",
+  ink: "#f3f2ee",
+  inkSecondary: "#b1b0a9",
+  inkFaint: "#8d8c85",
   inkInverse: "#151515",
   inkHover: "#ffffff",
-  line: "#2c2b26",
+  line: "#2d2d2a",
   panel: "#16181d",
   primary: "#ffd400",
   primaryHover: "#ffe14d",
@@ -158,20 +170,24 @@ export const darkPalette: FxPalette = {
   meterWarning: "#ffd400",
   chartAmber: "#f0b750",
   chartViolet: "#a78bfa",
-  gradientCoral: ["#39262c", "#33281f", "#3d2823"],
-  gradientMint: ["#12302c", "#15302a", "#123a33"],
-  chrome: "#252521",
-  glassTint: "rgba(37,37,33,0.88)",
+  chrome: "#232321",
+  glassTint: "rgb(35,35,33)",
   glassBorder: "rgba(255,255,255,0.10)",
-  glassSheen: "rgba(255,255,255,0.08)",
-  bubble: "#1b1b18",
+  bubble: "#1c1c1a",
   shadow: "#000000",
+  capsule: "#3a3a37",
+  toggleOff: "#4a4a46",
+  bar: "#6b6a65",
+  link: "#8db8f5",
+  capsuleLine: "#77766f",
+  drawer: "#1a1a18",
+  soft: "#242422",
 };
 
 /** Landing v4 "bright gold" palette - fixed, never theme-dependent. */
 export const gold = {
-  canvas: "#FBFAF3",
-  paper: "#F3F1E6",
+  canvas: "#FAF9F7",
+  paper: "#F0EFEC",
   elevated: "#FFFFFF",
   ink: "#151515",
   gold: "#FFD400",
@@ -183,7 +199,7 @@ export const gold = {
 
 /** Radii from the web @theme block. */
 export const radius = {
-  card: 26,
+  card: 20,
   tile: 18,
   field: 14,
   /** List-row thumbnails (the reference's rounded-square previews). */
@@ -194,7 +210,7 @@ export const radius = {
 /**
  * Font families registered in app/_layout.tsx via useFonts.
  * Body = DM Sans (the site's font for everyone without Google Sans installed),
- * headings = Poppins (site-wide h1/h2 rule), mono = Geist Mono (URLs, hashes,
+ * headings = the same family, heavier, so the app speaks in one voice; mono = Geist Mono (URLs, hashes,
  * HTTP statuses - "precise/technical" data).
  */
 export const fonts = {
@@ -202,8 +218,8 @@ export const fonts = {
   bodyMedium: "DMSans_500Medium",
   bodySemiBold: "DMSans_600SemiBold",
   bodyBold: "DMSans_700Bold",
-  heading: "Poppins_500Medium",
-  headingSemiBold: "Poppins_600SemiBold",
+  heading: "DMSans_600SemiBold",
+  headingSemiBold: "DMSans_600SemiBold",
   mono: "GeistMono_400Regular",
   monoMedium: "GeistMono_500Medium",
 } as const;
@@ -213,14 +229,14 @@ export const type = {
   /** Large page title (the reference's "All tasks"). */
   display: { fontFamily: fonts.heading, fontSize: 32, lineHeight: 40, letterSpacing: -0.6 },
   /** The centred title between the floating header buttons. */
-  headerTitle: { fontFamily: fonts.headingSemiBold, fontSize: 21, lineHeight: 28, letterSpacing: -0.3 },
-  h1: { fontFamily: fonts.heading, fontSize: 30, lineHeight: 36, letterSpacing: -0.5 },
+  headerTitle: { fontFamily: fonts.headingSemiBold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  h1: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, letterSpacing: -0.5 },
   h2: { fontFamily: fonts.heading, fontSize: 23, lineHeight: 30, letterSpacing: -0.3 },
   h3: { fontFamily: fonts.headingSemiBold, fontSize: 18, lineHeight: 25 },
   cardTitle: { fontFamily: fonts.bodySemiBold, fontSize: 16, lineHeight: 22 },
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
-  micro: { fontFamily: fonts.bodySemiBold, fontSize: 11, lineHeight: 16, letterSpacing: 0.9 },
+  micro: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
   badge: { fontFamily: fonts.bodySemiBold, fontSize: 12, lineHeight: 16 },
   chip: { fontFamily: fonts.bodySemiBold, fontSize: 11, lineHeight: 14 },
   status: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18 },
@@ -318,24 +334,8 @@ export const categoryLabels: Record<ChangeCategory, string> = {
   CONVERSION: "Conversion",
 };
 
-/** Card shadow (approximation of --fx-shadow-card for native surfaces). */
-export function cardShadow(theme: ThemeName) {
-  return {
-    shadowColor: theme === "dark" ? "#000000" : "#2a2410",
-    shadowOpacity: theme === "dark" ? 0.4 : 0.07,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 2,
-  } as const;
-}
-
-/** The soft lift under floating chrome: header circles, the bar, the FAB. */
-export function floatShadow(theme: ThemeName, strong = false) {
-  return {
-    shadowColor: theme === "dark" ? "#000000" : "#2a2410",
-    shadowOpacity: theme === "dark" ? 0.5 : strong ? 0.16 : 0.1,
-    shadowRadius: strong ? 24 : 16,
-    shadowOffset: { width: 0, height: strong ? 10 : 6 },
-    elevation: strong ? 10 : 5,
-  } as const;
+/** The soft lift under floating chrome: header circles, the bar, the add button. */
+export function floatShadow(theme: ThemeName, strong = false): string {
+  if (theme === "dark") return strong ? "0px 8px 24px rgba(0,0,0,0.6)" : "0px 2px 12px rgba(0,0,0,0.5)";
+  return strong ? "0px 8px 24px rgba(26,26,24,0.12)" : "0px 2px 12px rgba(26,26,24,0.09)";
 }

@@ -16,10 +16,12 @@ import { ChevronDown, ChevronUp, CircleCheck, OctagonAlert, TriangleAlert } from
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
-import { Card, CardTitle, Divider, ErrorState, LoadingState, Small } from "@/components/ui";
+import { Card, CardTitle, Divider, ErrorState, LoadingState, Small, Section } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { FxPalette } from "@/lib/theme";
 import {
@@ -126,7 +128,7 @@ function MeterRow({ meter }: { meter: UsageMeterItem }) {
         <CardTitle style={{ flex: 1 }} numberOfLines={1}>
           {meter.label}
         </CardTitle>
-        <Small color={palette.ink} style={{ fontWeight: "600" }}>
+        <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
           {partial ? "≥" : ""}
           {formatUsageValue(meter.used, meter.unit)}
           <Small color={palette.inkFaint}> / {limit}</Small>
@@ -151,7 +153,7 @@ function MeterRow({ meter }: { meter: UsageMeterItem }) {
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
         <Icon size={13} color={text} strokeWidth={2.4} />
-        <Small color={text} style={{ fontWeight: "600" }}>
+        <Small color={text} style={{ fontFamily: fonts.bodySemiBold }}>
           {usageLabel(level)}
         </Small>
         <Small color={palette.inkSecondary}>{formatPercent(ratio)}</Small>
@@ -180,7 +182,7 @@ function StatRow({ stat }: { stat: UsageStatItem }) {
         <Small style={{ flex: 1 }} numberOfLines={1}>
           {stat.label}
         </Small>
-        <Small color={palette.ink} style={{ fontWeight: "600" }}>
+        <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
           {stat.value === null ? "-" : formatUsageValue(stat.value, stat.unit)}
         </Small>
       </View>
@@ -207,7 +209,7 @@ export default function UsageScreen() {
 
   if (loading && !data) {
     return (
-      <Screen title="Infrastructure usage">
+      <Screen title="Infrastructure">
         <LoadingState />
       </Screen>
     );
@@ -215,7 +217,7 @@ export default function UsageScreen() {
 
   if (error && !data) {
     return (
-      <Screen title="Infrastructure usage">
+      <Screen title="Infrastructure">
         <ErrorState message={error.message} onRetry={reload} />
       </Screen>
     );
@@ -227,13 +229,14 @@ export default function UsageScreen() {
 
   return (
     <Screen
-      title="Infrastructure usage"
-      subtitle="Every service MyKavo runs on, as a share of its limit"
+      title="Infrastructure"
+      subtitle="Used, of each limit"
       refreshing={refreshing}
       onRefresh={refresh}
     >
-      <Card>
-        <CardTitle style={{ marginBottom: 4 }}>Quotas</CardTitle>
+      <AdminNav current="infrastructure" />
+      <Section title="Quotas">
+      <Card list>
         {meters.map((meter, index) => (
           <View key={meter.id}>
             {index > 0 ? <Divider /> : null}
@@ -241,6 +244,7 @@ export default function UsageScreen() {
           </View>
         ))}
       </Card>
+      </Section>
 
       {data.stats.length > 0 ? (
         <Card style={{ marginTop: 14 }}>

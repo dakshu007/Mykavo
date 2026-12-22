@@ -9,7 +9,7 @@ import { ChevronRight, PenLine, Sparkles } from "lucide-react-native";
 import { Linking, Pressable, Text, View } from "react-native";
 
 import { Screen } from "@/components/screen";
-import { Button, Card, CardTitle, Divider, EmptyState, ErrorState, LoadingState, Mono, Small, StatTile } from "@/components/ui";
+import { Button, Card, CardTitle, Divider, EmptyState, ErrorState, LoadingState, Mono, Small, StatTile, Section } from "@/components/ui";
 import { Chip } from "@/components/admin";
 import { api } from "@/lib/api";
 import { API_BASE } from "@/lib/auth";
@@ -53,12 +53,12 @@ export default function WriterHomeScreen() {
   const totalPosts = data.websites.reduce((n, w) => n + w.posts, 0);
 
   return (
-    <Screen title="AI Writer" subtitle="Keyword ideas and blog posts for your sites" refreshing={refreshing} onRefresh={refresh}>
+    <Screen title="AI Writer" subtitle="Ideas and posts" refreshing={refreshing} onRefresh={refresh}>
       {header}
 
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <StatTile label="Posts left" value={a.postsLeft === null ? "∞" : a.postsLeft} gradient={palette.gradientMint} caption={<Small>Refills {a.refillsOn}</Small>} />
-        <StatTile label="Written" value={totalPosts} gradient={palette.gradientCoral} caption={<Small>{data.writing > 0 ? `${data.writing} writing now` : "All websites"}</Small>} />
+        <StatTile label="Posts left" value={a.postsLeft === null ? "∞" : a.postsLeft} caption={<Small>Refills {a.refillsOn}</Small>} />
+        <StatTile label="Written" value={totalPosts} caption={<Small>{data.writing > 0 ? `${data.writing} writing now` : "All websites"}</Small>} />
       </View>
 
       {a.blocked ? (
@@ -76,8 +76,8 @@ export default function WriterHomeScreen() {
         </Card>
       ) : null}
 
+      <Section title="Your websites">
       <Card>
-        <CardTitle style={{ marginBottom: 4 }}>Your websites</CardTitle>
         {data.websites.length === 0 ? (
           <EmptyState title="Add a website first" message="The AI Writer works from the websites you monitor." />
         ) : (
@@ -112,6 +112,7 @@ export default function WriterHomeScreen() {
           ))
         )}
       </Card>
+      </Section>
 
       <Text style={{ fontFamily: fonts.body, fontSize: 12, color: palette.inkFaint, textAlign: "center" }}>
         {postsLeftLabel(a)} · {a.reportsLeft === null ? "unlimited" : a.reportsLeft} idea reports left

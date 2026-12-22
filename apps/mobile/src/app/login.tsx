@@ -329,10 +329,9 @@ export default function LoginScreen() {
           <View style={{ alignItems: "center", gap: 6 }}>
             <Text
               style={{
-                fontFamily: fonts.mono,
-                fontSize: 11,
-                letterSpacing: 1.6,
-                textTransform: "uppercase",
+                fontFamily: fonts.bodyMedium,
+                fontSize: 14,
+                lineHeight: 20,
                 color: gold.dim,
               }}
             >

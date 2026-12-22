@@ -1,83 +1,104 @@
 /**
- * Overview - the mobile counterpart of the web dashboard overview
- * (apps/web/src/app/dashboard/page.tsx): headline stats, website health
- * rows and the latest open changes. Polls faster while a scan is running,
- * matching the web dashboard's live cadence.
+ * Home: a short briefing on what happened and what to open first, then your
+ * websites at a glance. The overview itself lives in the app shell (it also
+ * feeds the badge on the bar); this screen reads it and refreshes on focus.
  */
 
 import { useFocusEffect, useRouter, type ErrorBoundaryProps } from "expo-router";
-import { ChevronRight, PenLine, Plus } from "lucide-react-native";
+import { ChartNoAxesColumn, ChevronRight, CircleAlert, Globe, PenLine, Plus } from "lucide-react-native";
 import { useCallback, useRef } from "react";
-import { BackHandler, Platform, Pressable, Text, ToastAndroid, View } from "react-native";
+import { BackHandler, Platform, Text, ToastAndroid, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Circle, Path } from "react-native-svg";
 
+import { useAppShell } from "@/components/app-shell";
+import { ASK_PILL_HEIGHT, AskPill } from "@/components/ask-pill";
 import { RouteError } from "@/components/error-boundary";
-import { KavoMark } from "@/components/ask/kavo-loader";
-import { HealthDot, SeverityBadge, WebsiteStatusBadge } from "@/components/badges";
 import { Screen } from "@/components/screen";
-import {
-  Button,
-  Card,
-  CardTitle,
-  Divider,
-  EmptyState,
-  ErrorState,
-  LoadingState,
-  Mono,
-  Small,
-  StatTile,
-} from "@/components/ui";
-import { api } from "@/lib/api";
-import { hostOf, timeAgo } from "@/lib/format";
-import { activeInterval, useLive } from "@/lib/live";
-import { fonts, gold, radius, severityColors, type Severity } from "@/lib/theme";
+import { HealthRing } from "@/components/status-ring";
+import { Button, CountBadge, ErrorState, Group, LoadingState, Row, Section, StatTile } from "@/components/ui";
+import { buildBriefing, type Briefing } from "@/lib/briefing";
+import { hostOf } from "@/lib/format";
+import { BAR_HEIGHT } from "@/lib/tab-geometry";
+import { fonts, radius, websiteStatusColors } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
+import type { OverviewWebsite } from "@/lib/types";
 
-/**
- * Compact open-changes count chip tinted by the site's highest open severity
- * (dot + count). The full labeled SeverityBadge lives on the change rows.
- */
-function OpenChangesBadge({ severity, count }: { severity: Severity; count: number }) {
+/** A little hand-drawn page with a note on it. */
+function PageDrawing() {
   const { palette } = useTheme();
-  const c = severityColors(palette, severity);
+  const pen = { stroke: palette.ink, strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round", fill: "none" } as const;
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        borderRadius: radius.pill,
-        backgroundColor: c.bg,
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-      }}
-    >
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: c.dot }} />
-      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12, color: c.text }}>
-        {count} open
+    <Svg width={46} height={42} viewBox="0 0 46 42">
+      <Path d="M4.2 6.1C12 5.2 30.6 5.4 41 5.9c.9 0 1.3.6 1.3 1.5.3 9.2.2 19.6-.2 28.2 0 1-.5 1.4-1.5 1.5-10.900.5-24.600.5-35.200 0-1 0-1.500-.6-1.500-1.500C3.500 26.300 3.500 16 3.300 7.400c0-.8.200-1.200.9-1.300z" fill={palette.card} stroke={palette.ink} strokeWidth={1.5} strokeLinejoin="round" />
+      <Path d="M3.600 13.200c11.600-.6 26.400-.4 38.600 0" {...pen} />
+      <Circle cx={8.3} cy={9.500} r={1} fill={palette.ink} />
+      <Circle cx={12.300} cy={9.500} r={1} fill={palette.ink} />
+      <Path d="M10.500 25.500c1.600-3.400 3-4 3.400-2.600.5 1.700-1.100 4.200.4 4.200 1.800 0 2.300-4.600 4.200-4.500 1.500.1.100 4.100 1.700 4.200 1.700.100 2.200-3.700 4-3.600 1.400.100.5 3 2 3.100 2.700.100 5-1.200 8.300-1.400" {...pen} />
+    </Svg>
+  );
+}
+
+function BriefingCard({ briefing, empty }: { briefing: Briefing; empty: boolean }) {
+  const { palette } = useTheme();
+  const router = useRouter();
+  return (
+    <View style={{ borderRadius: radius.card + 2, backgroundColor: palette.soft, padding: 18, gap: 8 }}>
+      <PageDrawing />
+      <Text accessibilityRole="header" style={{ marginTop: 6, fontFamily: fonts.bodyBold, fontSize: 17, lineHeight: 24, color: palette.ink }}>
+        {briefing.greeting}
       </Text>
+      <Text style={{ fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: palette.ink }}>{briefing.summary}</Text>
+      {briefing.points.map((p) => (
+        <View key={p.key} style={{ flexDirection: "row", gap: 12, paddingLeft: 6, marginTop: 6 }}>
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: palette.ink, marginTop: 9 }} />
+          <View style={{ flex: 1 }}>
+            <Text
+              accessibilityRole="link"
+              onPress={() => router.push(p.target.kind === "change" ? `/change/${p.target.id}` : `/website/${p.target.id}`)}
+              suppressHighlighting
+              style={{ fontFamily: fonts.bodyMedium, fontSize: 16, lineHeight: 24, color: palette.link, textDecorationLine: "underline" }}
+            >
+              {p.title}
+            </Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: palette.inkSecondary }}>{p.detail}</Text>
+          </View>
+        </View>
+      ))}
+      {empty ? (
+        <Button
+          title="Add a website"
+          icon={<Plus size={17} color={palette.primaryContrast} />}
+          onPress={() => router.push("/website/new")}
+          style={{ marginTop: 10, alignSelf: "flex-start" }}
+        />
+      ) : null}
     </View>
   );
 }
 
-/** Card header: CardTitle left + small "View all" action right. */
-function CardHeader({ title, onViewAll }: { title: string; onViewAll?: () => void }) {
+function WebsiteRow({ website: w }: { website: OverviewWebsite }) {
   const { palette } = useTheme();
+  const router = useRouter();
+  const status = w.scanInProgress
+    ? { text: palette.accent, label: "Scanning" }
+    : w.health === "down"
+      ? { text: palette.criticalStrong, label: "Down" }
+      : websiteStatusColors(palette, w.status);
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        marginBottom: 4,
-      }}
-    >
-      <CardTitle>{title}</CardTitle>
-      {onViewAll ? (
-        <Pressable onPress={onViewAll} hitSlop={8}>
-          <Small color={palette.accent}>View all</Small>
-        </Pressable>
-      ) : null}
-    </View>
+    <Row
+      leading={<HealthRing health={w.health} />}
+      title={w.name}
+      accessibilityLabel={`${w.name}, ${status.label}, ${w.openChanges} open changes`}
+      caption={
+        <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.inkSecondary }}>
+          <Text style={{ fontFamily: fonts.bodyMedium, color: status.text }}>{status.label}</Text>
+          {`  ${hostOf(w.url)}`}
+        </Text>
+      }
+      trailing={w.openChanges > 0 ? <CountBadge count={w.openChanges} /> : <ChevronRight size={18} color={palette.inkFaint} strokeWidth={1.8} />}
+      onPress={() => router.push(`/website/${w.id}`)}
+    />
   );
 }
 
@@ -86,9 +107,13 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
   return <RouteError {...props} />;
 }
 
-export default function OverviewScreen() {
+export default function HomeScreen() {
   const router = useRouter();
   const { palette } = useTheme();
+  const insets = useSafeAreaInsets();
+  const shell = useAppShell();
+  const overview = shell?.overview;
+  const reload = overview?.reload;
 
   // Android: home is the app's root - first back press warns, a second one
   // within 2s exits (covers both the back button and the back gesture).
@@ -112,220 +137,72 @@ export default function OverviewScreen() {
     }, []),
   );
 
-  // Cached from the tab shell's own read, so this costs nothing on open.
-  const { data: me } = useLive(api.me, [], { interval: 0, cache: "me" });
+  // Fresh every time you come back to Home from another tab.
+  useFocusEffect(
+    useCallback(() => {
+      void reload?.();
+    }, [reload]),
+  );
 
-  const { data, error, loading, refreshing, refresh, reload } = useLive(api.overview, [], {
-    cache: "overview",
-    interval: (d) => activeInterval(Boolean(d?.websites.some((w) => w.scanInProgress)), 15000),
-  });
-
-  if (loading && !data) {
+  const data = overview?.data ?? null;
+  if (!overview || !data) {
     return (
-      <Screen title="Home">
-        <LoadingState />
+      <Screen kavo refreshing={overview?.refreshing} onRefresh={overview ? () => void overview.refresh() : undefined}>
+        {!overview || overview.loading ? (
+          <LoadingState />
+        ) : (
+          <ErrorState message={overview.error?.message ?? "Could not load your overview."} onRetry={() => void overview.reload()} />
+        )}
       </Screen>
     );
   }
 
-  if (!data) {
-    return (
-      <Screen title="Home" refreshing={refreshing} onRefresh={() => void refresh()}>
-        <ErrorState
-          message={error?.message ?? "Could not load your overview."}
-          onRetry={() => void reload()}
-        />
-      </Screen>
-    );
-  }
-
-  const { stats, websites, recentChanges } = data;
+  const { stats, websites } = data;
+  const briefing = buildBriefing(data, shell?.me?.user.name);
+  const pillBottom = insets.bottom + 12 + BAR_HEIGHT + 12;
 
   return (
     <Screen
-      title="Home"
-      subtitle={data.workspace.name}
-      refreshing={refreshing}
-      onRefresh={() => void refresh()}
+      kavo
+      refreshing={overview.refreshing}
+      onRefresh={() => void overview.refresh()}
+      contentStyle={{ paddingBottom: pillBottom + ASK_PILL_HEIGHT + 24 }}
+      footer={<AskPill bottom={pillBottom} />}
     >
-      {/* Headline stats - 2x2 tile grid. */}
-      <View style={{ gap: 12 }}>
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <StatTile label="Websites" value={stats.websites} gradient={palette.gradientMint} />
-          <StatTile
-            label="Open changes"
-            value={stats.openChanges}
-            gradient={palette.gradientCoral}
-          />
-        </View>
-        <View style={{ flexDirection: "row", gap: 12 }}>
-          <StatTile label="Pages monitored" value={stats.pages} />
-          <StatTile label="Baselined pages" value={stats.baselinedPages} />
-        </View>
-      </View>
+      <Text style={{ textAlign: "center", fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: palette.inkSecondary }}>
+        {new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+      </Text>
 
-      <Pressable
-        onPress={() => router.navigate("/ask")}
-        accessibilityRole="button"
-        accessibilityLabel="Open Ask Kavo"
-        style={({ pressed }) => ({
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 14,
-          padding: 18,
-          borderRadius: radius.card,
-          backgroundColor: gold.ink,
-          opacity: pressed ? 0.9 : 1,
-          transform: [{ scale: pressed ? 0.99 : 1 }],
-        })}
-      >
-        <KavoMark size={48} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 17, color: "#ffffff" }}>Ask Kavo</Text>
-            <View style={{ borderRadius: radius.pill, backgroundColor: gold.gold, paddingHorizontal: 7, paddingVertical: 1 }}>
-              <Text style={{ fontFamily: fonts.bodyBold, fontSize: 10, color: gold.ink }}>BETA</Text>
-            </View>
-          </View>
-          <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: gold.boneSoft }}>
-            Your AI website engineer: audits, fixes and safe deploys
-          </Text>
-        </View>
-        <ChevronRight size={18} color="#ffffff" />
-      </Pressable>
+      <BriefingCard briefing={briefing} empty={websites.length === 0} />
 
-      {me?.aiWriter ? (
-        <Pressable
-          onPress={() => router.push("/writer")}
-          accessibilityRole="button"
-          accessibilityLabel="Open the AI Writer"
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 14,
-            padding: 18,
-            borderRadius: radius.card,
-            backgroundColor: palette.ink,
-            opacity: pressed ? 0.85 : 1,
-            transform: [{ scale: pressed ? 0.99 : 1 }],
-          })}
-        >
-          <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: palette.primary,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <PenLine size={20} color={palette.primaryContrast} strokeWidth={2.2} />
+      {websites.length > 0 ? (
+        <>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            <StatTile label="Websites" value={stats.websites} onPress={() => router.navigate("/websites")} />
+            <StatTile label="Pages" value={stats.pages} />
+            <StatTile label="Open" value={stats.openChanges} onPress={() => router.navigate("/changes")} />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 16, color: palette.inkInverse }}>
-              AI Writer
-            </Text>
-            <Text style={{ fontFamily: fonts.body, fontSize: 13, color: palette.inkInverse, opacity: 0.75 }}>
-              Keyword ideas and blog posts that rank
-            </Text>
-          </View>
-          <ChevronRight size={18} color={palette.inkInverse} />
-        </Pressable>
+
+          <Section title="Your websites" action={{ label: websites.length > 6 ? `See all ${websites.length}` : "See all", onPress: () => router.navigate("/websites") }}>
+            <Group>
+              {websites.slice(0, 6).map((w) => (
+                <WebsiteRow key={w.id} website={w} />
+              ))}
+            </Group>
+          </Section>
+        </>
       ) : null}
 
-      <Card>
-        <CardHeader
-          title="Your websites"
-          onViewAll={websites.length > 0 ? () => router.push("/(tabs)/websites") : undefined}
-        />
-        {websites.length === 0 ? (
-          <EmptyState
-            title="Add your first website"
-            message="MyKavo finds its pages, takes a baseline, then tells you the moment something changes."
-            action={
-              <Button
-                title="Add a website"
-                size="sm"
-                icon={<Plus size={15} color={palette.primaryContrast} />}
-                onPress={() => router.push("/website/new")}
-              />
-            }
-          />
-        ) : (
-          websites.slice(0, 8).map((w, i) => (
-            <View key={w.id}>
-              {i > 0 ? <Divider /> : null}
-              <Pressable
-                onPress={() => router.push(`/website/${w.id}`)}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  paddingVertical: 12,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <HealthDot health={w.health} size={10} />
-                <View style={{ flex: 1, gap: 3 }}>
-                  <CardTitle numberOfLines={1}>{w.name}</CardTitle>
-                  <Mono
-                    numberOfLines={1}
-                    color={palette.inkFaint}
-                    style={{ fontSize: 12, lineHeight: 16 }}
-                  >
-                    {hostOf(w.url)}
-                  </Mono>
-                  <WebsiteStatusBadge status={w.status} />
-                </View>
-                <View style={{ alignItems: "flex-end", gap: 4 }}>
-                  {w.openChanges > 0 && w.highestOpenSeverity ? (
-                    <OpenChangesBadge severity={w.highestOpenSeverity} count={w.openChanges} />
-                  ) : null}
-                  {w.scanInProgress ? <Small color={palette.accent}>Scanning</Small> : null}
-                </View>
-                <ChevronRight size={16} color={palette.inkFaint} />
-              </Pressable>
-            </View>
-          ))
-        )}
-      </Card>
-
-      <Card>
-        <CardHeader
-          title="Recent changes"
-          onViewAll={recentChanges.length > 0 ? () => router.push("/(tabs)/changes") : undefined}
-        />
-        {recentChanges.length === 0 ? (
-          <EmptyState title="No open changes" message="All quiet. Your sites look stable." />
-        ) : (
-          recentChanges.map((c, i) => (
-            <View key={c.id}>
-              {i > 0 ? <Divider /> : null}
-              <Pressable
-                onPress={() => router.push(`/change/${c.id}`)}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 12,
-                  paddingVertical: 12,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <View style={{ flex: 1, gap: 4 }}>
-                  <SeverityBadge severity={c.severity} />
-                  <CardTitle numberOfLines={2}>{c.title}</CardTitle>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Small numberOfLines={1}>{c.websiteName}</Small>
-                    <Small color={palette.inkFaint}>{timeAgo(c.detectedAt)}</Small>
-                  </View>
-                </View>
-                <ChevronRight size={16} color={palette.inkFaint} />
-              </Pressable>
-            </View>
-          ))
-        )}
-      </Card>
+      <Section title="Shortcuts">
+        <Group>
+          <Row icon={Globe} title="Add a website" onPress={() => router.push("/website/new")} />
+          {shell?.me?.aiWriter ? <Row icon={PenLine} title="AI Writer" onPress={() => router.push("/writer")} /> : null}
+          <Row icon={ChartNoAxesColumn} title="Search Console" onPress={() => router.push("/search-console")} />
+          {shell?.admin && shell.attention > 0 ? (
+            <Row icon={CircleAlert} title="Admin needs you" trailing={<CountBadge count={shell.attention} />} onPress={() => router.push("/admin")} />
+          ) : null}
+        </Group>
+      </Section>
     </Screen>
   );
 }
