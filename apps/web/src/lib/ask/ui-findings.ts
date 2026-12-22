@@ -41,6 +41,20 @@ export function followUpsFor(answer: { text: string; checks: readonly string[]; 
   const f = readFindings(answer.text);
   const checked = answer.checks.length > 0;
   const out: FollowUp[] = [];
+  const added = answer.checks.map((c) => /^Adding (\S+\.\S+) to MyKavo$/.exec(c)?.[1]).find(Boolean);
+  const audited = answer.checks.some((c) => c === "Reading the site audit");
+  if (added && !audited) {
+    out.push({
+      label: "Run a site audit",
+      question: `Run a full site audit on ${added}, tell me what to fix first, and then let's fix the issues one by one.`,
+    });
+  }
+  if (audited && f.total + (f.hasFixList ? 1 : 0) > 0 && !answer.proposals?.length) {
+    out.push({
+      label: "Fix the top issue",
+      question: "Fix the most important issue from the audit now. When it is ready, tell me what comes next so we can go one by one.",
+    });
+  }
   if (answer.proposals?.some((p) => p.kind === "pull_request" || p.kind === "gitlab_merge_request")) {
     out.push({
       label: "Check the preview",

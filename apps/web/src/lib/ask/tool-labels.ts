@@ -1,7 +1,7 @@
 /** Short, human labels for what Kavo is doing. No server imports: the chat UI uses it too. */
 
 // Every label starts with Checking, Reading, Searching, Looking up, Auditing,
-// Following or Preparing: the chat turns those into check chips.
+// Following, Adding or Starting: the chat turns those into check chips.
 const VERCEL_LABELS: Record<string, string> = {
   projects: "Looking up your Vercel projects",
   deployments: "Reading Vercel deployments",
@@ -50,6 +50,10 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Reading Search Console traffic";
     case "get_site_audit":
       return "Reading the site audit";
+    case "add_website":
+      return short ? `Adding ${short.split("/")[0]} to MyKavo` : "Adding the website to MyKavo";
+    case "check_progress":
+      return (input as { what?: unknown } | null)?.what === "site_audit" ? "Checking on the site audit" : "Checking on the first scan";
     case "start_site_audit":
       return "Starting a new site audit";
     case "get_keywords":

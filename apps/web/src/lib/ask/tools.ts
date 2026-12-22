@@ -183,7 +183,7 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "start_site_audit",
     description:
-      "Start a new MyKavo Site Audit (a technical SEO crawl of the whole site) for one of the user's websites. It uses one of the workspace's daily site audits and runs in the background for a minute or more, so its results are not available in this answer. Call it only when the user asks for a new or fresh full-site audit, or agrees to your offer of one, for example to check their fixes worked. To read the last audit use get_site_audit; for one page use audit_page.",
+      "Start a new MyKavo Site Audit (a technical SEO crawl of the whole site) for one of the user's websites. It uses one of the workspace's daily site audits and runs in the background for a minute or more, so wait for it with check_progress. Call it only when the user asks for a new or fresh full-site audit, or agrees to your offer of one, for example to check their fixes worked. To read the last audit use get_site_audit; for one page use audit_page.",
     input_schema: {
       type: "object",
       properties: {
@@ -195,7 +195,7 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   },
 ];
 
-function ok(value: unknown): AskToolResult {
+export function ok(value: unknown): AskToolResult {
   let content = JSON.stringify(value);
   if (content.length > MAX_RESULT_CHARS) {
     content = JSON.stringify({ truncated: true, partial: content.slice(0, MAX_RESULT_CHARS - 200) });
@@ -203,7 +203,7 @@ function ok(value: unknown): AskToolResult {
   return { content, isError: false };
 }
 
-function fail(message: string): AskToolResult {
+export function fail(message: string): AskToolResult {
   return { content: JSON.stringify({ error: message }), isError: true };
 }
 
@@ -613,7 +613,7 @@ async function startAudit(ctx: AskToolContext, ref: string): Promise<AskToolResu
   if (!member || member.role === "VIEWER") return fail("This person has read-only access to the workspace, so they can't start an audit. A teammate can.");
   const started = await startSiteAudit({ workspaceId: ctx.workspaceId, websiteId: found.site.id });
   const website = { id: found.site.id, url: found.site.url };
-  const watch = "The user can watch it under SEO Engineer in the sidebar. It usually takes one to three minutes, longer for big sites. Do not wait for it or guess its results: tell them to come back to you when it is done.";
+  const watch = "The user can watch it under SEO Engineer in the sidebar. It usually takes one to three minutes, longer for big sites. Do not guess its results: call check_progress with what set to site_audit to wait for it, and when it is still running after a few tries, tell them to come back to you when it is done.";
   if (started.ok) return ok({ website, started: true, note: watch });
   if (started.code === "running") return ok({ website, started: false, alreadyRunning: true, note: watch });
   return fail(started.error);
