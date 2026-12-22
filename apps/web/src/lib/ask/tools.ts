@@ -29,6 +29,7 @@ import { loadKeywordGroups, searchState } from "@/lib/ask/keyword-data";
 import { loadSeoPlan } from "@/lib/ask/seo-data";
 import { startSiteAudit } from "@/lib/site-audit-start";
 import { FREE_VISIBLE_OPPORTUNITIES } from "@/lib/keywords/striking";
+import { topRows } from "@/lib/ask/search-rows";
 export { toolActivityLabel } from "@/lib/ask/tool-labels";
 
 /**
@@ -454,31 +455,6 @@ function sumTraffic(rows: { clicks: number; impressions: number; position: numbe
     ctrPercent: impressions > 0 ? Math.round((clicks / impressions) * 10_000) / 100 : 0,
     avgPosition: impressions > 0 ? Math.round((weighted / impressions) * 10) / 10 : null,
   };
-}
-
-interface SearchRow {
-  dimension: string;
-  period: string;
-  key: string;
-  clicks: number;
-  impressions: number;
-  position: number;
-}
-
-/** The rows of one kind with the most clicks now, each with its clicks in the 28 days before. */
-export function topRows(rows: readonly SearchRow[], dimension: string, max: number) {
-  const mine = rows.filter((r) => r.dimension === dimension);
-  const before = new Map(mine.filter((r) => r.period === "PREVIOUS").map((r) => [r.key, r.clicks]));
-  return mine
-    .filter((r) => r.period === "CURRENT")
-    .slice(0, max)
-    .map((r) => ({
-      name: r.key,
-      clicks: r.clicks,
-      clicksBefore: before.get(r.key) ?? 0,
-      impressions: r.impressions,
-      position: Math.round(r.position * 10) / 10,
-    }));
 }
 
 async function getSearchTraffic(ctx: AskToolContext, websiteId: string, days: number): Promise<AskToolResult> {

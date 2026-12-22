@@ -1,8 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-
-vi.mock("@mykavo/database", () => ({ prisma: {} }));
-
-import { topRows } from "./tools";
+import { describe, expect, it } from "vitest";
+import { topRows } from "./search-rows";
 
 describe("top searches from Search Console", () => {
   const row = (period: string, key: string, clicks: number, dimension = "QUERY") => ({ dimension, period, key, clicks, impressions: clicks * 10, position: 4.26 });
