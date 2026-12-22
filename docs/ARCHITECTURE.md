@@ -119,6 +119,15 @@ SCAN_WEBSITE job
 
 Workers scale horizontally, retry idempotently, tolerate partial failures, and shut down gracefully. Browser concurrency is pooled and capped (max browsers per worker, max pages per browser, restart after N uses).
 
+### Ask Kavo chat (ask.mykavo.app)
+
+- **30 second requests.** The web host ends every request at 30 seconds, whatever `maxDuration` says. An answer is written over several requests: each one starts new work only in its first 15 seconds, saves what it has, and the browser asks `/api/ask/continue` for the rest (`apps/web/src/lib/ask/agent.ts`, `turns.ts`).
+- **Models.** Kavo Swift, Kavo Pro and Kavo Max are our names for the Claude models in `apps/web/src/lib/ask/limits.ts`, the only place that maps them. If one is not available to the API key, the version before it answers.
+- **The plan beside the chat** (`plan-panel.tsx`, `ui-plan.ts`) is the newest fix list Kavo wrote in the conversation. Nothing extra is stored: ticks live with the conversation in the browser.
+- **Findings** (`> [!CRITICAL]` and friends) and a "Do this first" heading in the answer's markdown become cards (`ask-markdown.tsx`).
+- **Reading aloud** uses the device's own voices (`listen-player.tsx`, `ui-voices.ts`), so it costs nothing and no text leaves the browser.
+- **Per device choices** (sidebar width, plan minimised, answer style, voice) are in `ui-prefs.ts`.
+
 ### Check what customers see (Ask Kavo)
 
 A one-page, on-demand check next to the scan pipeline. It reuses the scanner, the browser pool, artifact storage and monitored elements.

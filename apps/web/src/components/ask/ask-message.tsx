@@ -8,24 +8,31 @@ import {
   ChevronRight,
   Copy,
   FileDown,
+  AlignLeft,
+  Code,
+  ListOrdered,
+  Mail,
+  MessageCircle,
   Pencil,
   Radar,
   RotateCcw,
-  Square,
   ThumbsDown,
   ThumbsUp,
   Volume2,
+  WandSparkles,
   X,
 } from "lucide-react";
 import type { ChecklistBinding } from "@/components/ask/ask-markdown";
+import { ActionsMenu } from "@/components/ask/ask-menu";
 import { KavoLoader } from "@/components/ask/kavo-loader";
+import { PixelIcon } from "@/components/ask/pixel-icon";
 import { useSmoothText } from "@/components/ask/use-smooth-text";
 import { mainUrl } from "@/lib/ask/host";
 import { creditsUsed } from "@/lib/ask/ui-credits";
 import type { ProposalView } from "@/lib/ask/proposals";
 import type { AnswerFeedback } from "@/lib/ask/local-store";
 import type { CalloutKind } from "@/lib/ask/ui-callouts";
-import { followUpsFor, readFindings, speechChunks } from "@/lib/ask/ui-findings";
+import { followUpsFor, readFindings, REWRITES } from "@/lib/ask/ui-findings";
 import { monitorHref } from "@/lib/ask/ui-sites";
 
 // Neither is needed until there is an answer to show, so the first screen
@@ -34,6 +41,7 @@ import { monitorHref } from "@/lib/ask/ui-sites";
 const AskMarkdown = dynamic(() => import("@/components/ask/ask-markdown").then((m) => m.AskMarkdown));
 const BlogPostCard = dynamic(() => import("@/components/ask/blog-post-card").then((m) => m.BlogPostCard));
 const CustomerCheckCard = dynamic(() => import("@/components/ask/customer-check-card").then((m) => m.CustomerCheckCard));
+const ListenPlayer = dynamic(() => import("@/components/ask/listen-player").then((m) => m.ListenPlayer), { ssr: false });
 const ProposalCard = dynamic(() => import("@/components/ask/proposal-card").then((m) => m.ProposalCard));
 
 export function preloadAnswer(): void {
@@ -58,6 +66,8 @@ export interface AssistantView {
   checks: string[];
   proposals?: ProposalView[];
   status?: string;
+  /** What Kavo says it found so far, while it is still checking. Never saved. */
+  note?: string;
   error?: AskErrorView | null;
   feedback?: AnswerFeedback;
   stopped?: boolean;
@@ -97,6 +107,7 @@ export function AssistantMessage({
   checklist,
   watchSite,
   onHideWatch,
+  docked = false,
 }: {
   message: AssistantView;
   /** Kavo is still working on this answer. */
@@ -113,6 +124,8 @@ export function AssistantMessage({
   /** The site this conversation is about, offered for monitoring under the latest answer. */
   watchSite?: string | null;
   onHideWatch?: () => void;
+  /** Its fix list is open in the plan beside the chat. */
+  docked?: boolean;
 }) {
   const flow = useSmoothText(m.text, thinking);
   // Once a newer question follows, this answer is simply there in full.
@@ -124,7 +137,14 @@ export function AssistantMessage({
       {m.checks.length > 0 ? <Checks checks={m.checks} live={thinking && !shown ? (m.status ?? "") : null} /> : null}
       {shown ? (
         <div ref={body}>
-          <AskMarkdown text={shown} streaming={!finished} checklist={finished ? checklist : undefined} onVerify={isLast && finished ? onAsk : undefined} />
+          <AskMarkdown
+            text={shown}
+            streaming={!finished}
+            checklist={finished ? checklist : undefined}
+            onVerify={isLast && finished ? onAsk : undefined}
+            onHelp={isLast && finished ? onAsk : undefined}
+            docked={docked && finished}
+          />
         </div>
       ) : null}
       {finished
@@ -138,13 +158,13 @@ export function AssistantMessage({
             ),
           )
         : null}
-      {!finished ? <Working status={thinking ? (m.status ?? "Writing the answer") : "Writing the answer"} /> : null}
+      {!finished ? <Working status={thinking ? (m.status ?? "Writing the answer") : "Writing the answer"} note={thinking ? m.note : undefined} /> : null}
       {finished && m.stopped ? <p className="mt-2 text-[13px] text-kv-mut">You stopped this answer.</p> : null}
       {finished && m.error ? <ErrorCard error={m.error} onCarryOn={onCarryOn} /> : null}
       {finished && (m.text || m.stopped || m.error) ? (
         <div className="ask-msg-in">
           {m.text ? <FindingsStrip text={m.text} body={body} /> : null}
-          <ActionRow message={m} isLast={isLast} onRetry={onRetry} onFeedback={onFeedback} onReport={onReport} />
+          <ActionRow message={m} isLast={isLast} onRetry={onRetry} onFeedback={onFeedback} onReport={onReport} onAsk={onAsk} />
           {isLast && !m.error && !m.stopped && m.text ? <FollowUps message={m} onPick={onAsk} /> : null}
           {isLast && !m.error && m.text && watchSite ? <WatchSite site={watchSite} onHide={onHideWatch} /> : null}
         </div>
@@ -154,7 +174,7 @@ export function AssistantMessage({
 }
 
 /** The one thing that moves while Kavo works: what it is doing, for how long, and how to stop it. */
-function Working({ status }: { status: string }) {
+function Working({ status, note }: { status: string; note?: string }) {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const from = Date.now();
@@ -162,7 +182,13 @@ function Working({ status }: { status: string }) {
     return () => window.clearInterval(timer);
   }, []);
   return (
-    <div className="mt-3 flex items-center gap-2.5 text-[14px] leading-6">
+    <div className="mt-3">
+    {note ? (
+      <p key={note} className="ask-step mb-2.5 break-words text-[15px] leading-6 text-kv-body">
+        {note}
+      </p>
+    ) : null}
+    <div className="flex items-center gap-2.5 text-[14px] leading-6">
       <KavoLoader size={24} />
       <span className="ask-shimmer min-w-0 truncate" role="status">
         {status}
@@ -171,6 +197,7 @@ function Working({ status }: { status: string }) {
         {seconds >= 3 ? (seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`) : ""}
         <span className="hidden md:inline">{seconds >= 3 ? " · Esc to stop" : ""}</span>
       </span>
+    </div>
     </div>
   );
 }
@@ -203,11 +230,11 @@ function Checks({ checks, live }: { checks: string[]; live: string | null }) {
   );
 }
 
-const FINDING: Record<CalloutKind, { one: string; many: string; style: string }> = {
-  critical: { one: "critical", many: "critical", style: "bg-kv-red-bg text-kv-red hover:ring-kv-red" },
-  warning: { one: "warning", many: "warnings", style: "bg-kv-amber-bg text-kv-amber hover:ring-kv-amber" },
-  tip: { one: "tip", many: "tips", style: "bg-kv-blue-bg text-kv-blue hover:ring-kv-blue" },
-  ok: { one: "looks good", many: "look good", style: "bg-kv-green-bg text-kv-green hover:ring-kv-green" },
+const FINDING: Record<CalloutKind, { one: string; many: string }> = {
+  critical: { one: "critical", many: "critical" },
+  warning: { one: "to look at", many: "to look at" },
+  tip: { one: "good to know", many: "good to know" },
+  ok: { one: "looks good", many: "look good" },
 };
 
 /** The answer at a glance: how many findings of each kind. Pressing one walks through them. */
@@ -227,7 +254,7 @@ function FindingsStrip({ text, body }: { text: string; body: React.RefObject<HTM
     el.classList.add("ask-flash");
   };
   return (
-    <div className="mb-1 mt-5 flex flex-wrap gap-1.5" role="group" aria-label="Findings in this answer">
+    <div className="-ml-2 mb-1 mt-5 flex flex-wrap gap-x-1" role="group" aria-label="Findings in this answer">
       {(Object.keys(FINDING) as CalloutKind[])
         .filter((k) => counts[k] > 0)
         .map((k) => (
@@ -235,8 +262,9 @@ function FindingsStrip({ text, body }: { text: string; body: React.RefObject<HTM
             key={k}
             type="button"
             onClick={() => jump(k)}
-            className={`rounded-full px-2.5 py-1 text-[12.5px] font-medium ring-1 ring-transparent transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink ${FINDING[k].style}`}
+            className="inline-flex h-8 items-center gap-2 rounded-lg px-2 text-[13px] text-kv-body transition-colors hover:bg-kv-ink/6 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink"
           >
+            <PixelIcon kind={k} size={18} />
             {counts[k]} {counts[k] === 1 ? FINDING[k].one : FINDING[k].many}
           </button>
         ))}
@@ -244,58 +272,10 @@ function FindingsStrip({ text, body }: { text: string; body: React.RefObject<HTM
   );
 }
 
-/** Reads an answer aloud with the browser's own voices: free, private and offline. */
-function ListenButton({ text }: { text: string }) {
-  const [speaking, setSpeaking] = useState(false);
-  const mine = useRef(false);
-
-  // Leaving the answer stops the voice.
-  useEffect(
-    () => () => {
-      if (mine.current) window.speechSynthesis?.cancel();
-    },
-    [],
-  );
-
-  return (
-    <button
-      type="button"
-      className={actionBtn}
-      aria-pressed={speaking}
-      aria-label={speaking ? "Stop reading" : "Read this answer aloud"}
-      title={speaking ? "Stop reading" : "Read this answer aloud"}
-      onClick={() => {
-        const synth = window.speechSynthesis;
-        if (!synth) return;
-        synth.cancel();
-        if (speaking) {
-          mine.current = false;
-          setSpeaking(false);
-          return;
-        }
-        const chunks = speechChunks(text);
-        const finish = () => {
-          mine.current = false;
-          setSpeaking(false);
-        };
-        chunks.forEach((chunk, i) => {
-          const u = new SpeechSynthesisUtterance(chunk);
-          u.lang = document.documentElement.lang || "en";
-          u.onerror = finish;
-          if (i === chunks.length - 1) u.onend = finish;
-          synth.speak(u);
-        });
-        mine.current = chunks.length > 0;
-        setSpeaking(chunks.length > 0);
-      }}
-    >
-      {speaking ? <Square className="size-3.5 fill-current" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}
-    </button>
-  );
-}
+const REWRITE_ICONS = [AlignLeft, MessageCircle, Code, ListOrdered, Mail];
 
 const actionBtn =
-  "inline-flex size-8 items-center justify-center rounded-lg text-kv-mut transition-colors hover:bg-kv-ink/6 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink";
+  "inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-kv-mut transition-colors hover:bg-kv-ink/6 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink";
 
 function ActionRow({
   message: m,
@@ -303,17 +283,20 @@ function ActionRow({
   onRetry,
   onFeedback,
   onReport,
+  onAsk,
 }: {
   message: AssistantView;
   isLast: boolean;
+  onAsk: (question: string) => void;
   onRetry?: () => void;
   onFeedback: (value: AnswerFeedback | undefined) => void;
   onReport: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [listening, setListening] = useState(false);
   return (
     <div className="mt-3">
-      <div className="-ml-2 flex items-center gap-0.5" role="group" aria-label="Answer actions">
+      <div className="-ml-2 flex flex-wrap items-center gap-0.5" role="group" aria-label="Answer actions">
         {m.text ? (
           <button
             type="button"
@@ -358,7 +341,25 @@ function ActionRow({
             <button type="button" className={actionBtn} onClick={onReport} aria-label="Report: print or save as PDF" title="Report (print or save as PDF)" data-tour="report">
               <FileDown className="size-4" aria-hidden />
             </button>
-            <ListenButton text={m.text} />
+            <button
+              type="button"
+              className={`${actionBtn} ${listening ? "bg-kv-ink/6 text-kv-ink" : ""}`}
+              aria-pressed={listening}
+              aria-label={listening ? "Stop reading" : "Read this answer aloud"}
+              title={listening ? "Stop reading" : "Read this answer aloud"}
+              onClick={() => setListening((on) => !on && "speechSynthesis" in window)}
+            >
+              <Volume2 className="size-4" aria-hidden />
+            </button>
+            {isLast && !m.error ? (
+              <ActionsMenu
+                label="Change this answer"
+                icon={WandSparkles}
+                align="left"
+                buttonClassName="!size-8"
+                actions={REWRITES.map((r, i) => ({ label: r.label, icon: REWRITE_ICONS[i]!, onSelect: () => onAsk(r.question) }))}
+              />
+            ) : null}
           </>
         ) : null}
         {isLast && onRetry ? (
@@ -367,12 +368,13 @@ function ActionRow({
           </button>
         ) : null}
         {m.credits ? (
-          <span className="px-1.5 text-[12.5px] tabular-nums text-kv-mut" title="AI credits this answer used">
+          <span className="whitespace-nowrap px-1.5 text-[12.5px] tabular-nums text-kv-mut" title="AI credits this answer used">
             {creditsUsed(m.credits)}
           </span>
         ) : null}
-        {isLast ? <span className="ml-auto pl-3 text-right text-[12px] leading-4 text-kv-faint">Kavo can make mistakes. Check before you apply.</span> : null}
+        {isLast ? <span className="basis-full pl-2 pt-1 text-[12px] sm:ml-auto sm:basis-auto sm:pl-3 sm:pt-0 sm:text-right leading-4 text-kv-faint">Kavo can make mistakes. Check before you apply.</span> : null}
       </div>
+      {listening ? <ListenPlayer text={m.text} onClose={() => setListening(false)} /> : null}
       {m.feedback === "down" && isLast ? (
         <p className="mt-1 text-[12px] text-kv-mut">Thanks. Tell Kavo what was off in your next message and it will try again.</p>
       ) : null}

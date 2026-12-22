@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, ListChecks, PenLine, Plus, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
+import { ArrowRight, ChevronRight, ListChecks, PenLine, Plus, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { mainUrl } from "@/lib/ask/host";
 import type { Briefing, BriefingSite, SiteState } from "@/lib/ask/briefing";
+import type { StartStep } from "@/lib/ask/ui-plan";
 import { improvePrompt, pagePath } from "@/lib/ask/ui-keywords";
 import type { KeywordTeaser } from "@/lib/ask/keyword-data";
 import { openFixCount, type SiteFixes } from "@/lib/ask/ui-fixboard";
@@ -32,6 +33,8 @@ export function EmptyState({
   composer,
   briefing,
   fixes,
+  start,
+  onStart,
   onPrompt,
   onPlaybook,
   onSite,
@@ -43,6 +46,10 @@ export function EmptyState({
   composer: React.ReactNode;
   briefing: Briefing | null;
   fixes: SiteFixes[];
+  /** The one thing worth doing first, when Kavo knows their websites. */
+  start: StartStep | null;
+  /** Asks the question straight away. */
+  onStart: (question: string) => void;
   onPrompt: (prompt: string) => void;
   onPlaybook: (playbook: SlashCommand) => void;
   onSite: (site: string) => void;
@@ -120,8 +127,11 @@ export function EmptyState({
         ) : null}
       </div>
 
+      {start && !group ? <StartHere start={start} onStart={onStart} onFixes={onFixes} /> : null}
+      {!start && !group && (!signedIn || briefing) ? <HowItGoes /> : null}
+
       {briefing && !group ? (
-        <div className="mt-10 space-y-4">
+        <div className="mt-4 space-y-4">
           {briefing.totalSites > 0 ? (
             <SitesNow briefing={briefing} onSite={onSite} onPrompt={onPrompt} onAdd={() => onPlaybook(ADD_SITE_COMMAND)} />
           ) : null}
@@ -129,6 +139,55 @@ export function EmptyState({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** The one thing to do first: what, why, and a button that does it. */
+function StartHere({ start, onStart, onFixes }: { start: StartStep; onStart: (question: string) => void; onFixes: () => void }) {
+  const { run } = start;
+  return (
+    <section aria-labelledby="start-here" className="ask-msg-in mt-9 flex flex-col gap-4 rounded-[22px] bg-kv-pale2 px-5 py-4 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <p className="text-[12.5px] font-medium leading-5 text-kv-mut">Start here</p>
+        <h2 id="start-here" className="break-words font-sans text-[17px] font-semibold leading-6">
+          {start.title}
+        </h2>
+        <p className="mt-0.5 text-[13.5px] leading-5 text-kv-mut">{start.why}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => (run.kind === "prompt" ? onStart(run.prompt) : onFixes())}
+        className="group inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#FFD400] px-4 text-[14px] font-semibold text-[#151515] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
+      >
+        {start.action}
+        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+      </button>
+    </section>
+  );
+}
+
+const STEPS = [
+  { title: "Paste your website", text: "Your own, or a client's" },
+  { title: "Kavo checks it live", text: "Pages, tags, links and sitemap" },
+  { title: "Fix it from your plan", text: "One step at a time, with the code" },
+];
+
+/** How a first conversation goes, for someone new. */
+function HowItGoes() {
+  return (
+    <ol className="ask-msg-in mt-10 grid gap-x-6 gap-y-4 sm:grid-cols-3" aria-label="How it works">
+      {STEPS.map((s, i) => (
+        <li key={s.title} className="flex items-start gap-3 sm:flex-col sm:gap-2 sm:border-t sm:border-kv-ink/12 sm:pt-3">
+          <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-[#FFD400] text-[12.5px] font-semibold text-[#151515]">
+            {i + 1}
+          </span>
+          <span>
+            <span className="block text-[14.5px] font-medium leading-5">{s.title}</span>
+            <span className="mt-0.5 block text-[13px] leading-5 text-kv-mut">{s.text}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

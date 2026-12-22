@@ -28,9 +28,40 @@ export const CHANGELOG_PATH = "/whats-new-on-mykavo";
 export const CHANGELOG: ChangelogRelease[] = [
   {
     date: "2026-12-22",
-    title: "The SEO Engineer, and three simple plans",
-    summary: "Ask Kavo now audits a whole website and hands you one list in the order to fix it. Pricing is down to Free, Pro and Agency.",
+    title: "A new look for Ask Kavo, and three simple plans",
+    summary:
+      "Answers are easier to read, your fix list stays beside the chat, and Kavo comes in three sizes. Ask Kavo also audits a whole website now, and pricing is down to Free, Pro and Agency.",
     items: [
+      {
+        kind: "new",
+        text: "Your plan stays beside the chat: the next step on top, one click to do it with Kavo, and a live check when you are done. Minimise it whenever you need the room.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
+        text: "Kavo Swift, Kavo Pro and Kavo Max: pick quick answers or the deepest thinking for each question.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
+        text: "Drag Kavo to choose how answers are written: Simple, Balanced or Technical. And change any answer afterwards: shorter, simpler, as steps or as an email to your client.",
+      },
+      {
+        kind: "new",
+        text: "Kavo reads your live sitemap page by page, and opens every link on a page to find the broken ones.",
+      },
+      {
+        kind: "improved",
+        text: "Findings in an answer say how serious they are at a glance, each with a button to fix it. Reading aloud uses the clearest voice on your device, with speed and voice controls. The sidebar can be dragged wider or narrower.",
+      },
+      {
+        kind: "fixed",
+        text: "Long answers no longer stop with \"The connection dropped\". Kavo picks up where it left off.",
+      },
+      {
+        kind: "fixed",
+        text: "Search Console data in MyKavo is refreshing daily again.",
+      },
       {
         kind: "new",
         text: "SEO Engineer in Ask Kavo: run a full site audit, get every issue ranked by how serious it is, how many pages it affects and the Google clicks at stake, hand any of them to Kavo, then check again to see what is gone. Included on every plan.",

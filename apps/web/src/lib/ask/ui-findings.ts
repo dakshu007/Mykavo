@@ -100,6 +100,15 @@ export function followUpsFor(answer: { text: string; checks: readonly string[]; 
   return out.slice(0, 4);
 }
 
+/** The same answer again, another way. Offered under the latest answer. */
+export const REWRITES: readonly FollowUp[] = [
+  { label: "Shorter", question: "Say that again in at most five short lines. Keep only what I need to act on." },
+  { label: "In simpler words", question: "Explain that again in plain words, as if I had never built a website. Keep the exact steps." },
+  { label: "More technical", question: "Give me the technical version: the evidence, the exact code, headers or settings, and how to verify each point." },
+  { label: "As steps", question: "Turn that into numbered steps, one small action each, in the order I should do them." },
+  { label: "As an email to my client", question: "Write that as a short, friendly email to my client: what was wrong, why it matters for their business, and what happens next. No jargon. Give me a subject line too." },
+];
+
 /** An answer as plain sentences, for reading aloud: no markup, code or bare links. */
 export function toSpeech(text: string): string {
   return withoutCode(text)

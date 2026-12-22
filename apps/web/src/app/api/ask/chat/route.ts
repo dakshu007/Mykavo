@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { prisma } from "@mykavo/database";
 import { rateLimit } from "@/lib/security/rate-limit";
-import { AskError, addQuestion, assertCanAsk, purgeExpiredConversations, runRounds } from "@/lib/ask/agent";
+import { AskError, addQuestion, assertCanAsk, purgeExpiredConversations, requestStart, runRounds } from "@/lib/ask/agent";
 import {
   allowedModels,
+  currentModelId,
   ASK_MODELS,
   conversationTitle,
   earlierTranscript,
@@ -17,7 +18,7 @@ import { closeOpenToolCalls, discardLastTurn } from "@/lib/ask/turns";
 import { findOwnConversation, getAskViewer, isPhoneApp, jsonError, ndjsonStream } from "@/lib/ask/server";
 
 /** Ask Kavo a question: a new conversation, or the next question in one. Streams the answer. */
-export const maxDuration = 60;
+export const maxDuration = 60; // The host really stops at 30s: see REQUEST_LIMIT_MS in lib/ask/agent.ts.
 
 const bodySchema = z.object({
   conversationId: z.string().trim().min(1).max(64).optional(),
@@ -39,6 +40,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const startedAt = requestStart();
   const viewer = await getAskViewer();
   if (!viewer) return jsonError("Please sign in to ask Kavo.", 401, "signin");
 
@@ -59,8 +61,10 @@ export async function POST(request: Request) {
     return jsonError("Something went wrong. Please try again.", 500, "failed");
   }
 
-  // Sonnet and Opus are Pro and Agency features: refuse it plainly rather than quietly
-  // answering with another model.
+  // An open tab or an older app may still name a model by its previous version.
+  if (input.model) input.model = currentModelId(input.model);
+  // Kavo Pro and Kavo Max come with Pro and Agency: refuse them plainly rather
+  // than quietly answering with another model.
   if (input.model && !(allowedModels(viewer.planId) as string[]).includes(input.model)) {
     const locked = ASK_MODELS.find((m) => m.id === input.model);
     return jsonError(`${locked?.name ?? "That model"} is available on the Pro and Agency plans.`, 402, "model_locked");
@@ -114,7 +118,7 @@ export async function POST(request: Request) {
   return ndjsonStream(
     request,
     (emit, signal) =>
-      runRounds({ conversationId, workspaceId: viewer.workspaceId, userId: viewer.userId, plan: viewer.planId, model, emit, signal, phone }),
+      runRounds({ conversationId, workspaceId: viewer.workspaceId, userId: viewer.userId, plan: viewer.planId, model, emit, signal, startedAt, phone }),
     { type: "conversation", id: conversation.id, title: conversation.title },
   );
 }

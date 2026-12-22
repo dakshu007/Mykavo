@@ -38,6 +38,10 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return short ? `Auditing ${short}` : "Auditing the page";
     case "check_robots_txt":
       return short ? `Reading robots.txt for ${short.split("/")[0]}` : "Reading robots.txt";
+    case "check_sitemap":
+      return short ? `Reading the sitemap of ${short.split("/")[0]}` : "Reading the sitemap";
+    case "check_page_links":
+      return short ? `Checking the links on ${short}` : "Checking the links on the page";
     case "check_redirects":
       return short ? `Following redirects from ${short}` : "Following redirects";
     case "list_my_websites":

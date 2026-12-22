@@ -57,6 +57,21 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     prompt: "Can Google crawl and index this site? Check robots.txt, noindex tags, canonicals and the sitemap on ",
   },
   {
+    id: "sitemap",
+    group: "audit",
+    label: "Sitemap check",
+    description: "Every page counted, and the ones that should not be there",
+    prompt: "Read the live sitemap. How many pages are in it, are any broken, redirected or noindexed, and is anything important missing? Check ",
+  },
+  {
+    id: "roast",
+    group: "audit",
+    label: "Roast my homepage",
+    description: "An honest, funny review, then how to fix it",
+    prompt:
+      "Roast this homepage. Be funny and honest, never mean, and base every joke on something you actually found on the live page. Then give me the three changes that would help it most, written out and ready to use: ",
+  },
+  {
     id: "launch",
     group: "audit",
     label: "Launch checklist",
@@ -138,6 +153,13 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     label: "Write the top fix",
     description: "Exact code or settings for the worst issue",
     prompt: "Find the most important issue on my site and write the exact fix: what to change, where it goes, and how I can confirm it worked. My site is ",
+  },
+  {
+    id: "links",
+    group: "fix",
+    label: "Find broken links",
+    description: "Every link on a page, opened and checked",
+    prompt: "Open every link on this page and list the broken ones, with what each should point to instead: ",
   },
   {
     id: "heavy",

@@ -211,6 +211,23 @@ function cap<T>(items: T[], n: number): T[] {
   return items.length > n ? items.slice(0, n) : items;
 }
 
+/**
+ * What to say when no analytics tag is in the served HTML. Many sites load it
+ * later (after the first click, a delay, or a cookie choice), so this is not
+ * proof that analytics is missing. Measurement ids left in the page's own
+ * data are a sign that a script loads the tag.
+ */
+export function noTagInHtml(html: string): { idsInPageData: string[]; note: string } {
+  const ids = [...new Set(html.match(/\b(?:G-(?=[A-Z0-9]*\d)[A-Z0-9]{8,12}|GTM-(?=[A-Z0-9]*\d)[A-Z0-9]{5,9}|UA-\d{5,10}-\d{1,3})\b/g) ?? [])].slice(0, 5);
+  return {
+    idsInPageData: ids,
+    note:
+      ids.length > 0
+        ? "No tag is written in the HTML, but these measurement ids are in the page's data, so a script loads analytics after the page opens. Treat analytics as installed. Do not report it as missing."
+        : "No tag is written in the HTML. A tag that a script loads later (after a delay, a click or a cookie choice) cannot be seen this way, so never state that analytics is missing or make it a priority on this alone. Say it could not be confirmed and how to check: the browser's network tab, or realtime in the analytics tool.",
+  };
+}
+
 async function auditPage(rawUrl: string): Promise<AskToolResult> {
   const parsed = parseUrlInput(rawUrl);
   if (!parsed) return fail("That is not a valid URL.");
@@ -261,6 +278,7 @@ async function auditPage(rawUrl: string): Promise<AskToolResult> {
     analytics: {
       tags: analytics.tags.map((t) => ({ name: t.name, category: t.category, ids: t.ids.map((i) => i.id) })),
       warnings: analytics.warnings.map((w) => w.text),
+      ...(analytics.tags.length === 0 ? noTagInHtml(html) : {}),
     },
     thirdPartyScripts: cap(
       scripts.filter((s) => s.isThirdParty).map((s) => ({ domain: s.domain, service: s.service ?? null })),

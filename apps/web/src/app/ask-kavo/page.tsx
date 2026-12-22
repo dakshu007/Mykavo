@@ -105,9 +105,9 @@ const SAFETY: { title: string; desc: string }[] = [
 
 /** Plans, models and AI credits, read from the same config the product enforces. */
 const PLAN_ROWS: { id: PlanId; models: string; extra: string }[] = [
-  { id: "free", models: "Haiku 5.5", extra: "A free first audit with follow-up questions. Reads your connected services; fixes come as exact steps and code." },
-  { id: "pro", models: "Haiku 5.5, Sonnet 5.5 and Opus 5.5", extra: "Fixes as pull and merge requests, approved hosting actions, watched deploys and rollback." },
-  { id: "agency", models: "Haiku 5.5, Sonnet 5.5 and Opus 5.5", extra: "Everything in Pro, with the most credits for client sites." },
+  { id: "free", models: "Kavo Swift", extra: "A free first audit with follow-up questions. Reads your connected services; fixes come as exact steps and code." },
+  { id: "pro", models: "Kavo Swift, Kavo Pro and Kavo Max", extra: "Fixes as pull and merge requests, approved hosting actions, watched deploys and rollback." },
+  { id: "agency", models: "Kavo Swift, Kavo Pro and Kavo Max", extra: "Everything in Pro, with the most credits for client sites." },
 ];
 
 const quotaLine = (id: PlanId): string => creditsLine(id);
@@ -139,11 +139,15 @@ const FAQS = [
   },
   {
     q: "Which plan do I need?",
-    a: `Free includes Haiku 5.5 and a free first audit with follow-up questions (${quotaLine("free")}). Pro (${quotaLine("pro")}) and Agency (${quotaLine("agency")}) add Sonnet 5.5, Opus 5.5 and fixes as pull requests with watched deploys and rollback.`,
+    a: `Free includes Kavo Swift and a free first audit with follow-up questions (${quotaLine("free")}). Pro (${quotaLine("pro")}) and Agency (${quotaLine("agency")}) add Kavo Pro, Kavo Max and fixes as pull requests with watched deploys and rollback.`,
+  },
+  {
+    q: "What are Kavo Swift, Kavo Pro and Kavo Max?",
+    a: "They are the three AI models you can pick in the chat. Kavo Swift is the quickest and uses the fewest credits. Kavo Pro is fast and sharp for everyday questions. Kavo Max thinks the deepest and uses the most credits. They run on Claude Haiku 5.5, Claude Sonnet 5.6 and Claude Opus 5.6 by Anthropic.",
   },
   {
     q: "How do AI credits work?",
-    a: "Each answer uses credits for the AI work it really did. A quick Haiku answer usually takes less than 1 credit; a deep Opus investigation can take 10 or more. Stop Kavo early and you only use what ran up to then. Every answer shows what it used, and paid credits start again on the 1st of each month.",
+    a: "Each answer uses credits for the AI work it really did. A quick Kavo Swift answer usually takes less than 1 credit; a deep Kavo Max investigation can take 10 or more. Stop Kavo early and you only use what ran up to then. Every answer shows what it used, and paid credits start again on the 1st of each month.",
   },
   {
     q: "Is Ask Kavo finished?",
@@ -355,7 +359,7 @@ export default function AskKavoLandingPage() {
           answer="Ask Kavo is MyKavo's AI website engineer. It reads your Site Audit, your detected changes and your Search Console traffic, checks the live site, and finds the cause across your code, hosting and site builder. On Pro and Agency it proposes the fix as a pull request that merges only after you approve it and the checks and deploy preview pass, then watches the production deploy with one-click rollback."
           facts={[
             { label: "Status", value: "Beta, available on every plan" },
-            { label: "Free plan", value: `Haiku 5.5, ${quotaLine("free")}` },
+            { label: "Free plan", value: `Kavo Swift, ${quotaLine("free")}` },
             { label: "Fixes as pull requests", value: "Pro and Agency" },
             { label: "Conversations", value: "Kept on your device" },
           ]}

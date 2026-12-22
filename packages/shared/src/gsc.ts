@@ -217,7 +217,7 @@ export async function querySearchAnalytics(params: {
   /** Omitted means Google's default, "web". */
   type?: GscSearchType;
 }): Promise<SearchAnalyticsRow[]> {
-  const data = await gscPost<{ rows?: SearchAnalyticsRow[] }>(
+  const data = await gscPost<{ rows?: Partial<SearchAnalyticsRow>[] }>(
     `/sites/${encodeURIComponent(params.property)}/searchAnalytics/query`,
     params.accessToken,
     {
@@ -229,7 +229,17 @@ export async function querySearchAnalytics(params: {
       ...(params.type ? { type: params.type } : {}),
     },
   );
-  return data.rows ?? [];
+  return (data.rows ?? []).map(completeRow);
+}
+
+/**
+ * Google leaves out what a report does not have: Discover rows carry no
+ * position, and a request without dimensions has no keys. Every number is
+ * filled in here, so one missing field can never stop a whole sync.
+ */
+export function completeRow(row: Partial<SearchAnalyticsRow>): SearchAnalyticsRow {
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  return { keys: row.keys ?? [], clicks: n(row.clicks), impressions: n(row.impressions), ctr: n(row.ctr), position: n(row.position) };
 }
 
 export interface GscSitemap {

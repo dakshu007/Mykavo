@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDown, Download, FileDown, Menu, PanelLeft, Pin, PinOff, Radar, SquarePen } from "lucide-react";
+import { Download, FileDown, Menu, PanelLeft, Pin, PinOff, Radar, SquarePen } from "lucide-react";
 import { Composer, type ModelInfo } from "@/components/ask/ask-composer";
 import { EmptyState } from "@/components/ask/ask-empty";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { AssistantMessage, preloadAnswer, UserMessage, type AskErrorView, type AssistantView } from "@/components/ask/ask-message";
+import { PlanButton, PlanColumn, PlanSheet } from "@/components/ask/plan-panel";
 import type { PrintReport } from "@/components/ask/ask-print";
 import { SelectionAsk } from "@/components/ask/ask-selection";
 import { isTypingTarget, ShortcutsDialog } from "@/components/ask/ask-shortcuts";
@@ -14,6 +15,7 @@ import { AskSidebar, type QuotaView } from "@/components/ask/ask-sidebar";
 import { mainUrl } from "@/lib/ask/host";
 import type { AnswerStyle } from "@/lib/ask/answer-style";
 import type { Briefing } from "@/lib/ask/briefing";
+import { allowedModels, ASK_MODELS, currentModelId, defaultModelFor } from "@/lib/ask/limits";
 import type { ProposalView } from "@/lib/ask/proposals";
 import {
   findConversation,
@@ -41,7 +43,8 @@ import {
   type ChecklistState,
 } from "@/lib/ask/ui-checklist";
 import { buildFixBoard, openFixCount, type FixItem } from "@/lib/ask/ui-fixboard";
-import { hideWatch, loadAnswerStyle, loadHiddenWatch, loadSidebarHidden, markTourSeen, saveAnswerStyle, saveSidebarHidden, tourSeen } from "@/lib/ask/ui-prefs";
+import { planFrom, startStep } from "@/lib/ask/ui-plan";
+import { hideWatch, loadAnswerStyle, loadHiddenWatch, loadPlanHidden, loadSidebarHidden, markTourSeen, saveAnswerStyle, savePlanHidden, saveSidebarHidden, tourSeen } from "@/lib/ask/ui-prefs";
 import { extractDomains, mergeRecentSites, monitorHref } from "@/lib/ask/ui-sites";
 import { dropLastTurn, lastUserIndex, questionFor, siteFor } from "@/lib/ask/ui-thread";
 import { applyTheme, preferredTheme, saveTheme } from "@/lib/ask/ui-theme";
@@ -60,7 +63,7 @@ const WelcomeTour = dynamic(() => import("@/components/ask/ask-tour").then((m) =
  * Ask Kavo: the chat. A sidebar of past conversations, the thread, and one
  * composer. Answers stream in as Kavo writes them; while it inspects a site
  * the checks it runs appear as a live timeline. Long answers arrive over
- * several requests (functions stop at 60s): the stream ends with
+ * several requests (requests stop at 30s): the stream ends with
  * {type:"continue"} and this page asks for the rest straight away. Stop
  * (or Esc) aborts the request and keeps what was written so far.
  *
@@ -96,21 +99,14 @@ function toLocal(messages: ChatMessage[]): LocalMessage[] {
     );
 }
 
-/** Before the plan is known (signed out, or still loading): Haiku, the others shown locked. */
-const FALLBACK_MODELS: ModelInfo = {
-  all: [
-    { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest, fewest credits", minPlan: "free" },
-    { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "pro" },
-    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest, most credits", minPlan: "pro" },
-  ],
-  allowed: ["claude-haiku-5-5"],
-  default: "claude-haiku-5-5",
-};
+/** Before the plan is known (signed out, or still loading): Kavo Swift, the others shown locked. */
+const FALLBACK_MODELS: ModelInfo = { all: [...ASK_MODELS], allowed: allowedModels("free"), default: defaultModelFor("free") };
 
 type StreamLine =
   | { type: "conversation"; id: string; title: string }
   | { type: "status"; text: string }
   | { type: "text"; text: string }
+  | { type: "note"; text: string }
   | { type: "proposal"; proposal: ProposalView }
   | { type: "usage"; credits: number }
   | { type: "done" }
@@ -133,7 +129,7 @@ interface StreamEnd {
 }
 
 /** Requests one answer may take; each one is a short server call. */
-const MAX_CONTINUES = 14;
+const MAX_CONTINUES = 24;
 /** Dropped connections in a row before Kavo gives up and offers a retry. */
 const MAX_DROPS = 5;
 
@@ -197,6 +193,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   // The keyword board, and the site it opens on.
   const [keywords, setKeywords] = useState<{ websiteId: string | null; problem: boolean } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  // The plan beside the chat: minimised or not on wide screens, and over the chat on smaller ones.
+  const [planHidden, setPlanHidden] = useState(false);
+  const [planSheet, setPlanSheet] = useState(false);
+  const hasPlan = useRef(false);
   // Written while Kavo was still answering: goes out when it is done.
   const [queued, setQueued] = useState<string | null>(null);
   const tourChecked = useRef(false);
@@ -279,6 +279,19 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const toggleSidebar = useCallback(() => {
     setCollapsed((prev) => {
       saveSidebarHidden(!prev);
+      return !prev;
+    });
+  }, []);
+
+  /** Wide screens fold the plan away and back; smaller ones open it over the chat. */
+  const togglePlan = useCallback(() => {
+    if (!hasPlan.current) return;
+    if (!window.matchMedia("(min-width: 1280px)").matches) {
+      setPlanSheet((prev) => !prev);
+      return;
+    }
+    setPlanHidden((prev) => {
+      savePlanHidden(!prev);
       return !prev;
     });
   }, []);
@@ -455,7 +468,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               break;
             case "text":
               tail += line.text.length;
-              patchLast((m) => ({ ...m, text: m.text + line.text }));
+              patchLast((m) => ({ ...m, text: m.text + line.text, ...(line.text.trim() ? { note: undefined } : {}) }));
+              break;
+            case "note":
+              patchLast((m) => ({ ...m, note: line.text }));
               break;
             case "proposal":
               patchLast((m) => ({ ...m, proposals: [...(m.proposals ?? []), line.proposal] }));
@@ -711,7 +727,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       const local = storageKey.current ? findConversation(storageKey.current, id) : null;
       setConversationId(id);
       setMessages(local ? local.messages.map((m) => (m.role === "user" ? m : { ...m })) : []);
-      if (local?.model && models.allowed.includes(local.model)) setModel(local.model);
+      const kept = local?.model ? currentModelId(local.model) : null;
+      if (kept && models.allowed.includes(kept)) setModel(kept);
       window.history.replaceState(null, "", `${window.location.pathname}?c=${encodeURIComponent(id)}`);
       // An answer still being written (the tab was closed mid-answer) lives
       // only in the server's working copy: pick it up from there.
@@ -949,6 +966,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       setNight(theme === "night");
       setStyle(loadAnswerStyle());
       setCollapsed(loadSidebarHidden());
+      setPlanHidden(loadPlanHidden());
     }, 0);
     return () => {
       window.clearTimeout(timer);
@@ -985,7 +1003,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     return () => window.clearInterval(timer);
   }, [tourPending]);
 
-  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, S SEO Engineer, G keywords, F fixes, N night, B sidebar, "?" lists shortcuts.
+  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, S SEO Engineer, G keywords, F fixes, P plan, N night, B sidebar, "?" lists shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || showConnections || showShortcuts || showFixes || keywords || seo || report) return;
@@ -1015,6 +1033,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       } else if (e.key.toLowerCase() === "g" && signedIn) {
         e.preventDefault();
         setKeywords({ websiteId: null, problem: false });
+      } else if (e.key.toLowerCase() === "p") {
+        togglePlan();
       } else if (e.key.toLowerCase() === "n") {
         toggleTheme();
       } else if (e.key.toLowerCase() === "b") {
@@ -1023,7 +1043,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, showFixes, keywords, seo, report, signedIn, toggleTheme, toggleSidebar]);
+  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, showFixes, keywords, seo, report, signedIn, toggleTheme, toggleSidebar, togglePlan]);
 
   const empty = messages.length === 0;
   const lastUser = lastUserIndex(messages);
@@ -1035,6 +1055,29 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const threadSite = empty ? null : siteFor(messages, messages.length);
   const watchSite = signedIn && threadSite && !hiddenWatch.includes(threadSite) ? threadSite : null;
   const convTicks = conversationId ? ticksFor(checkState, conversationId) : {};
+  const plan = empty ? null : planFrom(messages, convTicks);
+  useEffect(() => {
+    hasPlan.current = plan !== null;
+  });
+  const planProps = plan
+    ? {
+        plan,
+        site: siteFor(messages, plan.answerIndex),
+        busy,
+        onToggle: (item: { key: string }, done: boolean) => toggleCheck(plan.answerIndex, item.key, done),
+        onAsk: (q: string) => {
+          setPlanSheet(false);
+          void send(q);
+        },
+        onShow: () => {
+          setPlanSheet(false);
+          stick.current = false;
+          thread.current
+            ?.querySelector(`[data-answer="${plan.answerIndex}"]`)
+            ?.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+        },
+      }
+    : null;
   let lastAnswer = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
@@ -1072,6 +1115,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       onConnections={signedIn ? () => setShowConnections(true) : undefined}
       queued={queued}
       onCancelQueued={() => setQueued(null)}
+      onLatest={!big && !atBottom ? scrollToLatest : undefined}
       placeholder={big ? "Paste your website, or ask anything" : "Ask a follow-up"}
     />
   );
@@ -1209,12 +1253,14 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               ]}
             />
           ) : null}
+          <span className="flex-1" />
+          {plan ? <PlanButton plan={plan} expanded={planSheet} onClick={togglePlan} className={planHidden ? "inline-flex" : "inline-flex xl:hidden"} /> : null}
           {!empty || collapsed ? (
             <button
               type="button"
               onClick={newChat}
               disabled={busy}
-              className={`${headerBtn} ml-auto disabled:opacity-40 ${collapsed ? "" : "md:hidden"}`}
+              className={`${headerBtn} disabled:opacity-40 ${collapsed ? "" : "md:hidden"}`}
               aria-label="New conversation"
               title="New conversation"
             >
@@ -1231,6 +1277,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 signedIn={signedIn}
                 briefing={briefing}
                 fixes={fixes}
+                start={startStep(briefing, openFixes)}
+                onStart={(question) => void send(question)}
                 onFixes={() => setShowFixes(true)}
                 onSeo={() => setSeo({ websiteId: null })}
                 onKeywords={(websiteId) => setKeywords({ websiteId, problem: false })}
@@ -1249,14 +1297,15 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 }}
               />
             ) : (
-              <div ref={thread} className="mx-auto max-w-[720px] px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
+              <div ref={thread} className="mx-auto max-w-[720px] px-4 pb-14 pt-4 sm:px-6 sm:pt-6">
                 {messages.map((m, i) =>
                   m.role === "user" ? (
                     <UserMessage key={i} text={m.text} onEdit={i === lastUser && !busy ? editLast : undefined} />
                   ) : (
+                    <div key={i} data-answer={i} className="scroll-mt-4">
                     <AssistantMessage
-                      key={i}
                       message={m}
+                      docked={!planHidden && plan?.answerIndex === i}
                       isLast={i === messages.length - 1}
                       thinking={busy && i === messages.length - 1}
                       onAsk={(q) => void send(q)}
@@ -1272,22 +1321,14 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                       watchSite={i === messages.length - 1 ? watchSite : null}
                       onHideWatch={watchSite ? () => hideWatchSite(watchSite) : undefined}
                     />
+                    </div>
                   ),
                 )}
               </div>
             )}
           </div>
-          {!empty && !atBottom ? (
-            <button
-              type="button"
-              onClick={scrollToLatest}
-              aria-label="Jump to the latest"
-              title="Jump to the latest"
-              className="ask-float absolute bottom-3 left-1/2 z-10 inline-flex size-9 -translate-x-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
-            >
-              <ArrowDown className="size-4" aria-hidden />
-            </button>
-          ) : null}
+          {/* The thread fades out above the composer instead of being cut off. */}
+          {!empty ? <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 mr-3 h-12 bg-gradient-to-t from-kv-bg to-transparent" /> : null}
         </div>
 
         {!empty ? (
@@ -1296,6 +1337,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           </div>
         ) : null}
       </main>
+      {planProps && !planHidden ? <PlanColumn {...planProps} onClose={togglePlan} /> : null}
+      {planProps && planSheet ? <PlanSheet {...planProps} onClose={() => setPlanSheet(false)} /> : null}
 
       <p className="sr-only" role="status" aria-live="polite">
         {notice ?? ""}

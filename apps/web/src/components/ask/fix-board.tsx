@@ -18,7 +18,7 @@ export function ProgressRing({ done, total, size = 28 }: { done: number; total: 
   return (
     <svg width={size} height={size} viewBox="0 0 36 36" className="shrink-0" aria-hidden>
       <circle cx="18" cy="18" r={r} fill="none" stroke="var(--kv-ink)" strokeOpacity="0.14" strokeWidth="4.5" />
-      <circle
+      {share > 0 ? <circle
         cx="18"
         cy="18"
         r={r}
@@ -29,7 +29,7 @@ export function ProgressRing({ done, total, size = 28 }: { done: number; total: 
         strokeDasharray={`${share * c} ${c}`}
         transform="rotate(-90 18 18)"
         className="transition-[stroke-dasharray] duration-500 motion-reduce:transition-none"
-      />
+      /> : null}
       {complete ? <path d="M12 18.5l4 4 8-9" fill="none" stroke="#12B76A" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" /> : null}
     </svg>
   );

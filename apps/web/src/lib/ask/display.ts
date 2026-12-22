@@ -8,6 +8,7 @@
 
 import { toolActivityLabel } from "@/lib/ask/tool-labels";
 import { STYLE_OPEN } from "@/lib/ask/answer-style";
+import { CARRY_ON } from "@/lib/ask/turns-text";
 import { EARLIER_OPEN } from "@/lib/ask/limits";
 
 export interface StoredMessage {
@@ -34,11 +35,18 @@ function blocks(content: unknown): Block[] {
 export function toChatMessages(rows: StoredMessage[]): ChatMessage[] {
   const out: ChatMessage[] = [];
   let current: { role: "assistant"; text: string; checks: string[] } | null = null;
+  // The next text finishes a half-written answer, so it joins on with no gap.
+  let joins = false;
 
   for (const row of rows) {
     if (row.role === "user") {
-      if (!row.fromPerson) continue; // tool results: not shown
+      if (!row.fromPerson) {
+        // Tool results and notes to Kavo: not shown.
+        joins = blocks(row.content)[0]?.text === CARRY_ON;
+        continue;
+      }
       current = null;
+      joins = false;
       const text = blocks(row.content)
         .filter(
           (b) =>
@@ -58,7 +66,8 @@ export function toChatMessages(rows: StoredMessage[]): ChatMessage[] {
     }
     for (const b of blocks(row.content)) {
       if (b.type === "text" && typeof b.text === "string" && b.text.trim()) {
-        current.text = current.text ? `${current.text}\n\n${b.text}` : b.text;
+        current.text = current.text ? `${current.text}${joins ? "" : "\n\n"}${b.text}` : b.text;
+        joins = false;
       } else if (b.type === "tool_use" && typeof b.name === "string") {
         current.checks.push(toolActivityLabel(b.name, b.input));
       }
