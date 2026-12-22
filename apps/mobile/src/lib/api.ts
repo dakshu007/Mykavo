@@ -19,6 +19,7 @@ import { API_BASE, authClient } from "./auth";
 import { buildQuery } from "./query";
 import { safeSecureStorage, WORKSPACE_KEY } from "./secure-storage";
 import type {
+  AccountDeletionResponse,
   AdminPulse,
   ApiErrorBody,
   WriterHomeResponse,
@@ -168,6 +169,9 @@ async function request<T>(
 
   return (await res.json()) as T;
 }
+
+const deletePath = (userId?: string) =>
+  userId ? `/api/admin/users/${encodeURIComponent(userId)}/delete` : "/api/account/delete";
 
 /* --------------------------------- reads --------------------------------- */
 
@@ -320,6 +324,15 @@ export const api = {
   /** Operator-only. One person's channels, timeline, pages and devices. */
   trackingUser: (userId: string) =>
     request<UserTrackingResponse>(`/api/mobile/tracking/${encodeURIComponent(userId)}`),
+
+  /** What deleting an account removes. `userId`: someone else's, operator-only. */
+  accountDeletion: (userId?: string) => request<AccountDeletionResponse>(deletePath(userId)),
+
+  /** Delete the signed-in account, or (operator-only) someone who asked. */
+  deleteAccount: (
+    input: { confirm: string; reason?: string; feedback?: string; notify?: boolean },
+    userId?: string,
+  ) => request<{ ok: true; emailed?: boolean }>(deletePath(userId), { method: "POST", body: input }),
 
   /** Operator-only. Automated emails, flows and update emails. */
   automations: () => request<AutomationsResponse>("/api/mobile/automations"),

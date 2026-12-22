@@ -20,6 +20,7 @@ import {
   Server,
   ShieldCheck,
   Smartphone,
+  Trash2,
 } from "lucide-react-native";
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, Text, View } from "react-native";
@@ -488,6 +489,26 @@ export default function SettingsScreen() {
         </Group>
       ),
     },
+    // Admin accounts cannot be deleted, so the row is not offered to them.
+    ...(isAdmin(data.admin)
+      ? []
+      : [
+          {
+            key: "delete",
+            words: "delete account close remove data erase",
+            node: (
+              <Group>
+                <Row
+                  icon={Trash2}
+                  title="Delete account"
+                  caption="Deletes your account and all of your data"
+                  tone={palette.criticalStrong}
+                  onPress={() => router.push("/delete-account")}
+                />
+              </Group>
+            ),
+          },
+        ]),
   ];
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const visible = blocks.filter((b) => words.every((w) => b.words.toLowerCase().includes(w)));

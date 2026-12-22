@@ -699,6 +699,9 @@ export function Field({
   autoCapitalize = "none",
   keyboardType,
   mono = false,
+  multiline = false,
+  maxLength,
+  editable = true,
   onSubmitEditing,
   returnKeyType,
 }: {
@@ -711,6 +714,10 @@ export function Field({
   autoCapitalize?: "none" | "sentences" | "words";
   keyboardType?: "default" | "url" | "email-address";
   mono?: boolean;
+  /** A few lines tall, growing with the text. */
+  multiline?: boolean;
+  maxLength?: number;
+  editable?: boolean;
   onSubmitEditing?: () => void;
   returnKeyType?: "done" | "go" | "next";
 }) {
@@ -734,8 +741,12 @@ export function Field({
         keyboardType={keyboardType}
         onSubmitEditing={onSubmitEditing}
         returnKeyType={returnKeyType}
+        multiline={multiline}
+        maxLength={maxLength}
+        editable={editable}
+        accessibilityLabel={label}
         style={{
-          height: 52,
+          ...(multiline ? { minHeight: 104, paddingVertical: 14, textAlignVertical: "top" as const } : { height: 52 }),
           borderWidth: 1,
           borderColor: palette.line,
           borderRadius: radius.field,

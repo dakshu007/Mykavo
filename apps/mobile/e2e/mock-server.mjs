@@ -879,6 +879,19 @@ async function handle(req, res) {
   if ((m = path.match(/^\/api\/mobile\/tracking\/([^/]+)$/))) return send(res, 200, userTracking(decodeURIComponent(m[1])));
   if ((m = path.match(/^\/api\/mobile\/blog\/([^/]+)$/))) return send(res, 200, { id: m[1], status: json?.status ?? "DRAFT", publishedAt: json?.status === "PUBLISHED" ? iso() : null, updatedAt: iso() });
   if ((m = path.match(/^\/api\/app-access\/([^/]+)$/))) return send(res, 200, { request: { id: m[1], status: json?.action === "approve" ? "APPROVED" : "DECLINED" }, emailSent: true });
+  if (path === "/api/account/delete" || /^\/api\/admin\/users\/[^/]+\/delete$/.test(path)) {
+    if (req.method === "POST") return send(res, 200, { ok: true, emailed: true });
+    return send(res, 200, {
+      consequences: ["2 websites, with every baseline, scan, screenshot, change and report", "Chats, connections, API keys and alert settings", "The paid plan, which is cancelled right away"],
+      blocked: null,
+      reasons: [
+        { id: "not_what_i_needed", label: "It is not what I needed" },
+        { id: "missing_feature", label: "A feature I need is missing" },
+        { id: "too_expensive", label: "It costs too much" },
+        { id: "other", label: "Something else" },
+      ],
+    });
+  }
   if (path.startsWith("/api/admin/")) return send(res, 200, path === "/api/admin/ai-pause" ? { paused: json?.paused === true } : { ok: true });
   if ((m = path.match(/^\/api\/mobile\/keywords\/posts\/([^/]+)$/))) return send(res, 200, writerPost(decodeURIComponent(m[1])));
   if ((m = path.match(/^\/api\/mobile\/keywords\/([^/]+)$/))) return send(res, 200, writerSite(decodeURIComponent(m[1])));

@@ -4,7 +4,8 @@
  * phone. Operator-only.
  */
 
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Trash2 } from "lucide-react-native";
 import { View } from "react-native";
 
 import { channelColor, channelTone, Chip, KeyRow } from "@/components/admin";
@@ -14,8 +15,10 @@ import {
   CardTitle,
   Divider,
   ErrorState,
+  Group,
   LoadingState,
   Mono,
+  Row,
   Small,
   Section,
 } from "@/components/ui";
@@ -29,6 +32,7 @@ const TIMELINE_LIMIT = 40;
 
 export default function TrackingUserScreen() {
   const { palette } = useTheme();
+  const router = useRouter();
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { data, error, loading, refreshing, refresh, reload } = useLive(
     () => api.trackingUser(String(userId)),
@@ -225,6 +229,18 @@ export default function TrackingUserScreen() {
         </Card>
         </Section>
       ) : null}
+
+      {row.internal ? null : (
+        <Group>
+          <Row
+            icon={Trash2}
+            title="Delete this account"
+            caption="When they have asked for it"
+            tone={palette.criticalStrong}
+            onPress={() => router.push({ pathname: "/delete-account", params: { userId: row.id, name: row.name || row.email } })}
+          />
+        </Group>
+      )}
     </Screen>
   );
 }

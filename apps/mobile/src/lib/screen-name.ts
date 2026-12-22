@@ -24,6 +24,7 @@ const EXACT: Record<string, string> = {
   "/search-console": "Search Console",
   "/users": "Users",
   "/licenses": "Licenses",
+  "/delete-account": "Delete account",
 };
 
 const PREFIX: [string, string][] = [

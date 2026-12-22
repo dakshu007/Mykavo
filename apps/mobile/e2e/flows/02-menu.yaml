@@ -156,11 +156,20 @@ appId: app.mykavo.mobile
     timeout: 5000
 - takeScreenshot: 19-tracking
 - tapOn:
-    text: "Person 1"
-    optional: true
+    text: "Person 1.*"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 19-person
+# The delete screen: open it, type the word, but leave without deleting.
+- scrollUntilVisible:
+    element: "Delete this account.*"
+    timeout: 30000
+- tapOn: "Delete this account.*"
+- extendedWaitUntil:
+    visible: "This can't be undone.*"
+    timeout: 15000
+- takeScreenshot: 19-delete-account
+- back
 - runFlow:
     when:
       notVisible: "Tracking, current"
@@ -245,7 +254,7 @@ appId: app.mykavo.mobile
 - waitForAnimationToEnd:
     timeout: 3000
 - extendedWaitUntil:
-    visible: "Find a tool.*"
+    visible: "Command Center"
     timeout: 20000
 - runFlow: sub/to-tabs.yaml
 - tapOn: "Open the menu"
