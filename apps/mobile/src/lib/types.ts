@@ -916,3 +916,11 @@ export interface AdminPulse {
   inbox: { appRequestsPending: number; serviceRequests7d: number; support24h: number };
   feed: PulseFeedItem[];
 }
+
+/** GET /api/account/delete and /api/admin/users/:id/delete. */
+export interface AccountDeletionResponse {
+  consequences: string[];
+  /** Why it cannot be deleted from here yet. */
+  blocked: string | null;
+  reasons: { id: string; label: string }[];
+}

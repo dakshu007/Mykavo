@@ -4,6 +4,8 @@ appId: app.mykavo.mobile
 ---
 - launchApp:
     stopApp: false
+# Whatever screen the last flow ended on.
+- runFlow: sub/to-tabs.yaml
 - tapOn:
     point: ${TAB_ASK}
 - extendedWaitUntil:

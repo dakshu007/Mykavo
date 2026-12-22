@@ -22,6 +22,12 @@ appId: app.mykavo.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 41-reopened-chat
+# No saved chat to open: the list is still up, so close it.
+- runFlow:
+    when:
+      visible: "Your conversations with Kavo appear here.*"
+    commands:
+      - back
 - tapOn:
     point: ${TAB_HOME}
 - back
