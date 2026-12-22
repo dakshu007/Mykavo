@@ -2403,15 +2403,15 @@ model AskQuestionLog {
   @@map("ask_question_log")
 }
 
-/// A service a workspace connected for Ask Kavo (Beta): Cloudflare, Netlify
-/// or GitHub, by an access token the customer created with the scopes the
-/// connect screen lists. The token is encrypted (AES-256-GCM, GSC_TOKEN_KEY)
+/// A service a workspace connected for Ask Kavo (Beta), such as Cloudflare,
+/// GitHub or AWS, by a key the customer created with the access the connect
+/// screen lists. The token is encrypted (AES-256-GCM, GSC_TOKEN_KEY)
 /// and never returned to the browser or written to logs.
 model IntegrationCredential {
   id            String    @id @default(cuid())
   workspaceId   String
   workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  /// "cloudflare" | "netlify" | "github"
+  /// A Provider from apps/web/src/lib/ask/providers.ts, e.g. "cloudflare"
   provider      String
   tokenEnc      String
   /// Who the token belongs to, as the provider reported it (shown in the UI).

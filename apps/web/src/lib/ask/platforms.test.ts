@@ -276,7 +276,7 @@ describe("read tools, new services", () => {
     ]);
     const r = await runProviderTool("list_connected_services", {}, ctx(f, { vercel: "v", render: "r" }));
     const data = JSON.parse(r.content) as Record<string, unknown>;
-    expect(Object.keys(data).sort()).toEqual(["cloudflare", "github", "gitlab", "netlify", "render", "shopify", "vercel", "webflow", "wordpress"]);
+    expect(Object.keys(data).sort()).toEqual(["cloudflare", "github", "gitlab", "netlify", "notConnectedButAvailable", "render", "shopify", "vercel", "webflow", "wordpress"]);
     expect(data.vercel).toEqual({ projects: [{ name: "site", domains: [] }] });
     expect(data.render).toMatchObject({ error: expect.stringContaining("HTTP 500") });
     expect(data.shopify).toBe("not connected");

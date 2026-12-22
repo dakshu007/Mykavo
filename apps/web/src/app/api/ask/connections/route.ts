@@ -7,9 +7,10 @@ import { getAskViewer, jsonError } from "@/lib/ask/server";
 import { logger } from "@/lib/logger";
 
 /**
- * Ask Kavo (Beta) connections: hosting (Netlify, Vercel, Render), DNS and CDN
- * (Cloudflare), code (GitHub, GitLab) and site builders (WordPress, Shopify,
- * Webflow), by access token plus, for some, a site address and username.
+ * Ask Kavo (Beta) connections: hosting (Netlify, AWS, Heroku...), DNS and CDN
+ * (Cloudflare, Fastly...), code (GitHub, GitLab) and site builders (WordPress,
+ * Shopify, Wix...), by access token plus, for some, a site address or an ID.
+ * The full list is PROVIDER_GROUPS in providers.ts.
  * Owners and admins connect and disconnect; secrets never come back.
  */
 
@@ -35,7 +36,8 @@ export async function GET() {
 
 const connectSchema = z.object({
   provider: z.string().max(40),
-  token: z.string().trim().min(10).max(500),
+  // Fly.io tokens run to a few thousand characters.
+  token: z.string().trim().min(10).max(6_000),
   site: z.string().trim().max(300).optional(),
   user: z.string().trim().max(200).optional(),
 });

@@ -12,18 +12,30 @@ export interface ProviderAbility {
   acts: string | null;
 }
 
-/** Mirrors the tools in provider-tools.ts and platform-tools.ts. */
+/** Mirrors the tools in provider-tools.ts, platform-tools.ts and more-services.ts. */
 export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   netlify: { reads: "Sites, domains, build settings and recent deploys with their errors.", acts: "Redeploy a site." },
   vercel: { reads: "Projects, deployments, domains and why a build failed.", acts: "Redeploy a project." },
   render: { reads: "Services, branches and recent deploys with their status.", acts: "Redeploy a service." },
   cloudflare: { reads: "Zone settings (SSL, caching, HTTPS) and DNS records.", acts: "Purge the cache." },
-  github: { reads: "Repositories, recent commits, files and code search.", acts: "Open a pull request with the fix, and merge it." },
-  gitlab: { reads: "Projects, recent commits, files and code search.", acts: "Open a merge request with the fix, and merge it." },
+  github: { reads: "Repositories, recent commits, files, code search, and GitHub Actions runs (CI/CD) with why one failed.", acts: "Open a pull request with the fix, and merge it." },
+  gitlab: { reads: "Projects, recent commits, files, code search, and CI/CD pipelines with why one failed.", acts: "Open a merge request with the fix, and merge it." },
   wordpress: { reads: "Pages, posts, the SEO plugin, plugins and search visibility.", acts: null },
   shopify: { reads: "Store settings, the live theme's files, pages and redirects.", acts: null },
   "search-console": { reads: "Clicks, searches, positions and the pages Google shows, for each website you connect.", acts: null },
   webflow: { reads: "Sites, pages with SEO titles and unpublished changes.", acts: "Publish the site." },
+  aws: { reads: "CloudFront CDN, Route 53 DNS, and Amplify apps with why a deploy failed.", acts: null },
+  digitalocean: { reads: "App Platform deploys and why one failed, DNS records and Droplets.", acts: null },
+  railway: { reads: "Projects, services, recent deploys and the build log of a failed one.", acts: null },
+  fly: { reads: "Apps, machines, regions and failing health checks.", acts: null },
+  heroku: { reads: "Apps, releases, builds, dynos, domains and certificates.", acts: null },
+  bunny: { reads: "CDN pull zones, hostnames, certificates and DNS records.", acts: null },
+  fastly: { reads: "CDN services, domains, origins and cache time.", acts: null },
+  woocommerce: { reads: "Product prices, stock and visibility, and the cart and checkout pages. Never orders or customers.", acts: null },
+  wix: { reads: "Site details, blog posts and products with their SEO titles.", acts: null },
+  squarespace: { reads: "Site details, store pages and products with prices and SEO titles.", acts: null },
+  ghost: { reads: "Published posts and pages, SEO titles and code added to the site.", acts: null },
+  hubspot: { reads: "Website, landing and blog pages with SEO titles, and domains. Never contacts.", acts: null },
 };
 
 export function abilityOf(provider: string): ProviderAbility | null {

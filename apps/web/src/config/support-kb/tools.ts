@@ -98,6 +98,31 @@ export const ARTICLES: SupportArticle[] = [
     ],
   },
   {
+    id: "ask-kavo-connections",
+    category: "tools",
+    title: "Which services can I connect to Ask Kavo?",
+    questions: [
+      "Which services can I connect to Ask Kavo?",
+      "connect aws to kavo",
+      "connect digitalocean railway fly heroku",
+      "connect woocommerce wix squarespace",
+      "connect ghost or hubspot",
+      "connect bunny or fastly cdn",
+      "can ask kavo see my store orders",
+      "kavo connections list",
+      "add a service to ask kavo connections",
+      "kavo says the key was refused",
+    ],
+    keywords: ["kavo", "connections", "aws", "digitalocean", "railway", "heroku", "woocommerce", "wix", "squarespace", "ghost", "hubspot", "fastly", "bunny"],
+    answer:
+      "Open [Ask Kavo](/ask), then **Connections** in the sidebar. Connect only what you use:\n\n- **Hosting**: Netlify, Vercel, Render, AWS, DigitalOcean, Railway, Fly.io, Heroku\n- **DNS and CDN**: Cloudflare, Bunny.net, Fastly\n- **Code and builds**: GitHub with GitHub Actions, GitLab with its pipelines\n- **Sites and stores**: WordPress, WooCommerce, Shopify, Webflow, Wix, Squarespace, Ghost, HubSpot\n- **Google Search Console**: sign in with Google, no key needed\n\nEach service shows where to make a key and the least access it needs. Kavo checks the key, stores it encrypted and never shows it again. Press **Disconnect** at any time, and delete the key at the service too.\n\n**Is it safe?** Nothing changes without your approval. The twelve newest services are read only, and Kavo never asks for orders, customers or contacts.\n\n**If a key is refused**: check it belongs to the account that owns the site, that it has not expired, and that it has the access in the steps. For GitHub Actions, add **Actions > Read** to your GitHub token. Workspace owners and admins can connect services.",
+    related: ["ask-kavo-chat", "integ-overview"],
+    evalQuestions: [
+      "can ask kavo look at my amazon cloudfront and route 53",
+      "will connecting my woocommerce shop let you read customer orders",
+    ],
+  },
+  {
     id: "tool-free-no-signup",
     category: "tools",
     title: "Are the free tools really free, and do they have limits?",

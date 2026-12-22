@@ -128,6 +128,8 @@ Workers scale horizontally, retry idempotently, tolerate partial failures, and s
 - **Reading aloud** uses the device's own voices (`listen-player.tsx`, `ui-voices.ts`), so it costs nothing and no text leaves the browser.
 - **The site under the box** (`site-picker.tsx`, `chosen-site.ts`) is remembered in the browser and sent with each question as its own marked block, after the server checks the website is in the workspace. A website named in the question wins.
 - **Search Console** (`/console`, Connections) reuses the per-website Google sign-in at `/api/gsc/connect`; numbers come from the stored daily sync, never live.
+- **Connected services.** `providers.ts` names every service, checks a key before it is stored (AES-256-GCM, `IntegrationCredential`) and makes the calls. The first nine have their own tools (`provider-tools.ts`, `platform-tools.ts`). The rest, and GitHub Actions and GitLab CI/CD, are read only behind one tool, `connected_service` (`more-services.ts`), so the tool list stays short.
+- **Adding a read-only service**: add it to `MORE_PROVIDERS`, `LABELS` and `PROVIDER_GROUPS` (`providers.ts`), its guide and fields (`more-help.ts`), then `SERVICE_READS`, a reader and a check in `more-services.ts`, its line in `ui-connections.ts`, and its logo. Tests fail until each is there. Rules: ask for the least access, answer field by field (these APIs also return keys, environment variables and people's details), never request orders, customers or contacts, and use `hosted: true` when the host is the customer's own, so the call is pinned to a checked public address.
 - **Per device choices** (sidebar width, plan minimised, answer style, voice) are in `ui-prefs.ts`.
 
 ### Check what customers see (Ask Kavo)
