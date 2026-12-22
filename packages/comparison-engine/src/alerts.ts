@@ -20,6 +20,7 @@
  */
 
 import { compareSeverity, type ScoredChange, type Severity } from "@mykavo/severity-engine";
+import { groupedPages, type GroupedPage, type Learned, type LearnedReason } from "@mykavo/shared/change-groups";
 import { changeConditionKey } from "./dedupe";
 
 export type AlertChange = ScoredChange & { metadata?: Record<string, unknown> };
@@ -114,19 +115,6 @@ export interface PageAlerts {
   changes: AlertChange[];
 }
 
-/** One page of a grouped change, kept on the event's metadata.pages. */
-export interface GroupedPage {
-  pageId: string;
-  url: string;
-  /** The baseline it differs from: a new baseline makes the change new again. */
-  baseline: string;
-  severity: Severity;
-  previous: string | null;
-  current: string | null;
-  /** What changed on this page in particular, when there is more to say. */
-  note?: string;
-}
-
 export type StoredChange =
   | { pages: 1; page: PageAlerts; change: AlertChange }
   | { pages: number; page: null; change: AlertChange };
@@ -181,6 +169,7 @@ function mergeGroup(members: { page: PageAlerts; change: AlertChange }[]): Alert
     pageId: page.pageId,
     url: page.url,
     baseline: page.baselineSnapshotId,
+    snapshot: page.currentSnapshotId,
     severity: change.severity,
     previous: clip(change.previousValue),
     current: clip(change.currentValue),
@@ -223,16 +212,6 @@ export function groupAcrossPages(pages: readonly PageAlerts[]): StoredChange[] {
   return out;
 }
 
-/** The pages of a grouped change, read back from stored metadata. */
-export function groupedPages(metadata: unknown): GroupedPage[] {
-  const list = typeof metadata === "object" && metadata !== null ? (metadata as { pages?: unknown }).pages : null;
-  if (!Array.isArray(list)) return [];
-  return list.filter(
-    (p): p is GroupedPage =>
-      typeof p === "object" && p !== null && typeof p.pageId === "string" && typeof p.url === "string" && typeof p.baseline === "string",
-  );
-}
-
 /* ---------- Learning from this website's history ---------- */
 
 /** A past change event of the same website. */
@@ -248,16 +227,6 @@ export interface PastChange {
   scanId: string;
   /** The owner said this one matters (metadata.keepAlerting), whatever its status is now. */
   keep: boolean;
-}
-
-export type LearnedReason = "comes_and_goes" | "changes_often" | "approved" | "ignored";
-
-export interface Learned {
-  reason: LearnedReason;
-  /** On how many earlier scans. */
-  times: number;
-  /** The severity it would have had. */
-  from: Severity;
 }
 
 /**
@@ -334,29 +303,6 @@ export function applyLearning(change: AlertChange, learned: Learned | null): Ale
     notify: false,
     metadata: { ...change.metadata, learned },
   };
-}
-
-/** What learning decided about a stored change, read back from its metadata. */
-export function learnedOf(metadata: unknown): Learned | null {
-  const l = typeof metadata === "object" && metadata !== null ? (metadata as { learned?: Partial<Learned> }).learned : null;
-  if (!l || typeof l.times !== "number" || typeof l.from !== "string") return null;
-  if (!l.reason || !["comes_and_goes", "changes_often", "approved", "ignored"].includes(l.reason)) return null;
-  return { reason: l.reason, times: l.times, from: l.from };
-}
-
-/** The same, in a sentence for the person reading it. */
-export function learnedSentence(l: Learned): string {
-  const times = l.times === 1 ? "once" : l.times === 2 ? "twice" : `${l.times} times`;
-  switch (l.reason) {
-    case "comes_and_goes":
-      return `This has come and gone ${times} before on this website, so MyKavo lists it without alerting you.`;
-    case "changes_often":
-      return `This changed ${times} before on this website, so MyKavo lists it without alerting you.`;
-    case "approved":
-      return `You approved this kind of change here ${times} before, so MyKavo lists it without alerting you.`;
-    case "ignored":
-      return `You ignored this here ${times} before, so MyKavo lists it without alerting you.`;
-  }
 }
 
 /* ---------- All of it together ---------- */

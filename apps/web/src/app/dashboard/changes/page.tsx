@@ -1,3 +1,5 @@
+import { changeLocation } from "@mykavo/shared/change-groups";
+import { canUpdateBaseline } from "@/lib/mobile/mapping";
 import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { SiteFavicon } from "@/components/dashboard/site-favicon";
 import { ArrowRight, Download, GitCompareArrows } from "lucide-react";
@@ -32,15 +34,6 @@ function hostOf(url: string): string {
   }
 }
 
-function pathOf(url: string): string {
-  try {
-    const u = new URL(url);
-    return u.pathname + u.search;
-  } catch {
-    return url;
-  }
-}
-
 /** Build a filter href that keeps the other active filters. */
 function buildHref(current: ChangeFilterParams, patch: Partial<ChangeFilterParams>): string {
   const merged = { ...current, ...patch };
@@ -51,6 +44,9 @@ function buildHref(current: ChangeFilterParams, patch: Partial<ChangeFilterParam
   const qs = params.toString();
   return qs ? `/dashboard/changes?${qs}` : "/dashboard/changes";
 }
+
+const where = (c: { monitoredPage: { url: string } | null; metadata: unknown }) =>
+  changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata });
 
 export default async function ChangesPage({
   searchParams,
@@ -120,11 +116,9 @@ export default async function ChangesPage({
     status: c.status,
     // Inside one site the host is noise - show the page path only.
     location: selected
-      ? c.monitoredPage
-        ? pathOf(c.monitoredPage.url)
-        : "Site-wide"
-      : `${hostOf(c.website.url)}${c.monitoredPage ? pathOf(c.monitoredPage.url) : " · Site-wide"}`,
-    canUpdateBaseline: !!c.currentSnapshot && !c.currentSnapshot.errorCode,
+      ? where(c)
+      : `${hostOf(c.website.url)}${c.monitoredPage ? "" : " · "}${where(c)}`,
+    canUpdateBaseline: canUpdateBaseline(c),
   }));
 
   return (

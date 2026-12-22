@@ -27,11 +27,14 @@ export function ChangeActions({
   changeId,
   status,
   canUpdateBaseline,
+  pageCount = 1,
   layout = "row",
 }: {
   changeId: string;
   status: ChangeStatus;
   canUpdateBaseline: boolean;
+  /** How many pages the change is on: updating the baseline updates each. */
+  pageCount?: number;
   layout?: "row" | "compact";
 }) {
   const router = useRouter();
@@ -64,7 +67,9 @@ export function ChangeActions({
   async function updateBaseline() {
     if (busy) return;
     const ok = window.confirm(
-      "Accept the current state as the new baseline for this page? This approves all open changes on the page and future scans will compare against the new state.",
+      pageCount > 1
+        ? `Accept the current state of these ${pageCount} pages as their new baseline? This approves all open changes on them and future scans will compare against the new state.`
+        : "Accept the current state as the new baseline for this page? This approves all open changes on the page and future scans will compare against the new state.",
     );
     if (!ok) return;
     setBusy("baseline");

@@ -5,6 +5,7 @@
  * everything is unit-testable.
  */
 
+import { groupedPages } from "@mykavo/shared/change-groups";
 import type {
   ChangeCategory,
   ChangeSeverity,
@@ -61,6 +62,8 @@ export interface ChangeRowForList {
   websiteId: string;
   website: { name: string };
   monitoredPage: { url: string } | null;
+  /** Holds the pages of a change found on several. */
+  metadata?: unknown;
 }
 
 export interface ChangeListItem {
@@ -72,8 +75,13 @@ export interface ChangeListItem {
   detectedAt: string;
   websiteId: string;
   websiteName: string;
-  /** Path of the affected page, or null for site-wide changes. */
+  /** Path of the affected page, "3 pages" for a change on several, or null for site-wide changes. */
   pagePath: string | null;
+}
+
+function pageCountLabel(metadata: unknown): string | null {
+  const pages = groupedPages(metadata).length;
+  return pages > 0 ? `${pages} pages` : null;
 }
 
 export function mapChangeListItem(change: ChangeRowForList): ChangeListItem {
@@ -86,7 +94,7 @@ export function mapChangeListItem(change: ChangeRowForList): ChangeListItem {
     detectedAt: change.detectedAt.toISOString(),
     websiteId: change.websiteId,
     websiteName: change.website.name,
-    pagePath: change.monitoredPage ? pathOf(change.monitoredPage.url) : null,
+    pagePath: change.monitoredPage ? pathOf(change.monitoredPage.url) : pageCountLabel(change.metadata),
   };
 }
 
@@ -250,13 +258,16 @@ export function hasDiffImage(metadata: unknown): boolean {
 /**
  * Update-baseline eligibility, mirroring the checks in
  * /api/changes/[id]/update-baseline: the change must target a monitored page
- * (site-wide changes have no baseline) and have a successful current snapshot.
+ * or several (site-wide changes have no baseline) and have a successful
+ * current snapshot.
  */
 export function canUpdateBaseline(change: {
   monitoredPageId: string | null;
   currentSnapshotId: string | null;
   currentSnapshot: { errorCode: string | null } | null;
+  metadata?: unknown;
 }): boolean {
+  if (change.monitoredPageId === null) return groupedPages(change.metadata).length > 0;
   return (
     change.monitoredPageId !== null &&
     change.currentSnapshotId !== null &&

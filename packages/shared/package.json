@@ -10,6 +10,7 @@
     "./ssrf": "./src/ssrf.ts",
     "./channels": "./src/channels.ts",
     "./stabilization": "./src/stabilization.ts",
+    "./change-groups": "./src/change-groups.ts",
     "./script-services": "./src/script-services.ts",
     "./flows": "./src/flows.ts",
     "./ai-crawlers": "./src/ai-crawlers.ts",

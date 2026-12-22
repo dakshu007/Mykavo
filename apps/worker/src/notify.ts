@@ -16,6 +16,8 @@ import {
 } from "@mykavo/email";
 import {
   EMAIL_ALERTS_ON_BY_DEFAULT,
+  changeLocation,
+  groupedPages,
   failureAlert as pushFailureAlert,
   scanAlert as pushScanAlert,
   dispatchChannelMessage,
@@ -25,7 +27,6 @@ import {
   WEBHOOK_CHANNEL_TYPES,
   type ChannelMessage,
 } from "@mykavo/shared";
-import { groupedPages } from "@mykavo/comparison-engine";
 import { logger } from "./logger";
 import { fanOutToPush } from "./push";
 
@@ -351,7 +352,7 @@ export async function notifyForScan(scanId: string): Promise<boolean> {
     const lines: ChangeLine[] = changes.slice(0, 20).map((c) => ({
       severity: c.severity as Severity,
       title: c.title,
-      pagePath: where(c),
+      pagePath: changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
     }));
     const dashboardUrl =
       changes.length > 0
@@ -462,7 +463,7 @@ export async function notifyForScan(scanId: string): Promise<boolean> {
       severity: c.severity as Severity,
       title: c.title,
       // Site-wide changes (robots.txt / sitemap) have no monitored page.
-      pagePath: where(c),
+      pagePath: changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
     }));
 
   const dashboardUrl = `${dashboardBase}/dashboard/changes?website=${website.id}`;
@@ -514,13 +515,6 @@ export async function notifyForScan(scanId: string): Promise<boolean> {
     }),
   );
   return ok;
-}
-
-/** Where a change is: its page, "3 pages", or site-wide (robots.txt, sitemap). */
-function where(c: { monitoredPage: { url: string } | null; metadata: unknown }): string {
-  if (c.monitoredPage) return pagePath(c.monitoredPage.url);
-  const pages = groupedPages(c.metadata).length;
-  return pages > 0 ? `${pages} pages` : "Site-wide";
 }
 
 interface RepeatCandidate {

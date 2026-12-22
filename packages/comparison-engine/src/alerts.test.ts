@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { scoreChange, type ChangeSignal } from "@mykavo/severity-engine";
+import { groupedPages, learnedOf, learnedSentence } from "@mykavo/shared/change-groups";
 import {
   dropEchoes,
-  groupedPages,
   isKnown,
   isOver,
-  learnedOf,
-  learnedSentence,
   learnFrom,
   selectAlerts,
   type AlertChange,

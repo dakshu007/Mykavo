@@ -1,3 +1,4 @@
+import { groupedPages, learnedOf, learnedSentence } from "@mykavo/shared/change-groups";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { prisma } from "@mykavo/database";
@@ -340,6 +341,16 @@ async function listMyWebsites(ctx: AskToolContext): Promise<AskToolResult> {
   return ok({ websites: sites, note: sites.length === 0 ? "This user does not monitor any website with MyKavo yet." : undefined });
 }
 
+/** The pages of a change found on several, and why MyKavo turned its alert down. */
+function pagesOf(metadata: unknown): { pages?: string[]; quietBecause?: string } {
+  const pages = groupedPages(metadata).map((p) => p.url);
+  const learned = learnedOf(metadata);
+  return {
+    ...(pages.length > 0 ? { pages: pages.slice(0, 30) } : {}),
+    ...(learned ? { quietBecause: learnedSentence(learned) } : {}),
+  };
+}
+
 async function getRecentChanges(ctx: AskToolContext, websiteId: string, limit: number): Promise<AskToolResult> {
   // Scoped to the user's workspace: another workspace's id finds nothing.
   const site = await prisma.website.findFirst({
@@ -361,6 +372,7 @@ async function getRecentChanges(ctx: AskToolContext, websiteId: string, limit: n
       status: true,
       detectedAt: true,
       monitoredPage: { select: { url: true } },
+      metadata: true,
     },
   });
   return ok({
@@ -371,6 +383,7 @@ async function getRecentChanges(ctx: AskToolContext, websiteId: string, limit: n
       title: c.title,
       description: c.description,
       page: c.monitoredPage?.url ?? null,
+      ...pagesOf(c.metadata),
       previous: c.previousValue?.slice(0, 400) ?? null,
       current: c.currentValue?.slice(0, 400) ?? null,
       status: c.status,
@@ -410,6 +423,7 @@ async function getChange(ctx: AskToolContext, changeId: string): Promise<AskTool
   return ok({
     website: change.website,
     page: change.monitoredPage?.url ?? null,
+    ...pagesOf(change.metadata),
     severity: change.severity,
     category: change.category,
     type: change.changeType,

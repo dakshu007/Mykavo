@@ -1,3 +1,4 @@
+import { changeLocation } from "@mykavo/shared/change-groups";
 import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
@@ -71,6 +72,7 @@ export default async function ScanDetailPage({
         category: true,
         status: true,
         monitoredPage: { select: { url: true } },
+        metadata: true,
       },
       orderBy: [{ detectedAt: "desc" }],
     }),
@@ -188,15 +190,7 @@ export default async function ScanDetailPage({
           />
           <ul className="divide-y divide-line">
             {sortedChanges.map((c) => {
-              const path = (() => {
-                if (!c.monitoredPage) return "Site-wide";
-                try {
-                  const u = new URL(c.monitoredPage.url);
-                  return u.pathname + u.search;
-                } catch {
-                  return c.monitoredPage.url;
-                }
-              })();
+              const path = changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata });
               return (
                 <li key={c.id}>
                   <Link href={`/dashboard/changes/${c.id}`} className="flex items-center gap-4 py-3">

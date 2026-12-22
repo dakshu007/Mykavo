@@ -24,6 +24,7 @@ export type AnalyticsEvent =
   | "change_reviewed"
   | "change_approved"
   | "baseline_updated"
+  | "change_alerts_kept"
   | "pricing_viewed"
   | "checkout_started"
   | "subscription_started"

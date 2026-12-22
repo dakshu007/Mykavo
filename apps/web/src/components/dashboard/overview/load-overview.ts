@@ -308,6 +308,7 @@ export async function loadOverview({
         previousValue: true,
         currentValue: true,
         monitoredPage: { select: { url: true } },
+        metadata: true,
       },
     }),
     prisma.changeEvent.groupBy({
@@ -378,6 +379,7 @@ export async function loadOverview({
       previousValue: c.previousValue,
       currentValue: c.currentValue,
       pageUrl: c.monitoredPage?.url ?? null,
+      metadata: c.metadata,
     })),
     openAttentionTotals: attentionTotals,
     latestScans,

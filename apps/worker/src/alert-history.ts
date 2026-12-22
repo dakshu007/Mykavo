@@ -7,14 +7,12 @@
 import { prisma } from "@mykavo/database";
 import {
   changeConditionKey,
-  groupedPages,
   KNOWN_CHANGE_STATUSES,
   KNOWN_PAGE_CHANGE_STATUSES,
-  learnedOf,
-  type GroupedPage,
   type KnownChange,
   type PastChange,
 } from "@mykavo/comparison-engine";
+import { groupedPages, learnedOf, type GroupedPage } from "@mykavo/shared";
 
 /** How far back decisions and comings and goings count. */
 const LEARNING_DAYS = 120;
@@ -97,7 +95,15 @@ export async function loadAlertHistory({ websiteId, scanId }: { websiteId: strin
       select,
     }),
     prisma.changeEvent.findMany({
-      where: { websiteId, scanId: { not: scanId }, detectedAt: { gte: new Date(Date.now() - LEARNING_DAYS * 86_400_000) } },
+      where: {
+        websiteId,
+        scanId: { not: scanId },
+        OR: [
+          { detectedAt: { gte: new Date(Date.now() - LEARNING_DAYS * 86_400_000) } },
+          // "Alert me about this again" does not wear off.
+          { metadata: { path: ["keepAlerting"], equals: true } },
+        ],
+      },
       orderBy: { detectedAt: "desc" },
       take: MAX_PAST,
       select,

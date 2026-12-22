@@ -42,6 +42,9 @@ export {
   applyChangeAction,
   changeActionData,
   updateBaselineFromSnapshot,
+  updateBaselinesForChange,
+  keepAlertingAbout,
+  type BaselineTarget,
   OPEN_STATUSES,
   type ChangeAction,
 } from "./changes";

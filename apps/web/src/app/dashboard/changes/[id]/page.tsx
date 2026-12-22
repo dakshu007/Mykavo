@@ -1,9 +1,11 @@
 import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowLeft, ArrowRight, BellOff, ExternalLink } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { prisma } from "@mykavo/database";
 import { freePlanGapNote } from "@mykavo/email";
+import { changeLocation, groupedPages, learnedOf, learnedSentence } from "@mykavo/shared/change-groups";
+import { canUpdateBaseline as baselineUpdatable } from "@/lib/mobile/mapping";
 import { getWorkspacePlan } from "@/lib/limits";
 import { requireSession, getCurrentMembership } from "@/lib/session";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -13,6 +15,7 @@ import {
   ChangeStatusBadge,
 } from "@/components/dashboard/change-badges";
 import { ChangeActions } from "@/components/dashboard/change-actions";
+import { KeepAlertingButton } from "@/components/dashboard/keep-alerting-button";
 import {
   ChangeNoteForm,
   ChangeNoteDeleteButton,
@@ -171,7 +174,9 @@ export default async function ChangeDetailPage({
   const canWriteNotes = role === "OWNER" || role === "ADMIN" || role === "MEMBER";
   const canModerateNotes = role === "OWNER" || role === "ADMIN";
 
-  const canUpdateBaseline = !!change.currentSnapshot && !change.currentSnapshot.errorCode;
+  const canUpdateBaseline = baselineUpdatable(change);
+  const pages = groupedPages(change.metadata);
+  const learned = learnedOf(change.metadata);
   const brokenLinks = parseBrokenLinks(change.metadata);
   const textDiff = parseTextDiff(change.metadata);
   const hasDiff =
@@ -218,7 +223,8 @@ export default async function ChangeDetailPage({
         <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink">{change.title}</h1>
         <p className="mt-1 font-mono text-[13px] text-ink-faint">
           {new URL(change.website.url).hostname}
-          {change.monitoredPage ? pathOf(change.monitoredPage.url) : " · Site-wide"} ·{" "}
+          {change.monitoredPage ? "" : " · "}
+          {changeLocation({ pageUrl: change.monitoredPage?.url ?? null, metadata: change.metadata })} ·{" "}
           {change.detectedAt.toLocaleString("en-US", { dateStyle: "long", timeStyle: "short" })}
         </p>
       </div>
@@ -242,8 +248,18 @@ export default async function ChangeDetailPage({
             changeId={change.id}
             status={change.status}
             canUpdateBaseline={canUpdateBaseline}
+            pageCount={pages.length || 1}
           />
         </div>
+        {learned && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-tile bg-surface px-4 py-3">
+            <p className="flex min-w-0 max-w-xl items-start gap-2.5 text-[13.5px] leading-6 text-ink-secondary">
+              <BellOff className="mt-1 size-4 shrink-0" aria-hidden />
+              {learnedSentence(learned)}
+            </p>
+            {role !== "VIEWER" && <KeepAlertingButton changeId={change.id} />}
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl bg-[#151515] px-4 py-3 text-[13.5px] text-white">
           <KavoMark size={24} className="ring-1 ring-white/15 rounded-lg" />
           <span className="min-w-0 flex-1">Not sure what this means or how to fix it? Kavo can explain the cause and write the fix.</span>
@@ -327,6 +343,48 @@ export default async function ChangeDetailPage({
               </div>
             </div>
           </div>
+        </Card>
+      )}
+
+      {/* The same change on several pages: each page with its own values */}
+      {pages.length > 0 && (
+        <Card>
+          <CardHeader title={`Pages (${pages.length})`} />
+          <ul className="divide-y divide-line">
+            {pages.map((p) => {
+              // Shown once above when every page has the same values.
+              const before = change.previousValue === null ? p.previous : null;
+              const after = change.currentValue === null ? p.current : null;
+              return (
+                <li key={p.pageId} className="py-3 first:pt-0 last:pb-0">
+                  <Link
+                    href={`/dashboard/websites/${change.websiteId}/pages/${p.pageId}`}
+                    className="font-mono text-[13px] font-medium break-all text-ink hover:text-accent"
+                  >
+                    {pathOf(p.url)}
+                  </Link>
+                  {p.note && <p className="mt-1 text-[13px] leading-5 break-words text-ink-secondary">{p.note}</p>}
+                  {(before || after) && (
+                    <p className="mt-1 text-[13px] leading-5 break-words text-ink-secondary">
+                      {before && (
+                        <>
+                          <span className="sr-only">Before: </span>
+                          {before}
+                        </>
+                      )}
+                      {before && after && <ArrowRight className="mx-1.5 inline size-3.5 text-ink-faint" aria-hidden />}
+                      {after && (
+                        <span className="text-ink">
+                          <span className="sr-only">Now: </span>
+                          {after}
+                        </span>
+                      )}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       )}
 

@@ -1,3 +1,4 @@
+import { changeLocation } from "@mykavo/shared/change-groups";
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
 import { getApiContext } from "@/lib/api-auth";
@@ -5,15 +6,6 @@ import { changeEventWhere, parseChangeFilters } from "@/lib/change-filters";
 import { toCsv } from "@/lib/csv";
 
 const MAX_ROWS = 5000;
-
-function pathOf(url: string): string {
-  try {
-    const u = new URL(url);
-    return u.pathname + u.search;
-  } catch {
-    return url;
-  }
-}
 
 /**
  * CSV export of change events, honoring the same ?severity/&category/&status/
@@ -58,7 +50,7 @@ export async function GET(request: Request) {
     ...changes.map((c) => [
       c.detectedAt.toISOString(),
       c.website.name,
-      c.monitoredPage ? pathOf(c.monitoredPage.url) : "Site-wide",
+      changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
       c.category,
       c.changeType,
       c.severity,

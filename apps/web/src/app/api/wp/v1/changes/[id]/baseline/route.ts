@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { prisma, updateBaselineFromSnapshot } from "@mykavo/database";
+import { prisma, updateBaselinesForChange } from "@mykavo/database";
 import { authenticateSiteRequest, unauthorizedSite } from "@/lib/integrations/site-auth";
+import { baselineTargets } from "@/lib/change-pages";
 import { logger } from "@/lib/logger";
 
 type Params = { params: Promise<{ id: string }> };
@@ -21,31 +22,32 @@ export async function POST(request: Request, { params }: Params) {
       websiteId: true,
       monitoredPageId: true,
       currentSnapshotId: true,
-      currentSnapshot: { select: { errorCode: true } },
+      metadata: true,
     },
   });
   if (!change) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if (!change.monitoredPageId) {
+  const targets = baselineTargets(change);
+  if (!change.monitoredPageId && targets.length === 0) {
     return NextResponse.json(
       { error: "Site-wide changes have no page baseline to update. Mark it reviewed instead." },
       { status: 400 },
     );
   }
-  if (!change.currentSnapshotId || change.currentSnapshot?.errorCode) {
+
+  const result = await updateBaselinesForChange(prisma, {
+    websiteId: change.websiteId,
+    changeId: id,
+    targets,
+    // The member who approved the connection, or the workspace owner if they
+    // have since left - baselines always record a person.
+    approvedByUserId: ctx.actingUserId ?? ctx.workspaceOwnerId,
+  });
+  if (!result) {
     return NextResponse.json(
       { error: "This change has no successful snapshot to use as a baseline." },
       { status: 400 },
     );
   }
-
-  const result = await updateBaselineFromSnapshot(prisma, {
-    websiteId: change.websiteId,
-    monitoredPageId: change.monitoredPageId,
-    pageSnapshotId: change.currentSnapshotId,
-    // The member who approved the connection, or the workspace owner if they
-    // have since left - baselines always record a person.
-    approvedByUserId: ctx.actingUserId ?? ctx.workspaceOwnerId,
-  });
 
   logger.info("baseline updated from a connected site", {
     platform: ctx.platform,
