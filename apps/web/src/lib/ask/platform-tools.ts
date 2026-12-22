@@ -20,6 +20,7 @@ import {
   type ProviderToolResult,
   type ToolCtx,
 } from "@/lib/ask/tool-kit";
+import { gitlabProjects, noMatch, readPages, renderServices, shownRows, vercelProjects, webflowSites } from "@/lib/ask/service-lists";
 
 /**
  * Ask Kavo (Beta) read tools for Vercel, GitLab, Shopify, WordPress, Webflow
@@ -77,29 +78,27 @@ export function vercelRepo(p: VercelProject): string | null {
   return null;
 }
 
-export async function vercelProjects(cred: Credential, fetchImpl?: FetchLike): Promise<VercelProject[]> {
-  const data = await providerFetch<{ projects?: VercelProject[] }>("vercel", cred.token, vercelPath("/v10/projects?limit=50", cred.team), { fetchImpl });
-  return data.projects ?? [];
-}
-
 /** A Vercel project by name, id or one of its domains. */
 export async function findVercelProject(cred: Credential, query: string, fetchImpl?: FetchLike): Promise<VercelProject | null> {
-  const q = hostOf(query);
+  // Project ids are case-sensitive; names and domains are not.
+  const id = query.trim();
+  const q = /^prj_[A-Za-z0-9]+$/.test(id) ? id : hostOf(query);
   if (!q) return null;
-  if (/^[a-z0-9._-]{1,100}$/.test(q)) {
+  if (/^[A-Za-z0-9._-]{1,100}$/.test(q)) {
     try {
       return await providerFetch<VercelProject>("vercel", cred.token, vercelPath(`/v9/projects/${encodeURIComponent(q)}`, cred.team), { fetchImpl });
     } catch (err) {
-      if (!(err instanceof ProviderError) || err.status !== 404) throw err;
+      // A token limited to one project is refused any other name, a domain included; its list still answers.
+      if (!(err instanceof ProviderError) || ![401, 403, 404].includes(err.status)) throw err;
     }
   }
-  const projects = await vercelProjects(cred, fetchImpl);
+  const { rows: projects } = await vercelProjects(cred, fetchImpl);
   const bare = q.replace(/^www\./, "");
   return (
     projects.find(
       (p) =>
         p.name.toLowerCase() === q ||
-        p.id === query.trim() ||
+        p.id === id ||
         (p.targets?.production?.alias ?? []).some((a) => a.toLowerCase().replace(/^www\./, "") === bare) ||
         (p.alias ?? []).some((a) => a.domain?.toLowerCase().replace(/^www\./, "") === bare),
     ) ?? null
@@ -150,21 +149,26 @@ async function vercelTool(ctx: ToolCtx, input: z.infer<typeof vercelInput>): Pro
   if (!cred) return notConnected("vercel");
   if (input.what === "projects") {
     const projects = await vercelProjects(cred, ctx.fetchImpl);
-    return ok({
-      projects: projects.map((p) => ({
-        name: p.name,
-        framework: p.framework ?? null,
-        repo: vercelRepo(p),
-        productionDomains: (p.targets?.production?.alias ?? []).slice(0, 5),
-      })),
-    });
+    return ok(
+      shownRows(
+        "projects",
+        projects,
+        (p) => ({
+          name: p.name,
+          framework: p.framework ?? null,
+          repo: vercelRepo(p),
+          productionDomains: (p.targets?.production?.alias ?? []).slice(0, 5),
+        }),
+        100,
+      ),
+    );
   }
   if (input.what === "build_error" && input.deployment) {
     return vercelBuildError(ctx, cred, input.deployment);
   }
   if (!input.project) return fail("Give the project name or one of its domains.");
   const project = await findVercelProject(cred, input.project, ctx.fetchImpl);
-  if (!project) return fail(`No Vercel project matching "${input.project}" for this token.`);
+  if (!project) return fail(await noMatch("vercel", cred, input.project, ctx.fetchImpl));
   if (input.what === "domains") {
     const data = await providerFetch<{
       domains?: { name: string; verified?: boolean; redirect?: string | null; redirectStatusCode?: number | null; gitBranch?: string | null }[];
@@ -282,10 +286,21 @@ const glFileInput = z.object({
 });
 const glSearchInput = z.object({ repo: z.string().trim().refine(isGitlabProject), query: z.string().trim().min(1).max(120) });
 
+/** The project, or the error to show when the token can't see it. */
+async function visibleProject(cred: Credential, repo: string, fetchImpl?: FetchLike): Promise<GlProject | string> {
+  try {
+    return await gitlabProject(cred.token, repo, fetchImpl);
+  } catch (err) {
+    if (err instanceof ProviderError && err.status === 404) return noMatch("gitlab", cred, repo, fetchImpl);
+    throw err;
+  }
+}
+
 async function gitlabRepo(ctx: ToolCtx, repo: string): Promise<ProviderToolResult> {
   const cred = await credentialOf(ctx, "gitlab");
   if (!cred) return notConnected("gitlab");
-  const p = await gitlabProject(cred.token, repo, ctx.fetchImpl);
+  const p = await visibleProject(cred, repo, ctx.fetchImpl);
+  if (typeof p === "string") return fail(p);
   const commits = await providerFetch<{ short_id: string; title: string; author_name?: string; created_at?: string }[]>(
     "gitlab",
     cred.token,
@@ -320,7 +335,8 @@ async function gitlabReadFile(ctx: ToolCtx, repo: string, path: string, ref?: st
   if (!cred) return notConnected("gitlab");
   const safe = safePath(path);
   if (!safe) return fail("That is not a valid path in the repository.");
-  const p = await gitlabProject(cred.token, repo, ctx.fetchImpl);
+  const p = await visibleProject(cred, repo, ctx.fetchImpl);
+  if (typeof p === "string") return fail(p);
   const at = ref ?? p.default_branch ?? "main";
   const file = await readGitlabFile(cred.token, p.id, safe, at, ctx.fetchImpl);
   if (!file) {
@@ -329,7 +345,10 @@ async function gitlabReadFile(ctx: ToolCtx, repo: string, path: string, ref?: st
       cred.token,
       `/projects/${p.id}/repository/tree?per_page=100&path=${encodeURIComponent(safe)}&ref=${encodeURIComponent(at)}`,
       { fetchImpl: ctx.fetchImpl },
-    );
+    ).catch((err: unknown) => {
+      if (err instanceof ProviderError && err.status === 404) return [];
+      throw err;
+    });
     if (tree.length === 0) return fail(`${safe} was not found on ${at}.`);
     return ok({ path: safe, folder: tree.map((e) => `${e.type === "tree" ? "dir " : ""}${e.name}`) });
   }
@@ -344,10 +363,12 @@ async function gitlabReadFile(ctx: ToolCtx, repo: string, path: string, ref?: st
 async function gitlabSearchCode(ctx: ToolCtx, repo: string, query: string): Promise<ProviderToolResult> {
   const cred = await credentialOf(ctx, "gitlab");
   if (!cred) return notConnected("gitlab");
+  const p = await visibleProject(cred, repo, ctx.fetchImpl);
+  if (typeof p === "string") return fail(p);
   const res = await providerFetch<{ path: string; startline?: number }[]>(
     "gitlab",
     cred.token,
-    `/projects/${encodeURIComponent(repo)}/search?scope=blobs&per_page=20&search=${encodeURIComponent(query.slice(0, 120))}`,
+    `/projects/${p.id}/search?scope=blobs&per_page=20&search=${encodeURIComponent(query.slice(0, 120))}`,
     { fetchImpl: ctx.fetchImpl },
   );
   return ok({ query, files: [...new Set(res.map((r) => r.path))] });
@@ -433,14 +454,18 @@ async function shopifyTool(ctx: ToolCtx, input: z.infer<typeof shopifyInput>): P
       }
     }
     case "pages": {
-      const { pages } = await siteFetch<{ pages: { id: number; title: string; handle: string; published_at: string | null; updated_at?: string; template_suffix?: string | null }[] }>(
-        "shopify",
-        cred,
-        "/pages.json",
-        { query: { limit: "100", fields: "id,title,handle,published_at,updated_at,template_suffix" }, fetchImpl: f },
+      type Page = { id: number; title: string; handle: string; published_at: string | null; updated_at?: string; template_suffix?: string | null };
+      const pages = await readPages<Page>({ size: 250, maxPages: 4, id: (p) => p.id }, async (_, last) =>
+        (
+          await siteFetch<{ pages: Page[] }>("shopify", cred, "/pages.json", {
+            query: { limit: "250", since_id: String(last?.id ?? 0), fields: "id,title,handle,published_at,updated_at,template_suffix" },
+            fetchImpl: f,
+          })
+        ).pages,
       );
       return ok({
-        pages: pages.map((p) => ({
+        total: pages.more ? `at least ${pages.rows.length}` : pages.rows.length,
+        pages: pages.rows.map((p) => ({
           title: p.title,
           path: `/pages/${p.handle}`,
           published: p.published_at !== null,
@@ -450,11 +475,19 @@ async function shopifyTool(ctx: ToolCtx, input: z.infer<typeof shopifyInput>): P
       });
     }
     case "redirects": {
-      const { redirects } = await siteFetch<{ redirects: { path: string; target: string }[] }>("shopify", cred, "/redirects.json", {
-        query: { limit: "250" },
-        fetchImpl: f,
+      type Redirect = { id: number; path: string; target: string };
+      const redirects = await readPages<Redirect>({ size: 250, maxPages: 4, id: (r) => r.id }, async (_, last) =>
+        (
+          await siteFetch<{ redirects: Redirect[] }>("shopify", cred, "/redirects.json", {
+            query: { limit: "250", since_id: String(last?.id ?? 0) },
+            fetchImpl: f,
+          })
+        ).redirects,
+      );
+      return ok({
+        total: redirects.more ? `at least ${redirects.rows.length}` : redirects.rows.length,
+        redirects: redirects.rows.map((r) => ({ from: r.path, to: r.target })),
       });
-      return ok({ total: redirects.length, redirects: redirects.slice(0, 250).map((r) => ({ from: r.path, to: r.target })) });
     }
   }
 }
@@ -567,7 +600,7 @@ interface WfDomain {
   lastPublished?: string | null;
 }
 
-interface WfSite {
+export interface WfSite {
   id: string;
   displayName?: string;
   shortName?: string;
@@ -575,10 +608,6 @@ interface WfSite {
   lastUpdated?: string | null;
   previewUrl?: string | null;
   customDomains?: WfDomain[];
-}
-
-async function webflowSites(token: string, fetchImpl?: FetchLike): Promise<WfSite[]> {
-  return (await providerFetch<{ sites?: WfSite[] }>("webflow", token, "/sites", { fetchImpl })).sites ?? [];
 }
 
 /** A Webflow site by id, name or domain; the only site when the token covers one and nothing is given. */
@@ -627,7 +656,7 @@ async function webflowTool(ctx: ToolCtx, input: z.infer<typeof webflowInput>): P
     });
   }
   const site = await findWebflowSite(cred.token, input.site, ctx.fetchImpl);
-  if (!site) return fail(input.site ? `No Webflow site matching "${input.site}" for this token.` : "Say which Webflow site (name or domain).");
+  if (!site) return fail(input.site ? await noMatch("webflow", cred, input.site, ctx.fetchImpl) : "Say which Webflow site (name or domain).");
   if (input.what === "site") {
     const domains = await webflowDomains(cred.token, site.id, ctx.fetchImpl);
     const unpublished = Boolean(site.lastUpdated && site.lastPublished && site.lastUpdated > site.lastPublished);
@@ -641,22 +670,32 @@ async function webflowTool(ctx: ToolCtx, input: z.infer<typeof webflowInput>): P
       customDomains: domains.map((d) => ({ domain: d.url, lastPublished: d.lastPublished ?? null })),
     });
   }
-  const data = await providerFetch<{
-    pages?: {
-      title?: string;
-      slug?: string;
-      publishedPath?: string;
-      draft?: boolean;
-      archived?: boolean;
-      collectionId?: string | null;
-      lastUpdated?: string;
-      seo?: { title?: string | null; description?: string | null };
-      openGraph?: { title?: string | null; description?: string | null };
-    }[];
-  }>("webflow", cred.token, `/sites/${encodeURIComponent(site.id)}/pages?limit=100`, { fetchImpl: ctx.fetchImpl });
+  interface WfPage {
+    id: string;
+    title?: string;
+    slug?: string;
+    publishedPath?: string;
+    draft?: boolean;
+    archived?: boolean;
+    collectionId?: string | null;
+    lastUpdated?: string;
+    seo?: { title?: string | null; description?: string | null };
+    openGraph?: { title?: string | null; description?: string | null };
+  }
+  const pages = await readPages<WfPage>({ size: 100, maxPages: 5, id: (p) => p.id }, async (page) =>
+    (
+      await providerFetch<{ pages?: WfPage[] }>(
+        "webflow",
+        cred.token,
+        `/sites/${encodeURIComponent(site.id)}/pages?limit=100&offset=${(page - 1) * 100}`,
+        { fetchImpl: ctx.fetchImpl },
+      )
+    ).pages,
+  );
   return ok({
     site: site.displayName ?? site.id,
-    pages: (data.pages ?? []).map((p) => ({
+    total: pages.more ? `at least ${pages.rows.length}` : pages.rows.length,
+    pages: pages.rows.map((p) => ({
       title: p.title ?? null,
       path: p.publishedPath ?? (p.slug ? `/${p.slug}` : "/"),
       draft: p.draft ?? false,
@@ -672,7 +711,7 @@ async function webflowTool(ctx: ToolCtx, input: z.infer<typeof webflowInput>): P
 
 // ---------- Render ----------
 
-interface RenderService {
+export interface RenderService {
   id: string;
   name: string;
   slug?: string;
@@ -685,15 +724,10 @@ interface RenderService {
   serviceDetails?: { url?: string | null };
 }
 
-async function renderServices(token: string, fetchImpl?: FetchLike): Promise<RenderService[]> {
-  const rows = await providerFetch<{ service?: RenderService }[]>("render", token, "/services?limit=50", { fetchImpl });
-  return rows.flatMap((r) => (r.service ? [r.service] : []));
-}
-
 /** A Render service by id, name, slug or URL. */
 export async function findRenderService(token: string, query: string, fetchImpl?: FetchLike): Promise<RenderService | null> {
   const q = hostOf(query);
-  const services = await renderServices(token, fetchImpl);
+  const { rows: services } = await renderServices(token, fetchImpl);
   return (
     services.find(
       (s) =>
@@ -715,21 +749,26 @@ async function renderTool(ctx: ToolCtx, input: z.infer<typeof renderInput>): Pro
   if (!cred) return notConnected("render");
   if (input.what === "services") {
     const services = await renderServices(cred.token, ctx.fetchImpl);
-    return ok({
-      services: services.map((s) => ({
-        id: s.id,
-        name: s.name,
-        type: s.type ?? null,
-        url: s.serviceDetails?.url ?? null,
-        repo: s.repo ?? null,
-        branch: s.branch ?? null,
-        suspended: s.suspended === "suspended",
-      })),
-    });
+    return ok(
+      shownRows(
+        "services",
+        services,
+        (s) => ({
+          id: s.id,
+          name: s.name,
+          type: s.type ?? null,
+          url: s.serviceDetails?.url ?? null,
+          repo: s.repo ?? null,
+          branch: s.branch ?? null,
+          suspended: s.suspended === "suspended",
+        }),
+        100,
+      ),
+    );
   }
   if (!input.service) return fail("Give the service name, id or URL.");
   const service = await findRenderService(cred.token, input.service, ctx.fetchImpl);
-  if (!service) return fail(`No Render service matching "${input.service}" for this key.`);
+  if (!service) return fail(await noMatch("render", cred, input.service, ctx.fetchImpl));
   const rows = await providerFetch<
     { deploy?: { id: string; status?: string; trigger?: string; createdAt?: string; finishedAt?: string | null; commit?: { id?: string; message?: string } } }[]
   >("render", cred.token, `/services/${encodeURIComponent(service.id)}/deploys?limit=10`, { fetchImpl: ctx.fetchImpl });
@@ -762,16 +801,11 @@ export async function summarizePlatform(provider: Provider, cred: Credential, fe
   switch (provider) {
     case "vercel": {
       const projects = await vercelProjects(cred, fetchImpl);
-      return { projects: projects.map((p) => ({ name: p.name, domains: (p.targets?.production?.alias ?? []).slice(0, 3) })) };
+      return shownRows("projects", projects, (p) => ({ name: p.name, domains: (p.targets?.production?.alias ?? []).slice(0, 3) }));
     }
     case "gitlab": {
-      const projects = await providerFetch<{ path_with_namespace: string; default_branch?: string | null }[]>(
-        "gitlab",
-        cred.token,
-        "/projects?membership=true&simple=true&per_page=50&order_by=last_activity_at",
-        { fetchImpl },
-      );
-      return { projects: projects.map((p) => ({ repo: p.path_with_namespace, defaultBranch: p.default_branch ?? null })) };
+      const projects = await gitlabProjects(cred.token, fetchImpl);
+      return shownRows("projects", projects, (p) => ({ repo: p.path_with_namespace, defaultBranch: p.default_branch ?? null }));
     }
     case "shopify": {
       const { shop } = await siteFetch<{ shop: { name?: string; domain?: string; myshopify_domain?: string } }>("shopify", cred, "/shop.json", { fetchImpl });
@@ -785,7 +819,7 @@ export async function summarizePlatform(provider: Provider, cred: Credential, fe
     }
     case "render": {
       const services = await renderServices(cred.token, fetchImpl);
-      return { services: services.map((s) => ({ name: s.name, type: s.type ?? null, url: s.serviceDetails?.url ?? null })) };
+      return shownRows("services", services, (s) => ({ name: s.name, type: s.type ?? null, url: s.serviceDetails?.url ?? null }));
     }
     default:
       return null;

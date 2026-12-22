@@ -8,11 +8,21 @@ import {
   readGitlabFile,
   runPlatformTool,
   summarizePlatform,
-  vercelProjects,
   type VercelProject,
 } from "@/lib/ask/platform-tools";
 import { PROVIDERS, ProviderError, label, providerFetch, type Credential, type FetchLike, type Provider } from "@/lib/ask/providers";
-import { MAX_FILE_CHARS, credentialOf, fail, notConnected, ok, type ProviderToolResult, type ToolCtx } from "@/lib/ask/tool-kit";
+import {
+  cloudflareZones,
+  findCloudflareZone,
+  githubRepos,
+  netlifySites,
+  noMatch,
+  readPages,
+  shownRows,
+  vercelProjects,
+  whatTokenSees,
+} from "@/lib/ask/service-lists";
+import { MAX_FILE_CHARS, credentialOf, fail, hostOf, notConnected, ok, type ProviderToolResult, type ToolCtx } from "@/lib/ask/tool-kit";
 
 /**
  * Ask Kavo (Beta) tools that read the customer's connected services:
@@ -133,35 +143,24 @@ async function token(ctx: Ctx, provider: Provider): Promise<string | null> {
   return (await credentialOf(ctx, provider))?.token ?? null;
 }
 
-interface CfZone {
-  id: string;
-  name: string;
-  status: string;
-  plan?: { name?: string };
-  name_servers?: string[];
-}
-
 /** What one of the original three services can see. */
 async function summarizeCore(provider: Provider, tok: string, fetchImpl?: FetchLike): Promise<unknown> {
   if (provider === "cloudflare") {
-    const zones = await providerFetch<{ result: CfZone[] }>("cloudflare", tok, "/zones?per_page=50", { fetchImpl });
-    return { domains: zones.result.map((z) => ({ domain: z.name, status: z.status })) };
+    return shownRows("domains", await cloudflareZones(tok, fetchImpl), (z) => ({ domain: z.name, status: z.status }));
   }
   if (provider === "netlify") {
-    const sites = await providerFetch<
-      { name: string; url: string; custom_domain: string | null; build_settings?: { repo_url?: string } }[]
-    >("netlify", tok, "/sites?filter=all&per_page=50", { fetchImpl });
-    return {
-      sites: sites.map((s) => ({ name: s.name, url: s.url, customDomain: s.custom_domain, repo: s.build_settings?.repo_url ?? null })),
-    };
+    return shownRows("sites", await netlifySites(tok, fetchImpl), (s) => ({
+      name: s.name,
+      url: s.url,
+      customDomain: s.custom_domain,
+      repo: s.build_settings?.repo_url ?? null,
+    }));
   }
-  const repos = await providerFetch<{ full_name: string; default_branch: string; private: boolean }[]>(
-    "github",
-    tok,
-    "/user/repos?per_page=50&sort=updated",
-    { fetchImpl },
-  );
-  return { repositories: repos.map((r) => ({ repo: r.full_name, defaultBranch: r.default_branch, private: r.private })) };
+  return shownRows("repositories", await githubRepos(tok, fetchImpl), (r) => ({
+    repo: r.full_name,
+    defaultBranch: r.default_branch,
+    private: r.private,
+  }));
 }
 
 /** Every service, side by side; one that fails says why without hiding the others. */
@@ -200,32 +199,38 @@ const CF_SETTINGS = [
 async function cloudflareZone(ctx: Ctx, domain: string): Promise<ProviderToolResult> {
   const cf = await token(ctx, "cloudflare");
   if (!cf) return notConnected("cloudflare");
-  const root = domain.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
-  if (!/^[a-z0-9.-]{3,253}$/.test(root)) return fail("That is not a domain.");
-  const zones = await providerFetch<{ result: CfZone[] }>("cloudflare", cf, `/zones?name=${encodeURIComponent(root)}`, {
+  if (!/^(?=.{3,253}$)[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(hostOf(domain))) return fail("That is not a domain.");
+  const zone = await findCloudflareZone(cf, domain, ctx.fetchImpl);
+  if (!zone) return fail(await noMatch("cloudflare", { token: cf }, domain, ctx.fetchImpl));
+  const notes: string[] = [];
+  // A token without one of the read permissions still answers with the rest.
+  const unlessRefused = (what: string, permission: string) => (err: unknown) => {
+    if (!(err instanceof ProviderError) || (err.status !== 401 && err.status !== 403)) throw err;
+    notes.push(`Kavo can't read ${what}: the Cloudflare token needs the ${permission} permission for ${zone.name}.`);
+    return null;
+  };
+  const settings = await providerFetch<{ result: { id: string; value: unknown }[] }>("cloudflare", cf, `/zones/${zone.id}/settings`, {
     fetchImpl: ctx.fetchImpl,
-  });
-  const zone = zones.result[0];
-  if (!zone) return fail(`The connected Cloudflare token can't see ${root}.`);
-  const settings = await providerFetch<{ result: { id: string; value: unknown }[] }>(
-    "cloudflare",
-    cf,
-    `/zones/${zone.id}/settings`,
-    { fetchImpl: ctx.fetchImpl },
-  );
-  const dns = await providerFetch<{ result: { type: string; name: string; content: string; proxied?: boolean; ttl: number }[] }>(
-    "cloudflare",
-    cf,
-    `/zones/${zone.id}/dns_records?per_page=100`,
-    { fetchImpl: ctx.fetchImpl },
-  );
+  }).catch(unlessRefused("the settings", "Zone Settings: Read"));
+  type DnsRecord = { id: string; type: string; name: string; content?: string; proxied?: boolean; ttl: number };
+  const dns = await readPages<DnsRecord>({ size: 100, maxPages: 5, id: (r) => r.id ?? `${r.type} ${r.name} ${r.content}` }, async (page) =>
+    (
+      await providerFetch<{ result: DnsRecord[] }>("cloudflare", cf, `/zones/${zone.id}/dns_records?per_page=100&page=${page}`, {
+        fetchImpl: ctx.fetchImpl,
+      })
+    ).result,
+  ).catch(unlessRefused("the DNS records", "DNS: Read"));
   return ok({
     domain: zone.name,
     status: zone.status,
     plan: zone.plan?.name ?? null,
     nameServers: zone.name_servers ?? [],
-    settings: Object.fromEntries(settings.result.filter((s) => CF_SETTINGS.includes(s.id)).map((s) => [s.id, s.value])),
-    dnsRecords: dns.result.map((r) => ({ type: r.type, name: r.name, content: r.content.slice(0, 200), proxied: r.proxied ?? false })),
+    settings: settings ? Object.fromEntries(settings.result.filter((s) => CF_SETTINGS.includes(s.id)).map((s) => [s.id, s.value])) : null,
+    ...(notes.length > 0 ? { notes } : {}),
+    dnsRecordCount: dns ? (dns.more ? `at least ${dns.rows.length}` : dns.rows.length) : null,
+    dnsRecords: dns
+      ? dns.rows.map((r) => ({ type: r.type, name: r.name, content: (r.content ?? "").slice(0, 200), proxied: r.proxied ?? false }))
+      : null,
   });
 }
 
@@ -268,17 +273,19 @@ export interface NfDeploy {
   title?: string | null;
 }
 
+/**
+ * A Netlify site by id, name or one of its domains. Always the whole name or
+ * host, never part of one: the match may be redeployed.
+ */
 export async function findNetlifySite(ctx: Ctx, nf: string, query: string): Promise<NfSite | null> {
-  const q = query.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
-  const sites = await providerFetch<NfSite[]>("netlify", nf, "/sites?filter=all&per_page=100", { fetchImpl: ctx.fetchImpl });
+  const bare = (h: string) => hostOf(h).replace(/^www\./, "");
+  const q = hostOf(query);
+  const host = bare(query);
+  const { rows } = await netlifySites(nf, ctx.fetchImpl);
   return (
-    sites.find(
-      (s) =>
-        s.name.toLowerCase() === q ||
-        s.custom_domain?.toLowerCase() === q ||
-        s.url.toLowerCase().includes(q) ||
-        (s.domain_aliases ?? []).some((d) => d.toLowerCase() === q),
-    ) ?? null
+    rows.find((s) => s.id === query.trim() || s.name.toLowerCase() === q) ??
+    rows.find((s) => [s.custom_domain, s.url, s.ssl_url, ...(s.domain_aliases ?? [])].some((d) => d && bare(d) === host)) ??
+    null
   );
 }
 
@@ -286,7 +293,7 @@ async function netlifySite(ctx: Ctx, query: string): Promise<ProviderToolResult>
   const nf = await token(ctx, "netlify");
   if (!nf) return notConnected("netlify");
   const site = await findNetlifySite(ctx, nf, query);
-  if (!site) return fail(`No Netlify site matching "${query}" for this token.`);
+  if (!site) return fail(await noMatch("netlify", { token: nf }, query, ctx.fetchImpl));
   const deploys = await providerFetch<NfDeploy[]>("netlify", nf, `/sites/${site.id}/deploys?per_page=10`, { fetchImpl: ctx.fetchImpl });
   return ok({
     name: site.name,
@@ -311,14 +318,33 @@ async function netlifySite(ctx: Ctx, query: string): Promise<ProviderToolResult>
   });
 }
 
+/**
+ * Runs a read of one repository. When GitHub says it isn't there, finds out
+ * whether the repository itself is out of the token's sight, and says what is
+ * in it; otherwise the original error stands.
+ */
+async function inRepo<T>(gh: string, repo: string, fetchImpl: FetchLike | undefined, read: () => Promise<T>): Promise<T> {
+  try {
+    return await read();
+  } catch (err) {
+    // Code search answers 422 for a repository the token can't see.
+    if (!(err instanceof ProviderError) || (err.status !== 404 && err.status !== 422)) throw err;
+    const hidden = await providerFetch("github", gh, `/repos/${repo}`, { fetchImpl }).then(
+      () => false,
+      (e: unknown) => e instanceof ProviderError && e.status === 404,
+    );
+    if (!hidden) throw err;
+    throw new ProviderError("github", 404, await noMatch("github", { token: gh }, repo, fetchImpl));
+  }
+}
+
 async function githubRepo(ctx: Ctx, repo: string): Promise<ProviderToolResult> {
   const gh = await token(ctx, "github");
   if (!gh) return notConnected("github");
-  const info = await providerFetch<{ default_branch: string; language: string | null; description: string | null; private: boolean }>(
-    "github",
-    gh,
-    `/repos/${repo}`,
-    { fetchImpl: ctx.fetchImpl },
+  const info = await inRepo(gh, repo, ctx.fetchImpl, () =>
+    providerFetch<{ default_branch: string; language: string | null; description: string | null; private: boolean }>("github", gh, `/repos/${repo}`, {
+      fetchImpl: ctx.fetchImpl,
+    }),
   );
   const commits = await providerFetch<{ sha: string; commit: { message: string; author?: { name?: string; date?: string } } }[]>(
     "github",
@@ -351,12 +377,14 @@ async function githubReadFile(ctx: Ctx, repo: string, path: string, ref?: string
   const safe = safeRepoPath(path);
   if (!safe) return fail("That is not a valid path in the repository.");
   const q = ref ? `?ref=${encodeURIComponent(ref)}` : "";
-  const data = await providerFetch<
-    | { type: "file"; content?: string; encoding?: string; size: number; sha: string }
-    | { name: string; type: string }[]
-  >("github", gh, `/repos/${repo}/contents/${safe.split("/").map(encodeURIComponent).join("/")}${q}`, {
-    fetchImpl: ctx.fetchImpl,
-  });
+  const data = await inRepo(gh, repo, ctx.fetchImpl, () =>
+    providerFetch<
+      | { type: "file"; content?: string; encoding?: string; size: number; sha: string }
+      | { name: string; type: string }[]
+    >("github", gh, `/repos/${repo}/contents/${safe.split("/").map(encodeURIComponent).join("/")}${q}`, {
+      fetchImpl: ctx.fetchImpl,
+    }),
+  );
   if (Array.isArray(data)) return ok({ path: safe, folder: data.map((e) => `${e.type === "dir" ? "dir " : ""}${e.name}`) });
   if (data.encoding !== "base64" || data.content === undefined) {
     return fail("That file is too large to read through the API.");
@@ -377,11 +405,10 @@ async function githubSearchCode(ctx: Ctx, repo: string, query: string): Promise<
   const gh = await token(ctx, "github");
   if (!gh) return notConnected("github");
   const q = `${query.slice(0, 120)} repo:${repo}`;
-  const res = await providerFetch<{ total_count: number; items: { path: string }[] }>(
-    "github",
-    gh,
-    `/search/code?per_page=20&q=${encodeURIComponent(q)}`,
-    { fetchImpl: ctx.fetchImpl },
+  const res = await inRepo(gh, repo, ctx.fetchImpl, () =>
+    providerFetch<{ total_count: number; items: { path: string }[] }>("github", gh, `/search/code?per_page=20&q=${encodeURIComponent(q)}`, {
+      fetchImpl: ctx.fetchImpl,
+    }),
   );
   return ok({ query, total: res.total_count, files: res.items.map((i) => i.path) });
 }
@@ -445,7 +472,11 @@ export async function runProviderTool(name: string, input: unknown, ctx: Ctx): P
         return await runPlatformTool(name, input, ctx);
     }
   } catch (err) {
-    if (err instanceof ProviderError) return fail(`${label(err.provider)}: ${err.message}`);
+    if (err instanceof ProviderError) {
+      // One WordPress site or Shopify store per connection: name it, in case the question was about another.
+      const site = err.provider === "wordpress" || err.provider === "shopify" ? (await credentialOf(ctx, err.provider).catch(() => null))?.site : null;
+      return fail(`${label(err.provider)}: ${err.message}${site ? ` The connected ${err.provider === "shopify" ? "store" : "site"} is ${site}.` : ""}`);
+    }
     return fail("The request to the connected service failed.");
   }
 }
@@ -710,8 +741,8 @@ export async function findDeployTargets(
       try {
         const nf = await token(ctx, "netlify");
         if (!nf) return [];
-        const sites = await providerFetch<NfSite[]>("netlify", nf, "/sites?filter=all&per_page=100", { fetchImpl: ctx.fetchImpl });
-        const linked = (Array.isArray(sites) ? sites : []).filter(
+        const { rows: sites } = await netlifySites(nf, ctx.fetchImpl);
+        const linked = sites.filter(
           (s) => netlifyRepo(s)?.toLowerCase() === want && (!s.build_settings?.provider || s.build_settings.provider === host),
         );
         return await Promise.all(linked.slice(0, 3).map((s) => netlifyTarget(nf, s, ctx.fetchImpl)));
@@ -724,7 +755,7 @@ export async function findDeployTargets(
       try {
         const cred = await credentialOf(ctx, "vercel");
         if (!cred) return [];
-        const projects = await vercelProjects(cred, ctx.fetchImpl);
+        const { rows: projects } = await vercelProjects(cred, ctx.fetchImpl);
         const linked = projects.filter((p) => vercelRepoPath(p)?.toLowerCase() === want && (!p.link?.type || p.link.type === host));
         return await Promise.all(linked.slice(0, 3).map((p) => vercelTarget(cred, p, ctx.fetchImpl)));
       } catch (err) {
@@ -762,6 +793,8 @@ export interface DeployReadiness {
 interface RepoFacts {
   reachable: boolean;
   error: string | null;
+  /** For a repository the token can't see: what it can. */
+  sees?: string;
   defaultBranch: string | null;
   canPush: boolean | null;
   archived: boolean | null;
@@ -786,7 +819,9 @@ async function githubFacts(gh: string, repo: string, fetchImpl?: FetchLike): Pro
   try {
     info = await providerFetch("github", gh, `/repos/${repo}`, { fetchImpl });
   } catch (err) {
-    return UNREACHABLE(reason(err));
+    const sees =
+      err instanceof ProviderError && err.status === 404 ? { sees: await whatTokenSees("github", { token: gh }, repo, fetchImpl) } : {};
+    return { ...UNREACHABLE(reason(err)), ...sees };
   }
   const branch = info.default_branch ?? null;
   const perms = info.permissions;
@@ -821,7 +856,9 @@ async function gitlabFacts(gl: string, repo: string, fetchImpl?: FetchLike): Pro
   try {
     project = await gitlabProject(gl, repo, fetchImpl);
   } catch (err) {
-    return UNREACHABLE(reason(err));
+    const sees =
+      err instanceof ProviderError && err.status === 404 ? { sees: await whatTokenSees("gitlab", { token: gl }, repo, fetchImpl) } : {};
+    return { ...UNREACHABLE(reason(err)), ...sees };
   }
   const branch = project.default_branch ?? null;
   const levels = [project.permissions?.project_access?.access_level, project.permissions?.group_access?.access_level].filter(
@@ -886,7 +923,7 @@ export function judgeReadiness(
   const otherTargets = sorted.slice(1).map((t) => `${t.name} on ${label(t.provider)}`);
 
   if (!facts.reachable) {
-    blockers.push(`Kavo can't open ${repo} with the connected ${hostLabel} token (${facts.error ?? "not found"}).`);
+    blockers.push(`Kavo can't open ${repo} with the connected ${hostLabel} token (${facts.error ?? "not found"}).${facts.sees ? ` ${facts.sees}` : ""}`);
   } else {
     if (facts.archived) blockers.push(`${repo} is archived, so it can't take new changes.`);
     if (facts.canPush === false) {

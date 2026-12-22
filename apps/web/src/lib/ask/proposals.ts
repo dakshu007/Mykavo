@@ -43,6 +43,7 @@ import {
   type FetchLike,
   type Provider,
 } from "@/lib/ask/providers";
+import { findCloudflareZone, noMatch } from "@/lib/ask/service-lists";
 import { credentialOf } from "@/lib/ask/tool-kit";
 
 /**
@@ -630,26 +631,22 @@ async function proposeAction(ctx: Ctx, input: z.infer<typeof actionSchema>): Pro
   if (input.action === "cloudflare_purge_cache") {
     const cf = await token(ctx, "cloudflare");
     if (!cf) return notConnected("cloudflare");
-    const root = input.target.toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
-    const zones = await providerFetch<{ result: { id: string; name: string }[] }>("cloudflare", cf, `/zones?name=${encodeURIComponent(root)}`, {
-      fetchImpl: ctx.fetchImpl,
-    });
-    const zone = zones.result[0];
-    if (!zone) return failed(`The connected Cloudflare token can't see ${root}.`);
+    const zone = await findCloudflareZone(cf, input.target, ctx.fetchImpl);
+    if (!zone) return failed(await noMatch("cloudflare", { token: cf }, input.target, ctx.fetchImpl));
     payload = { target: zone.name, resourceId: zone.id };
     kind = "cloudflare_purge";
   } else if (input.action === "netlify_redeploy") {
     const nf = await token(ctx, "netlify");
     if (!nf) return notConnected("netlify");
     const site = await findNetlifySite({ workspaceId: ctx.workspaceId, fetchImpl: ctx.fetchImpl, tokens: ctx.tokens }, nf, input.target);
-    if (!site) return failed(`No Netlify site matching "${input.target}" for this token.`);
+    if (!site) return failed(await noMatch("netlify", { token: nf }, input.target, ctx.fetchImpl));
     payload = { target: site.custom_domain ?? site.name, resourceId: site.id };
     kind = "netlify_redeploy";
   } else if (input.action === "vercel_redeploy") {
     const cred = await credentialOf(ctx, "vercel");
     if (!cred) return notConnected("vercel");
     const project = await findVercelProject(cred, input.target, ctx.fetchImpl);
-    if (!project) return failed(`No Vercel project matching "${input.target}" for this token.`);
+    if (!project) return failed(await noMatch("vercel", cred, input.target, ctx.fetchImpl));
     const prod = await latestVercelDeployments(cred, project.id, { limit: 1, target: "production" }, ctx.fetchImpl);
     if (!prod[0]) return failed(`${project.name} has no production deployment to redeploy yet.`);
     payload = { target: project.name, resourceId: project.id };
@@ -658,14 +655,14 @@ async function proposeAction(ctx: Ctx, input: z.infer<typeof actionSchema>): Pro
     const rd = await token(ctx, "render");
     if (!rd) return notConnected("render");
     const service = await findRenderService(rd, input.target, ctx.fetchImpl);
-    if (!service) return failed(`No Render service matching "${input.target}" for this key.`);
+    if (!service) return failed(await noMatch("render", { token: rd }, input.target, ctx.fetchImpl));
     payload = { target: service.name, resourceId: service.id };
     kind = "render_redeploy";
   } else {
     const wf = await token(ctx, "webflow");
     if (!wf) return notConnected("webflow");
     const site = await findWebflowSite(wf, input.target, ctx.fetchImpl);
-    if (!site) return failed(`No Webflow site matching "${input.target}" for this token.`);
+    if (!site) return failed(await noMatch("webflow", { token: wf }, input.target, ctx.fetchImpl));
     payload = { target: site.displayName ?? site.shortName ?? site.id, resourceId: site.id };
     kind = "webflow_publish";
   }
