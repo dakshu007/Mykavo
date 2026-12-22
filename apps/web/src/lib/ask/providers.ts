@@ -195,14 +195,16 @@ async function readResponse<T>(provider: Provider, res: Response, secrets: strin
     } catch {
       // no body
     }
-    const reason =
-      res.status === 401 || res.status === 403
+    // GitHub answers 403, not only 429, over a rate limit.
+    const limited =
+      res.status === 429 || (res.status === 403 && (res.headers.get("x-ratelimit-remaining") === "0" || /rate limit/i.test(detail)));
+    const reason = limited
+      ? "Too many requests right now. Try again in a minute."
+      : res.status === 401 || res.status === 403
         ? "The token was refused or lacks a permission this needs."
         : res.status === 404
           ? "Not found, or the token cannot see it."
-          : res.status === 429
-            ? "Too many requests right now. Try again in a minute."
-            : `Request failed (HTTP ${res.status}).`;
+          : `Request failed (HTTP ${res.status}).`;
     const clean = scrub(detail, secrets).replace(/\s+/g, " ").trim().slice(0, 200);
     throw new ProviderError(provider, res.status, clean ? `${reason} ${clean}` : reason);
   }
@@ -330,18 +332,31 @@ async function siteTransport(provider: SiteProvider, url: string, init: RequestI
 /** Short-lived Admin API tokens from Shopify's client credentials grant, per store and app. */
 const shopifyTokens = new Map<string, { token: string; expiresAt: number }>();
 
+/** The refusals Shopify documents for the client credentials grant, and what fixes each. */
+const SHOPIFY_OAUTH_ERRORS: [code: string, message: string][] = [
+  [
+    "shop_not_permitted",
+    "This app can't be used on this store. A client ID and secret only work when the app and the store belong to the same Shopify organization, so create the app from the Dev Dashboard of the organization that owns the store.",
+  ],
+  ["application_cannot_be_found", "Shopify can't find an app with this client ID. Copy the Client ID again from the app's Settings in the Dev Dashboard."],
+  [
+    "app_not_installed",
+    "The app is not installed on this store yet. Install it from the Dev Dashboard, check the store address is exactly its myshopify.com address, then try again.",
+  ],
+];
+
 /**
  * The token for Shopify Admin API calls. A legacy custom app's Admin API
  * access token is used as it is. For an app made in the Dev Dashboard (client
  * ID + secret), the secret is exchanged for a 24 hour token, cached until
  * shortly before it expires.
  */
-async function shopifyAccessToken(cred: Credential, fetchImpl?: FetchLike): Promise<string> {
+async function shopifyAccessToken(cred: Credential, fetchImpl?: FetchLike, fresh = false): Promise<string> {
   if (!cred.user) return cred.token;
   const site = normalizeShopifyStore(cred.site ?? "");
   const key = `${site}|${cred.user}|${createHash("sha256").update(cred.token).digest("hex")}`;
   const hit = shopifyTokens.get(key);
-  if (hit && hit.expiresAt - 5 * 60_000 > Date.now()) return hit.token;
+  if (!fresh && hit && hit.expiresAt - 5 * 60_000 > Date.now()) return hit.token;
   const res = await siteTransport(
     "shopify",
     `https://${site}/admin/oauth/access_token`,
@@ -353,10 +368,13 @@ async function shopifyAccessToken(cred: Credential, fetchImpl?: FetchLike): Prom
     fetchImpl,
   );
   if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) {
+    const body = await res.text().catch(() => "");
+    const known = SHOPIFY_OAUTH_ERRORS.find(([code]) => body.includes(code));
     throw new ProviderError(
       "shopify",
       res.status,
-      "Shopify refused the client ID and secret. Check the app is installed on this store and that both belong to the same Shopify organization.",
+      known?.[1] ??
+        "Shopify refused the client ID and secret. Check the app is installed on this store and that both belong to the same Shopify organization.",
     );
   }
   const data = await readResponse<{ access_token?: string; expires_in?: number }>("shopify", res, [cred.token]);
@@ -393,12 +411,21 @@ export async function siteFetch<T>(
     secrets.push(access);
     headers["x-shopify-access-token"] = access;
   }
-  const res = await siteTransport(
-    provider,
-    url,
-    { method: init.method ?? "GET", headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) },
-    init.fetchImpl,
-  );
+  const send = () =>
+    siteTransport(
+      provider,
+      url,
+      { method: init.method ?? "GET", headers, body: init.body === undefined ? undefined : JSON.stringify(init.body) },
+      init.fetchImpl,
+    );
+  let res = await send();
+  if (provider === "shopify" && cred.user && (res.status === 401 || res.status === 403)) {
+    // The cached token may predate a scope change or a reinstall: ask for a new one, once.
+    const access = await shopifyAccessToken(cred, init.fetchImpl, true);
+    secrets.push(access);
+    headers["x-shopify-access-token"] = access;
+    res = await send();
+  }
   return readResponse<T>(provider, res, secrets);
 }
 
@@ -419,18 +446,22 @@ export async function verifyCredential(provider: Provider, input: Credential, fe
   const token = input.token;
   switch (provider) {
     case "cloudflare": {
+      const readZones = () =>
+        providerFetch<{ result: { name: string }[]; result_info?: { total_count?: number } }>(provider, token, "/zones?per_page=5", { fetchImpl });
       const verify = await providerFetch<{ success: boolean; result?: { status?: string } }>(provider, token, "/user/tokens/verify", {
         fetchImpl,
+      }).catch((err: unknown) => {
+        if (err instanceof ProviderError && [400, 401, 403].includes(err.status)) return err;
+        throw err;
       });
-      if (!verify.success || verify.result?.status !== "active") {
+      if (!(verify instanceof ProviderError) && (!verify.success || verify.result?.status !== "active")) {
         throw new ProviderError(provider, 401, "This Cloudflare token is not active.");
       }
-      const zones = await providerFetch<{ result: { name: string }[]; result_info?: { total_count?: number } }>(
-        provider,
-        token,
-        "/zones?per_page=5",
-        { fetchImpl },
-      );
+      // That check only knows user tokens. A token owned by the account is checked by reading its
+      // domains, which a dead token is refused too.
+      const zones = await readZones().catch((err: unknown) => {
+        throw verify instanceof ProviderError ? verify : err;
+      });
       const total = zones.result_info?.total_count ?? zones.result.length;
       const first = zones.result[0];
       return {
@@ -447,15 +478,25 @@ export async function verifyCredential(provider: Provider, input: Credential, fe
       return { accountLabel: user.login ? `@${user.login}` : "GitHub account", credential: { token } };
     }
     case "vercel": {
-      const me = await providerFetch<{ user?: { username?: string; email?: string; defaultTeamId?: string | null } }>(
-        provider,
-        token,
-        "/v2/user",
-        { fetchImpl },
-      );
+      let me: { user?: { username?: string; email?: string; defaultTeamId?: string | null } };
+      try {
+        me = await providerFetch(provider, token, "/v2/user", { fetchImpl });
+      } catch (err) {
+        if (!(err instanceof ProviderError) || (err.status !== 401 && err.status !== 403)) throw err;
+        // A token limited to one project can't read the account; it works when it can list its project.
+        const data = await providerFetch<{ projects?: { name?: string }[] } | { name?: string }[]>(provider, token, "/v10/projects?limit=5", {
+          fetchImpl,
+        }).catch(() => {
+          throw err;
+        });
+        const projects = (Array.isArray(data) ? data : data.projects) ?? [];
+        if (projects.length === 0) throw err;
+        const name = projects[0]?.name;
+        return { accountLabel: `Vercel project${name ? ` ${name}` : ""}${projects.length > 1 ? ", ..." : ""}`, credential: { token } };
+      }
       let teams: { id: string; slug?: string; name?: string }[] = [];
       try {
-        teams = (await providerFetch<{ teams?: { id: string; slug?: string; name?: string }[] }>(provider, token, "/v2/teams?limit=20", { fetchImpl }))
+        teams = (await providerFetch<{ teams?: { id: string; slug?: string; name?: string }[] }>(provider, token, "/v2/teams?limit=100", { fetchImpl }))
           .teams ?? [];
       } catch {
         teams = [];
@@ -510,7 +551,7 @@ export async function verifyCredential(provider: Provider, input: Credential, fe
           throw new ProviderError(
             "wordpress",
             err.status,
-            "WordPress refused the username or Application Password. Check both, and that a security plugin is not blocking the REST API.",
+            "WordPress refused the username or Application Password. Check both, and that a security plugin is not blocking the REST API. Some hosts also remove the Authorization header; ask yours to pass it through.",
           );
         }
         throw err;
@@ -536,43 +577,51 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
   cloudflare: {
     url: "https://dash.cloudflare.com/profile/api-tokens",
     steps: [
-      "Create Token, then Create Custom Token.",
-      "Permissions: Zone > Zone > Read, Zone > Zone Settings > Read, Zone > DNS > Read, Zone > Cache Purge > Purge.",
-      "Zone Resources: Include > All zones (or only the sites you want Kavo to see).",
+      "Create token, name it MyKavo, then start from scratch with a Zone policy.",
+      "Scope: all domains, or only the ones you want Kavo to see. Use the Cloudflare account that owns them.",
+      "Permissions: Zone > Read, Zone Settings > Read, DNS > Read, and Cache Purge > Purge (lets Kavo clear the cache when you approve it).",
+      "Continue to summary, Create token, and copy it: Cloudflare shows it once.",
     ],
   },
   netlify: {
     url: "https://app.netlify.com/user/applications#personal-access-tokens",
-    steps: ["New access token, give it a name such as MyKavo, and set an expiry.", "Copy the token straight away: Netlify shows it once."],
+    steps: [
+      "Sign in to the Netlify account that owns the sites: the token sees only the teams that account belongs to.",
+      "New access token, give it a name such as MyKavo, and set an expiry.",
+      "If your team signs in with SAML, also tick Allow access to my SAML-based Netlify team.",
+      "Copy the token straight away: Netlify shows it once.",
+    ],
   },
   github: {
     url: "https://github.com/settings/personal-access-tokens/new",
     steps: [
-      "Fine-grained token. Repository access: only the repositories Kavo should fix.",
-      "Permissions: Contents > Read and write, Pull requests > Read and write, Commit statuses > Read (lets Kavo wait for checks and deploy previews before merging), Metadata > Read.",
+      "Fine-grained token. Resource owner: the account or organization that owns the repositories (an organization may have to approve the token first).",
+      "Repository access: only the repositories Kavo should fix.",
+      "Permissions: Contents > Read and write, Pull requests > Read and write, Commit statuses > Read (lets Kavo wait for checks and deploy previews before merging), Metadata > Read. Add Workflows > Read and write only if Kavo should also change GitHub Actions files.",
     ],
   },
   vercel: {
-    url: "https://vercel.com/account/settings/tokens",
+    url: "https://vercel.com/account/tokens",
     steps: [
-      "Create Token, name it MyKavo, and set an expiration.",
-      "Scope: the team that owns your projects (or your personal account).",
-      "Vercel tokens can't be limited further, so Kavo only reads, and redeploys only when you approve it.",
+      "Create a token, name it MyKavo, and set an expiration.",
+      "Scope: the team that owns your projects, then All Projects, or one project to limit Kavo to it.",
+      "Kavo works in one team per connection. It only reads, and redeploys only when you approve it.",
     ],
   },
   render: {
     url: "https://dashboard.render.com/u/settings#api-keys",
     steps: [
-      "Account Settings > API Keys > Create API Key, and name it MyKavo.",
-      "Render API keys can't be limited, so Kavo only reads, and redeploys only when you approve it.",
+      "Account Settings > API Keys > Create API key, name it MyKavo, and choose the workspace that owns your services.",
+      "Permissions: Services > Read and Deploys > Read. Choose Run for Deploys to let Kavo redeploy when you approve it.",
+      "Copy the key straight away: Render shows it once.",
     ],
   },
   gitlab: {
     url: "https://gitlab.com/-/user_settings/personal_access_tokens",
     steps: [
-      "Add new token, name it MyKavo, and set an expiry date.",
+      "Generate token > Legacy token, name it MyKavo, and set an expiry date.",
       "Scopes: read_api lets Kavo read your projects. To let Kavo open merge requests you approve, choose api instead.",
-      "To limit Kavo to one project, use a project access token instead (the project's Settings > Access tokens, role Developer, same scopes).",
+      "To limit Kavo to one project, use a project access token instead (the project's Settings > Access tokens, role Developer, same scopes). On gitlab.com that needs a Premium or Ultimate plan.",
       "Only gitlab.com is supported for now.",
     ],
   },
@@ -581,7 +630,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
     linkLabel: "About Application Passwords",
     steps: [
       "In your WordPress admin, open Users > Profile and scroll to Application Passwords.",
-      "Type MyKavo as the name, click Add New Application Password, and copy it: WordPress shows it once.",
+      "Type MyKavo as the name, click Add Application Password, and copy it: WordPress shows it once.",
       "An Editor account lets Kavo read pages and posts. Plugins and settings are only visible to an Administrator.",
       "Your site must use https.",
     ],
@@ -590,8 +639,9 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
     url: "https://dev.shopify.com/dashboard/",
     linkLabel: "Open the Shopify Dev Dashboard",
     steps: [
-      "Create an app for your store. In its version, add the Admin API scopes read_themes, read_content and read_online_store_navigation (add read_products if Kavo should see products).",
-      "Release the version and install the app on your store.",
+      "Use the Shopify organization that owns the store: an app from another organization is refused. Apps > Create app > Start from Dev Dashboard, and name it MyKavo.",
+      "In its version, add the Admin API scopes read_themes, read_content (pages) and read_online_store_navigation (redirects), then Release.",
+      "Install the app on your store. If you change the scopes later, approve them in the store too.",
       "From the app's Settings, copy the Client ID and Client secret, and enter your store's myshopify.com address.",
       "Using an older custom app made in the Shopify admin? Paste its Admin API access token (starts with shpat_) and leave Client ID empty.",
     ],

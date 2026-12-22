@@ -264,7 +264,7 @@ describe("read tools, new services", () => {
   it("render_service: deploys with status and commit", async () => {
     const f = stubFetch([
       ["/services/srv-1/deploys", 200, [{ deploy: { id: "d1", status: "build_failed", trigger: "new_commit", commit: { id: "abcdef12", message: "Update" } } }]],
-      ["/services?limit=50", 200, [{ service: { id: "srv-1", name: "web", serviceDetails: { url: "https://web.onrender.com" } } }]],
+      ["/services?limit=100", 200, [{ service: { id: "srv-1", name: "web", serviceDetails: { url: "https://web.onrender.com" } } }]],
     ]);
     const r = await runProviderTool("render_service", { what: "deploys", service: "https://web.onrender.com" }, ctx(f, { render: "rnd" }));
     expect(JSON.parse(r.content)).toMatchObject({ service: "web", recentDeploys: [{ status: "build_failed", commit: "Update", sha: "abcdef1" }] });
@@ -390,7 +390,7 @@ describe("new hosting actions", () => {
   });
   it("render_redeploy and webflow_publish resolve their resource", async () => {
     const f = stubFetch([
-      ["/services?limit=50", 200, [{ service: { id: "srv-1", name: "web" } }]],
+      ["/services?limit=100", 200, [{ service: { id: "srv-1", name: "web" } }]],
       ["/sites", 200, { sites: [{ id: "s1", displayName: "Acme", customDomains: [{ id: "d1", url: "acme.com" }] }] }],
     ]);
     const a = await runProposalTool("propose_hosting_action", { action: "render_redeploy", target: "web", reason: "x" }, base(f));
