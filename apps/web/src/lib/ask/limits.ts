@@ -101,6 +101,20 @@ export function canUseFixes(planId: string): boolean {
   return planId === "pro" || planId === "agency";
 }
 
+/**
+ * A conversation lives through deploys, plan changes and model switches, and
+ * each can change the system prompt or the tools. Thinking blocks are tied to
+ * the exact prompt that produced them, so replaying them after such a change
+ * is a 400. "drop_block" makes the API leave those blocks out and answer
+ * anyway: Kavo keeps every message and check, and only re-thinks.
+ */
+export const THINKING = { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } } as const;
+
+/** Beta headers for a model: always the setting above; a refusal fallback where the model has one. */
+export function askBetas(model: string): string[] {
+  return ["thinking-binding-controls-2026-08-01", ...(NO_FALLBACK_MODELS.has(model) ? [] : ["server-side-fallback-2026-07-01"])];
+}
+
 /** Start of the UTC day, the window daily quotas and the budget count in. */
 export function startOfUtcDay(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));

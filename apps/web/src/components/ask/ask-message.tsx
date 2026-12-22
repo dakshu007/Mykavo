@@ -87,6 +87,7 @@ export function AssistantMessage({
   isLast,
   onAsk,
   onRetry,
+  onCarryOn,
   onFeedback,
   onReport,
   checklist,
@@ -99,6 +100,8 @@ export function AssistantMessage({
   isLast: boolean;
   onAsk: (question: string) => void;
   onRetry?: () => void;
+  /** Finish an answer that failed part way, from its saved checks. */
+  onCarryOn?: () => void;
   onFeedback: (value: AnswerFeedback | undefined) => void;
   onReport: () => void;
   /** Ticks for task lists in this answer; omitted while it is still arriving. */
@@ -127,7 +130,7 @@ export function AssistantMessage({
         : null}
       {!finished ? <Working status={thinking ? (m.status ?? "Writing the answer") : "Writing the answer"} /> : null}
       {finished && m.stopped ? <p className="mt-2 text-[13px] text-kv-mut">You stopped this answer.</p> : null}
-      {finished && m.error ? <ErrorCard error={m.error} /> : null}
+      {finished && m.error ? <ErrorCard error={m.error} onCarryOn={onCarryOn} /> : null}
       {finished && (m.text || m.stopped || m.error) ? (
         <div className="ask-msg-in">
           {m.text ? <FindingsStrip text={m.text} body={body} /> : null}
@@ -407,7 +410,7 @@ function FollowUps({ message, onPick }: { message: AssistantView; onPick: (quest
   );
 }
 
-export function ErrorCard({ error }: { error: AskErrorView }) {
+export function ErrorCard({ error, onCarryOn }: { error: AskErrorView; onCarryOn?: () => void }) {
   const upgrade = error.code === "quota" || error.code === "model_locked";
   return (
     <div
@@ -422,6 +425,18 @@ export function ErrorCard({ error }: { error: AskErrorView }) {
         >
           See plans
         </a>
+      ) : null}
+      {onCarryOn && error.code === "failed" ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button
+            type="button"
+            onClick={onCarryOn}
+            className="rounded-full bg-kv-solid px-4 py-1.5 text-[13px] font-semibold text-[#FFD400] transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
+          >
+            Carry on
+          </button>
+          <span className="text-[13px] text-kv-mut">Doesn&apos;t use a question</span>
+        </div>
       ) : null}
     </div>
   );

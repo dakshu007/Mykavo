@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { rateLimit } from "@/lib/security/rate-limit";
+import { logger } from "@/lib/logger";
 import { runRounds } from "@/lib/ask/agent";
 import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
 
@@ -14,6 +15,8 @@ const bodySchema = z.object({
   conversationId: z.string().trim().min(1).max(64),
   /** Requests in a row that ended with the round cut short (the browser counts them). */
   slow: z.number().int().min(0).max(10).optional(),
+  /** Connections in a row that dropped before this request. */
+  drops: z.number().int().min(0).max(20).optional(),
 });
 
 export async function POST(request: Request) {
@@ -32,6 +35,9 @@ export async function POST(request: Request) {
   const conversation = await findOwnConversation(viewer, input.conversationId);
   if (!conversation) return jsonError("That conversation was not found.", 404, "not_found");
 
+  // The browser is the only one who sees a drop, so it is logged here.
+  if (input.drops) logger.warn("ask: resumed after a dropped connection", { conversationId: conversation.id, drops: input.drops });
+
   return ndjsonStream(request, (emit, signal) =>
     runRounds({
       conversationId: conversation.id,
@@ -41,7 +47,8 @@ export async function POST(request: Request) {
       model: conversation.model,
       emit,
       signal,
-      slow: input.slow,
+      // A step that keeps dropping is also worth thinking less about.
+      slow: Math.max(input.slow ?? 0, Math.min(input.drops ?? 0, 3)),
     }),
   );
 }

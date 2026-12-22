@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
 import { toChatMessages } from "@/lib/ask/display";
 import { findOwnConversation, getAskViewer, jsonError } from "@/lib/ask/server";
+import { openToolUseIds } from "@/lib/ask/turns";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -28,7 +29,7 @@ export async function GET(_request: Request, { params }: Params) {
       },
       messages: toChatMessages(rows),
       // A question still being worked on (the browser was closed mid-answer).
-      pending: last ? last.role === "user" : false,
+      pending: last ? last.role === "user" || openToolUseIds(last.content).length > 0 : false,
     },
     { headers: { "cache-control": "no-store" } },
   );

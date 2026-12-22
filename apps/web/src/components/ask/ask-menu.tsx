@@ -132,11 +132,13 @@ export function ActionsMenu({
               type="button"
               role="menuitem"
               tabIndex={-1}
+              // The mouse moves the same highlight the arrow keys do, so only one row is ever lit.
+              onMouseEnter={(e) => e.currentTarget.focus({ preventScroll: true })}
               onClick={() => {
                 close(false);
                 a.onSelect();
               }}
-              className={`flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] outline-none hover:bg-kv-ink/6 focus:bg-kv-ink/6 ${a.danger ? "text-kv-red" : "text-kv-ink"}`}
+              className={`mt-0.5 flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] outline-none first:mt-0 focus:bg-kv-ink/6 ${a.danger ? "text-kv-red" : "text-kv-ink"}`}
             >
               <a.icon className={`size-4 shrink-0 ${a.danger ? "" : "text-kv-mut"}`} aria-hidden />
               <span className="min-w-0 flex-1 truncate">{a.label}</span>

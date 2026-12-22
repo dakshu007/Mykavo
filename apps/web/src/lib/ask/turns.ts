@@ -34,12 +34,23 @@ export function openToolUseIds(content: unknown): string[] {
   return ids;
 }
 
+/** The visible text of a stored assistant message. */
+export function answerText(content: unknown): string {
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((b) => (b && typeof b === "object" && (b as { type?: unknown }).type === "text" ? String((b as { text?: unknown }).text ?? "") : ""))
+    .join("");
+}
+
+/** What Kavo reads for a check that was cut off (the server stopped), as opposed to stopped by the person. */
+export const CUT_OFF = "This check was cut off before it finished. Run it again if it is still needed.";
+
 /** Tool results that close the given calls as stopped. */
-export function stoppedResults(ids: string[]): { type: "tool_result"; tool_use_id: string; content: string; is_error: true }[] {
+export function stoppedResults(ids: string[], content = "Stopped by the person before this check finished."): { type: "tool_result"; tool_use_id: string; content: string; is_error: true }[] {
   return ids.map((id) => ({
     type: "tool_result" as const,
     tool_use_id: id,
-    content: "Stopped by the person before this check finished.",
+    content,
     is_error: true as const,
   }));
 }
