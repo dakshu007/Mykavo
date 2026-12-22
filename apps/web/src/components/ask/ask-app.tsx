@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDown, Download, FileDown, Globe, Menu, Pin, PinOff, Plug, Plus, Radar, RotateCcw } from "lucide-react";
+import { ArrowDown, Download, FileDown, Menu, PanelLeft, Pin, PinOff, Radar, SquarePen } from "lucide-react";
 import { Composer, type ModelInfo } from "@/components/ask/ask-composer";
 import { EmptyState } from "@/components/ask/ask-empty";
 import { ActionsMenu } from "@/components/ask/ask-menu";
@@ -10,13 +10,12 @@ import { AssistantMessage, preloadAnswer, UserMessage, type AskErrorView, type A
 import type { PrintReport } from "@/components/ask/ask-print";
 import { SelectionAsk } from "@/components/ask/ask-selection";
 import { isTypingTarget, ShortcutsDialog } from "@/components/ask/ask-shortcuts";
-import { AskSidebar, BetaPill, type QuotaView } from "@/components/ask/ask-sidebar";
+import { AskSidebar, type QuotaView } from "@/components/ask/ask-sidebar";
 import { mainUrl } from "@/lib/ask/host";
 import type { AnswerStyle } from "@/lib/ask/answer-style";
 import type { Briefing } from "@/lib/ask/briefing";
 import type { ProposalView } from "@/lib/ask/proposals";
 import {
-  clearRecentSites,
   findConversation,
   loadConversations,
   loadDraft,
@@ -42,7 +41,7 @@ import {
   type ChecklistState,
 } from "@/lib/ask/ui-checklist";
 import { buildFixBoard, openFixCount, type FixItem } from "@/lib/ask/ui-fixboard";
-import { hideWatch, loadAnswerStyle, loadHiddenWatch, markTourSeen, saveAnswerStyle, tourSeen } from "@/lib/ask/ui-prefs";
+import { hideWatch, loadAnswerStyle, loadHiddenWatch, loadSidebarHidden, markTourSeen, saveAnswerStyle, saveSidebarHidden, tourSeen } from "@/lib/ask/ui-prefs";
 import { extractDomains, mergeRecentSites, monitorHref } from "@/lib/ask/ui-sites";
 import { dropLastTurn, lastUserIndex, questionFor, siteFor } from "@/lib/ask/ui-thread";
 import { applyTheme, preferredTheme, saveTheme } from "@/lib/ask/ui-theme";
@@ -143,6 +142,9 @@ function prefersReducedMotion(): boolean {
   }
 }
 
+const headerBtn =
+  "inline-flex size-9 items-center justify-center rounded-lg text-kv-mut transition-colors hover:bg-kv-ink/6 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink";
+
 export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initialQuestion: string | null }) {
   const [saved, setSaved] = useState<LocalConversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
@@ -168,9 +170,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [style, setStyle] = useState<AnswerStyle>("balanced");
   const [night, setNight] = useState(false);
   const [showFixes, setShowFixes] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  // Written while Kavo was still answering: goes out when it is done.
+  const [queued, setQueued] = useState<string | null>(null);
   const tourChecked = useRef(false);
   const modelTouched = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const autoSent = useRef(false);
   // Conversations live in this browser, under a per-person key.
@@ -244,6 +250,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     });
   }, []);
 
+  const toggleSidebar = useCallback(() => {
+    setCollapsed((prev) => {
+      saveSidebarHidden(!prev);
+      return !prev;
+    });
+  }, []);
+
   const pickStyle = useCallback((next: AnswerStyle) => {
     setStyle(next);
     saveAnswerStyle(next);
@@ -301,24 +314,53 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     }
   }, [signedIn, showLocal, initialQuestion]);
 
-  // Follow the answer as it grows, unless the reader scrolled up.
+  const hasThread = messages.length > 0;
+  // Follow the answer as it grows, gliding rather than jumping line by line.
+  // Any scroll up by the reader lets go; coming back to the end picks it up.
   useEffect(() => {
     const el = scroller.current;
-    if (el && stick.current && messages.length > 0) el.scrollTop = el.scrollHeight;
-  }, [messages]);
-
-  const onScroll = useCallback(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-    stick.current = near;
-    setAtBottom(near);
-  }, []);
+    const content = thread.current;
+    if (!hasThread || !el || !content) return;
+    let frame = 0;
+    let top = el.scrollTop;
+    let height = el.scrollHeight;
+    const glide = () => {
+      frame = 0;
+      if (!stick.current) return;
+      const left = el.scrollHeight - el.clientHeight - el.scrollTop;
+      if (left < 1) return;
+      const step = left > el.clientHeight || prefersReducedMotion() ? left : Math.max(1, left * 0.22);
+      el.scrollTop += step;
+      top = el.scrollTop;
+      frame = window.requestAnimationFrame(glide);
+    };
+    const follow = () => {
+      if (!frame) frame = window.requestAnimationFrame(glide);
+    };
+    const onScroll = () => {
+      const left = el.scrollHeight - el.scrollTop - el.clientHeight;
+      // Content getting shorter also moves the view up; that is not the reader.
+      if (el.scrollTop < top - 1 && el.scrollHeight >= height) stick.current = false;
+      else if (left < 24) stick.current = true;
+      top = el.scrollTop;
+      height = el.scrollHeight;
+      setAtBottom(stick.current || left < 120);
+    };
+    const grown = new ResizeObserver(follow);
+    grown.observe(content);
+    grown.observe(el);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    follow();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      grown.disconnect();
+      el.removeEventListener("scroll", onScroll);
+    };
+  }, [hasThread, conversationId]);
 
   const scrollToLatest = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
-    stick.current = true;
     el.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" });
   }, []);
 
@@ -498,7 +540,12 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const send = useCallback(
     async (question: string, opts?: { replaceLast?: boolean; fresh?: boolean }) => {
       const q = question.trim();
-      if (!q || busy) return;
+      if (!q) return;
+      if (busy) {
+        setQueued(q);
+        setInput("");
+        return;
+      }
       if (!signedIn) {
         track("ask_kavo_signup_prompt", { from: "composer" });
         window.location.assign(mainUrl(`/signup?next=${encodeURIComponent(`/ask?q=${encodeURIComponent(q)}`)}`));
@@ -599,6 +646,20 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       rememberSites,
     ],
   );
+
+  // The answer is complete: send what was written meanwhile. After a stop or an
+  // error it goes back into the box instead, so nothing is sent unseen.
+  const lastMessage = messages[messages.length - 1];
+  const endedWell = lastMessage?.role === "assistant" && !lastMessage.stopped && !lastMessage.error;
+  useEffect(() => {
+    if (busy || !queued) return;
+    const timer = window.setTimeout(() => {
+      setQueued(null);
+      if (endedWell) void send(queued);
+      else setInput(input ? `${queued}\n${input}` : queued);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [busy, queued, endedWell, send, setInput, input]);
 
   const openConversation = useCallback(
     async (id: string) => {
@@ -780,11 +841,6 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     [announce],
   );
 
-  const clearSites = useCallback(() => {
-    if (storageKey.current) clearRecentSites(storageKey.current);
-    setRecentSites([]);
-  }, []);
-
   // First load: the sidebar, a conversation from ?c=, or a question carried through sign-up (?q=).
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -810,6 +866,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       applyTheme(theme);
       setNight(theme === "night");
       setStyle(loadAnswerStyle());
+      setCollapsed(loadSidebarHidden());
     }, 0);
     return () => {
       window.clearTimeout(timer);
@@ -846,7 +903,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     return () => window.clearInterval(timer);
   }, [tourPending]);
 
-  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, F fixes, N night, "?" lists shortcuts.
+  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, F fixes, N night, B sidebar, "?" lists shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || showConnections || showShortcuts || showFixes || report) return;
@@ -872,11 +929,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         setShowFixes(true);
       } else if (e.key.toLowerCase() === "n") {
         toggleTheme();
+      } else if (e.key.toLowerCase() === "b") {
+        toggleSidebar();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, showFixes, report, signedIn, toggleTheme]);
+  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, showFixes, report, signedIn, toggleTheme, toggleSidebar]);
 
   const empty = messages.length === 0;
   const lastUser = lastUserIndex(messages);
@@ -914,8 +973,18 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       onModel={onModel}
       style={style}
       onStyle={pickStyle}
-      site={site}
-      placeholder={big ? "Paste your website, e.g. yourstore.com, or ask anything..." : "Ask a follow-up, or paste another page..."}
+      site={big ? site : (threadSite ?? site)}
+      recentSites={recentSites}
+      onAuditAgain={(s) => {
+        setInput(
+          big ? applySlashCommand(AUDIT_COMMAND, s) : `Audit ${s} again and tell me what changed since the last check.`,
+        );
+        focusComposer();
+      }}
+      onConnections={signedIn ? () => setShowConnections(true) : undefined}
+      queued={queued}
+      onCancelQueued={() => setQueued(null)}
+      placeholder={big ? "Paste your website, or ask anything" : "Ask a follow-up"}
     />
   );
 
@@ -959,6 +1028,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
 
       <AskSidebar
         open={drawer}
+        collapsed={collapsed}
+        onCollapse={toggleSidebar}
         onClose={() => setDrawer(false)}
         signedIn={signedIn}
         conversations={saved}
@@ -980,81 +1051,62 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
 
       {/* Thread */}
       <main className="flex min-w-0 flex-1 flex-col">
-        <header
-          className={`${empty ? "md:hidden" : ""} sticky top-0 z-20 flex min-h-[56px] items-center gap-1.5 border-b border-kv-ink/10 bg-kv-bg/95 px-3 py-2 md:px-5`}
-        >
-          <button type="button" onClick={() => setDrawer(true)} className="rounded-md p-1.5 md:hidden" aria-label="Conversations">
+        <header className={`${empty && !collapsed ? "md:hidden" : ""} z-20 flex h-14 shrink-0 items-center gap-1 px-2.5 md:px-3`}>
+          <button type="button" onClick={() => setDrawer(true)} className={`${headerBtn} md:hidden`} aria-label="Conversations">
             <Menu className="size-5" aria-hidden />
           </button>
+          {collapsed ? (
+            <button type="button" onClick={toggleSidebar} className={`${headerBtn} hidden md:inline-flex`} aria-label="Show the sidebar" title="Show the sidebar (B)">
+              <PanelLeft className="size-[18px]" aria-hidden />
+            </button>
+          ) : null}
           {empty ? (
-            <span className="flex items-center gap-1.5 font-semibold">
-              Ask Kavo <BetaPill />
-            </span>
+            <span className="font-semibold md:hidden">Ask Kavo</span>
           ) : (
-            <div className="min-w-0">
-              <h1 className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold leading-5">
-                {current?.pinned ? <Pin className="size-3.5 shrink-0" aria-label="Pinned" /> : null}
-                <span className="truncate">{threadTitle}</span>
-              </h1>
-              {threadSite ? (
-                <p className="flex min-w-0 items-center gap-1 text-[11.5px] leading-4 text-kv-mut">
-                  <Globe className="size-3 shrink-0" aria-hidden />
-                  <span className="truncate">{threadSite}</span>
-                  {busy ? <span className="shrink-0 text-kv-faint">· Kavo is working</span> : null}
-                </p>
-              ) : null}
-            </div>
+            <h1 className="flex min-w-0 items-center gap-1.5 px-1.5 font-sans text-[14px] font-medium leading-5">
+              {current?.pinned ? <Pin className="size-3.5 shrink-0" aria-label="Pinned" /> : null}
+              <span className="truncate">{threadTitle}</span>
+            </h1>
           )}
-          <div className="ml-auto flex shrink-0 items-center gap-0.5">
-            {signedIn ? (
-              <button
-                type="button"
-                onClick={() => setShowConnections(true)}
-                data-tour="connections-header"
-                className="rounded-md p-1.5 text-kv-body hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink md:hidden"
-                aria-label="Connections"
-              >
-                <Plug className="size-[18px]" aria-hidden />
-              </button>
-            ) : null}
-            {!empty && current ? (
-              <ActionsMenu
-                label="Conversation options"
-                actions={[
-                  {
-                    label: current.pinned ? "Unpin" : "Pin to top",
-                    icon: current.pinned ? PinOff : Pin,
-                    onSelect: () => pinConversation(current.id, !current.pinned),
-                  },
-                  ...(lastAnswer >= 0
-                    ? [{ label: "Report of latest answer", icon: FileDown, onSelect: () => openReport(lastAnswer) }]
-                    : []),
-                  { label: "Export as Markdown", icon: Download, onSelect: () => exportConversation(current.id) },
-                  ...(threadSite
-                    ? [{ label: `Monitor ${threadSite}`, icon: Radar, onSelect: () => window.location.assign(mainUrl(monitorHref(threadSite))) }]
-                    : []),
-                ]}
-              />
-            ) : null}
+          {!empty && current ? (
+            <ActionsMenu
+              label="Conversation options"
+              align="left"
+              actions={[
+                {
+                  label: current.pinned ? "Unpin" : "Pin to top",
+                  icon: current.pinned ? PinOff : Pin,
+                  onSelect: () => pinConversation(current.id, !current.pinned),
+                },
+                ...(lastAnswer >= 0
+                  ? [{ label: "Report of latest answer", icon: FileDown, onSelect: () => openReport(lastAnswer) }]
+                  : []),
+                { label: "Export as Markdown", icon: Download, onSelect: () => exportConversation(current.id) },
+                ...(threadSite
+                  ? [{ label: `Monitor ${threadSite}`, icon: Radar, onSelect: () => window.location.assign(mainUrl(monitorHref(threadSite))) }]
+                  : []),
+              ]}
+            />
+          ) : null}
+          {!empty || collapsed ? (
             <button
               type="button"
               onClick={newChat}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-[13px] font-semibold hover:bg-kv-ink/5 disabled:opacity-40 md:px-2.5"
+              className={`${headerBtn} ml-auto disabled:opacity-40 ${collapsed ? "" : "md:hidden"}`}
               aria-label="New conversation"
+              title="New conversation"
             >
-              <Plus className="size-5 md:size-4" aria-hidden />
-              <span className="hidden md:inline">New</span>
+              <SquarePen className="size-[18px]" aria-hidden />
             </button>
-          </div>
+          ) : null}
         </header>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-          <div ref={scroller} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden" data-lenis-prevent>
+          <div ref={scroller} className="ask-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden" data-lenis-prevent>
             {empty ? (
               <EmptyState
                 composer={composer(true)}
-                recentSites={recentSites}
                 signedIn={signedIn}
                 briefing={briefing}
                 fixes={fixes}
@@ -1072,11 +1124,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                   setInput(applySlashCommand(AUDIT_COMMAND, s));
                   focusComposer();
                 }}
-                onClearSites={clearSites}
-                onConnections={() => setShowConnections(true)}
               />
             ) : (
-              <div className="mx-auto max-w-3xl px-4 pb-8 pt-4 sm:px-5 sm:pt-6">
+              <div ref={thread} className="mx-auto max-w-[720px] px-4 pb-10 pt-4 sm:px-6 sm:pt-6">
                 {messages.map((m, i) =>
                   m.role === "user" ? (
                     <UserMessage key={i} text={m.text} onEdit={i === lastUser && !busy ? editLast : undefined} />
@@ -1086,7 +1136,6 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                       message={m}
                       isLast={i === messages.length - 1}
                       thinking={busy && i === messages.length - 1}
-                      streaming={busy && i === messages.length - 1 && Boolean(m.text) && !m.error}
                       onAsk={(q) => void send(q)}
                       onRetry={!busy && lastUser >= 0 && i === messages.length - 1 ? retry : undefined}
                       onFeedback={(v) => setFeedback(i, v)}
@@ -1108,40 +1157,18 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
             <button
               type="button"
               onClick={scrollToLatest}
-              className="ask-pop absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-kv-ink bg-kv-card px-3.5 py-1.5 text-[12.5px] font-semibold shadow-[2px_2px_0_var(--kv-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
+              aria-label="Jump to the latest"
+              title="Jump to the latest"
+              className="ask-float absolute bottom-3 left-1/2 z-10 inline-flex size-9 -translate-x-1/2 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
             >
-              <ArrowDown className="size-3.5" aria-hidden />
-              {busy ? "Kavo is writing" : "Jump to latest"}
+              <ArrowDown className="size-4" aria-hidden />
             </button>
           ) : null}
         </div>
 
         {!empty ? (
-          <div className="border-t border-kv-ink/10 bg-kv-bg px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
-            <div className="mx-auto max-w-3xl">
-              {!busy && !input && !editingLast && recentSites.length > 0 ? (
-                <div className="ask-chips mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5" data-lenis-prevent>
-                  <span className="shrink-0 text-[11.5px] text-kv-faint">Audit again:</span>
-                  {recentSites.slice(0, 4).map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => {
-                        setInput(`Audit ${s} again and tell me what changed since the last check.`);
-                        focusComposer();
-                      }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-kv-ink/15 bg-kv-card px-2.5 py-1 text-[12px] font-medium text-kv-body transition hover:border-kv-ink hover:text-kv-ink"
-                    >
-                      <RotateCcw className="size-3" aria-hidden /> {s}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-              {composer(false)}
-              <p className="mt-2 text-center text-[11.5px] text-kv-faint">
-                Kavo can make mistakes. Check important changes before you apply them.
-              </p>
-            </div>
+          <div className="pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <div className="mx-auto max-w-[720px] px-3 sm:px-6">{composer(false)}</div>
           </div>
         ) : null}
       </main>
@@ -1152,7 +1179,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       {notice ? (
         <div
           aria-hidden
-          className="ask-pop pointer-events-none fixed left-1/2 top-3 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-kv-solid px-4 py-2 text-[13px] font-medium text-white shadow-[2px_2px_0_#FFD400]"
+          className="ask-pop pointer-events-none fixed left-1/2 top-3 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-kv-solid px-4 py-2 text-[13px] font-medium text-white shadow-[var(--kv-lift)]"
         >
           {notice}
         </div>

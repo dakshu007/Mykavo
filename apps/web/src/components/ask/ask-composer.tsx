@@ -1,18 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Check, ChevronDown, CornerDownLeft, Lock, Mic, Pencil, Square, X, Zap } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, CornerDownLeft, Globe, Mic, Pencil, Plug, Plus, RotateCcw, Square, X, Zap } from "lucide-react";
+import { ActionsMenu } from "@/components/ask/ask-menu";
 import { mainUrl } from "@/lib/ask/host";
 import { applySlashCommand, matchSlashCommands, type SlashCommand } from "@/lib/ask/ui-commands";
 import { ANSWER_STYLES, STYLE_LABELS, type AnswerStyle } from "@/lib/ask/answer-style";
-import { modelHint, planBadge } from "@/lib/ask/ui-models";
+import { planBadge } from "@/lib/ask/ui-models";
 import { voiceErrorMessage, withTranscript } from "@/lib/ask/ui-voice";
 
 /**
- * The Ask Kavo composer: one textarea that grows with the text, the model
- * picker, voice input where the browser supports it, and Send (Stop while
- * Kavo is answering). Typing "/" at the start opens the prompt library,
- * navigable with the arrow keys. Dictation only fills the box: it never sends.
+ * The Ask Kavo composer. The box holds only what you write, a plus menu, the
+ * mic and Send (Stop while Kavo answers); what the question is about and which
+ * model answers sit quietly on one line underneath. Typing "/" at the start
+ * opens the playbooks, navigable with the arrow keys. A message sent while
+ * Kavo is still answering waits its turn. Dictation only fills the box.
  */
 
 export interface ModelOption {
@@ -49,6 +51,11 @@ export function Composer({
   style,
   onStyle,
   site,
+  recentSites = [],
+  onAuditAgain,
+  onConnections,
+  queued = null,
+  onCancelQueued,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -67,8 +74,14 @@ export function Composer({
   onModel: (id: string) => void;
   style: AnswerStyle;
   onStyle: (style: AnswerStyle) => void;
-  /** The most recent site, filled into prompt templates. */
+  /** The site this is about: shown under the box and filled into prompt templates. */
   site: string | null;
+  recentSites?: string[];
+  onAuditAgain?: (site: string) => void;
+  onConnections?: () => void;
+  /** A message waiting for the current answer to finish. */
+  queued?: string | null;
+  onCancelQueued?: () => void;
 }) {
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -145,23 +158,23 @@ export function Composer({
   const voice = useVoiceInput(value, onChange);
   const send = () => {
     voice.stop();
-    if (!busy) onSend();
+    if (value.trim()) onSend();
+  };
+  const openPlaybooks = () => {
+    onChange("/");
+    setDismissed(null);
+    textareaRef.current?.focus();
   };
 
   return (
-    <div className={`${big ? "mt-8" : ""} relative`} data-tour="composer">
+    <div className="relative" data-tour="composer">
       {menuOpen && matches ? (
-        <div
-          className={`absolute inset-x-0 z-30 overflow-hidden ${big ? "top-full mt-2" : "bottom-full mb-2"} rounded-xl border border-kv-ink bg-kv-card shadow-[3px_3px_0_var(--kv-shadow)]`}
-        >
-          <p className="border-b border-kv-ink/10 px-3 py-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-kv-mut">
-            Playbooks
-          </p>
+        <div className={`ask-pop ask-float absolute inset-x-0 z-30 overflow-hidden rounded-2xl ${big ? "top-full mt-2" : "bottom-full mb-2"}`}>
           <ul
             id={listId}
             role="listbox"
             aria-label="Playbooks"
-            className="max-h-[min(320px,45svh)] overflow-y-auto overscroll-contain p-1"
+            className="max-h-[min(340px,45svh)] overflow-y-auto overscroll-contain p-1.5"
             data-lenis-prevent
           >
             {matches.map((c, i) => (
@@ -176,29 +189,31 @@ export function Composer({
                   pick(c);
                 }}
                 onMouseEnter={() => setActive(i)}
-                className={`flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2 ${i === current ? "bg-kv-pale" : ""}`}
+                className={`flex cursor-pointer items-baseline gap-3 rounded-xl px-3 py-2 ${i === current ? "bg-kv-ink/6" : ""}`}
               >
-                <span className="w-[92px] shrink-0 pt-px font-mono text-[12.5px] font-semibold text-kv-ink sm:w-[112px]">/{c.id}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[13.5px] font-semibold leading-5">{c.label}</span>
-                  <span className="block text-[12px] leading-4 text-kv-mut">{c.description}</span>
-                </span>
-                {i === current ? <CornerDownLeft className="mt-1 hidden size-3.5 shrink-0 text-kv-mut sm:block" aria-hidden /> : null}
+                <span className="shrink-0 text-[14px] font-medium text-kv-ink">{c.label}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-kv-mut">{c.description}</span>
+                {i === current ? <CornerDownLeft className="hidden size-3.5 shrink-0 self-center text-kv-faint sm:block" aria-hidden /> : null}
               </li>
             ))}
           </ul>
         </div>
       ) : null}
+      {queued ? (
+        <div className="ask-pop mb-2 flex items-center gap-2 px-1 text-[13px] text-kv-mut">
+          <span className="shrink-0 font-medium text-kv-ink">Next</span>
+          <span className="min-w-0 flex-1 truncate">{queued}</span>
+          <button type="button" onClick={onCancelQueued} className="rounded-md p-1 hover:bg-kv-ink/6 hover:text-kv-ink" aria-label="Don't send this next">
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </div>
+      ) : null}
       {editing ? (
-        <div className="mb-2 flex items-center gap-2 rounded-lg border border-kv-ink/15 bg-kv-pale2 px-3 py-1.5 text-[12.5px] text-kv-body">
+        <div className="ask-pop mb-2 flex items-center gap-2 px-1 text-[13px] text-kv-mut">
           <Pencil className="size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0 flex-1">Editing your last question. Sending replaces it and its answer.</span>
-          <button
-            type="button"
-            onClick={onCancelEdit}
-            className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-semibold hover:bg-kv-ink/5"
-          >
-            <X className="size-3.5" aria-hidden /> Cancel
+          <button type="button" onClick={onCancelEdit} className="rounded-md px-1.5 py-0.5 font-medium text-kv-ink hover:bg-kv-ink/6">
+            Cancel
           </button>
         </div>
       ) : null}
@@ -207,9 +222,7 @@ export function Composer({
           e.preventDefault();
           send();
         }}
-        className={`rounded-2xl border bg-kv-card p-2 shadow-[3px_3px_0_var(--kv-shadow)] transition-shadow focus-within:shadow-[3px_3px_0_#FFD400,3px_3px_0_1px_var(--kv-ink)] ${
-          voice.listening ? "border-[#D92D20] shadow-[3px_3px_0_#D92D20]" : "border-kv-ink"
-        }`}
+        className={`ask-box rounded-[22px] border bg-kv-card ${voice.listening ? "!border-[#D92D20]" : ""}`}
       >
         <label htmlFor="ask-kavo-input" className="sr-only">
           Ask Kavo. Type / for playbooks.
@@ -232,23 +245,31 @@ export function Composer({
           aria-expanded={menuOpen}
           aria-controls={menuOpen ? listId : undefined}
           aria-activedescendant={menuOpen && matches ? `${listId}-${matches[current].id}` : undefined}
-          className={`${big ? "min-h-[56px] text-[16px]" : "text-[16px] sm:text-[15px]"} block max-h-[220px] w-full resize-none bg-transparent px-2.5 pb-1 pt-2 leading-6 outline-none placeholder:text-kv-faint`}
+          className={`${big ? "min-h-[76px]" : "min-h-[44px]"} block max-h-[220px] w-full resize-none bg-transparent px-[18px] pb-1 pt-4 text-[16px] leading-6 text-kv-ink outline-none placeholder:text-kv-faint`}
         />
-        <div className="flex items-center gap-0.5 pt-1">
-          <button
-            type="button"
-            onClick={() => {
-              if (!value) onChange("/");
-              setDismissed(null);
-              textareaRef.current?.focus();
-            }}
-            disabled={Boolean(value) && !menuOpen}
-            aria-label="Open the playbooks"
-            title="Playbooks (type /)"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl px-2.5 text-[12.5px] font-semibold text-kv-mut transition hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink disabled:opacity-35"
-          >
-            <Zap className="size-4" aria-hidden /> <span className="hidden sm:inline">Playbooks</span>
-          </button>
+        <div className="flex items-center gap-1 px-2.5 pb-2.5">
+          <ActionsMenu
+            label="Add to your message"
+            icon={Plus}
+            align="left"
+            buttonClassName="!size-9 !rounded-full"
+            actions={[
+              // The list replaces what is in the box, so it is only offered while that is empty.
+              ...(value.trim() ? [] : [{ label: "Playbooks", icon: Zap, hint: "/", onSelect: openPlaybooks }]),
+              ...(onAuditAgain
+                ? recentSites.slice(0, 3).map((s) => ({ label: `Audit ${s} again`, icon: RotateCcw, onSelect: () => onAuditAgain(s) }))
+                : []),
+              ...(onConnections
+                ? [{ label: "Connect your tools", icon: Plug, onSelect: onConnections }]
+                : [{ label: "What Kavo can do", icon: Plug, onSelect: () => window.location.assign(mainUrl("/ask-kavo")) }]),
+            ]}
+          />
+          <span className="flex-1" />
+          {nearLimit ? (
+            <span className="mr-1 text-[12px] tabular-nums text-kv-faint" aria-live="polite">
+              {value.length}/{MAX_CHARS}
+            </span>
+          ) : null}
           {voice.supported ? (
             <button
               type="button"
@@ -257,59 +278,52 @@ export function Composer({
               aria-pressed={voice.listening}
               aria-label={voice.listening ? "Stop dictating" : "Dictate your question"}
               title={voice.listening ? "Stop dictating (Esc)" : "Dictate your question"}
-              className={`relative inline-flex size-10 shrink-0 items-center justify-center rounded-xl transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:opacity-30 ${
-                voice.listening ? "bg-[#D92D20] text-white" : "text-kv-mut hover:bg-kv-ink/5 hover:text-kv-ink"
+              className={`relative inline-flex size-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:opacity-30 ${
+                voice.listening ? "bg-[#D92D20] text-white" : "text-kv-mut hover:bg-kv-ink/6 hover:text-kv-ink"
               }`}
             >
-              {voice.listening ? <span aria-hidden className="ask-mic-ring absolute inset-0 rounded-xl" /> : null}
-              <Mic className="relative size-4" aria-hidden />
+              {voice.listening ? <span aria-hidden className="ask-mic-ring absolute inset-0 rounded-full" /> : null}
+              <Mic className="relative size-[18px]" aria-hidden />
             </button>
           ) : null}
-          <span className="flex-1" />
-          {nearLimit ? (
-            <span className="self-center font-mono text-[11px] text-kv-faint" aria-live="polite">
-              {value.length}/{MAX_CHARS}
-            </span>
-          ) : null}
-          <ModelPicker models={models} model={model} onModel={onModel} style={style} onStyle={onStyle} />
-          {busy ? (
+          {busy && !value.trim() ? (
             <button
               type="button"
               onClick={onStop}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-kv-ink bg-kv-card text-kv-ink transition hover:bg-kv-pale focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-kv-ink text-kv-bg transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
               aria-label="Stop generating (Esc)"
-              title="Stop generating (Esc)"
+              title="Stop (Esc)"
             >
-              <Square className="size-3.5 fill-current" aria-hidden />
+              <Square className="size-3 fill-current" aria-hidden />
             </button>
           ) : (
             <button
               type="submit"
               disabled={!value.trim()}
-              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-kv-solid text-[#FFD400] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:opacity-30"
-              aria-label="Send"
+              className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#FFD400] text-[#151515] transition-[transform,background-color,color] duration-150 enabled:hover:scale-105 enabled:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:bg-kv-ink/8 disabled:text-kv-faint motion-reduce:transition-none"
+              aria-label={busy ? "Send when Kavo is done" : "Send"}
+              title={busy ? "Send when Kavo is done" : undefined}
             >
-              <ArrowUp className="size-4" aria-hidden />
+              <ArrowUp className="size-[18px]" strokeWidth={2.4} aria-hidden />
             </button>
           )}
         </div>
       </form>
-      {voice.listening || voice.error ? (
-        <p
-          className={`mt-2 flex items-center gap-1.5 text-[12px] ${voice.error ? "text-kv-red" : "text-kv-body"}`}
-          role="status"
-          aria-live="polite"
-        >
-          {voice.listening ? (
-            <>
-              <span aria-hidden className="size-2 rounded-full bg-[#D92D20] motion-safe:animate-pulse" /> Listening. Speak your question,
-              then press the mic or Esc to stop. Nothing is sent until you press Send.
-            </>
-          ) : (
-            voice.error
-          )}
-        </p>
-      ) : null}
+      <div className="mt-1.5 flex min-h-8 items-center gap-3 pl-[18px] pr-1.5 text-[13px] text-kv-mut">
+        {voice.listening || voice.error ? (
+          <p className={`min-w-0 flex-1 truncate ${voice.error ? "text-kv-red" : ""}`} role="status" aria-live="polite">
+            {voice.listening ? "Listening. Nothing is sent until you press Send." : voice.error}
+          </p>
+        ) : site ? (
+          <p className="flex min-w-0 flex-1 items-center gap-1.5">
+            <Globe className="size-3.5 shrink-0" aria-hidden />
+            <span className="truncate">{site}</span>
+          </p>
+        ) : (
+          <span className="flex-1" />
+        )}
+        <ModelPicker models={models} model={model} onModel={onModel} style={style} onStyle={onStyle} />
+      </div>
     </div>
   );
 }
@@ -405,10 +419,9 @@ function useVoiceInput(value: string, onChange: (v: string) => void) {
 }
 
 /**
- * Haiku, Sonnet or Opus, each with a blurb and a speed and depth hint.
- * Models the plan doesn't include stay visible with the plan that unlocks
- * them and lead to pricing: the picker doubles as the upgrade prompt.
- * A menu of radio items: arrows move, Esc closes and returns focus.
+ * Which model answers, and how it writes. Models the plan doesn't include are
+ * simply greyed out. The menu opens towards whichever side has room, so it is
+ * never cut off. Arrows move, Esc closes and returns focus.
  */
 function ModelPicker({
   models,
@@ -423,75 +436,89 @@ function ModelPicker({
   style: AnswerStyle;
   onStyle: (style: AnswerStyle) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ top?: number; bottom?: number; right: number; maxHeight: number } | null>(null);
+  const open = place !== null;
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const current = models.all.find((m) => m.id === model) ?? models.all.find((m) => m.id === models.default);
   const anyLocked = models.all.some((m) => !models.allowed.includes(m.id));
 
+  function openMenu() {
+    const r = button.current?.getBoundingClientRect();
+    if (!r) return;
+    const above = r.top - 16;
+    const below = window.innerHeight - r.bottom - 16;
+    const right = Math.max(12, window.innerWidth - r.right);
+    setPlace(
+      below >= 330 || below > above
+        ? { top: r.bottom + 6, right, maxHeight: below }
+        : { bottom: window.innerHeight - r.top + 6, right, maxHeight: above },
+    );
+  }
+
   useEffect(() => {
     if (!open) return;
-    const items = menu.current?.querySelectorAll<HTMLElement>("[data-item]");
-    const selected = menu.current?.querySelector<HTMLElement>("[aria-checked=true]");
-    (selected ?? items?.[0])?.focus();
-    const close = (e: MouseEvent) => {
-      if (box.current && !box.current.contains(e.target as Node)) setOpen(false);
+    const box = menu.current;
+    (box?.querySelector<HTMLElement>("[data-model][aria-checked=true]") ?? box?.querySelector<HTMLElement>("[data-item]"))?.focus();
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!box?.contains(t) && !button.current?.contains(t)) setPlace(null);
     };
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
+    const onMove = (e: Event) => {
+      if (!(e.target instanceof Node && box?.contains(e.target))) setPlace(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, true);
+    };
   }, [open]);
 
   function onMenuKey(e: React.KeyboardEvent<HTMLDivElement>) {
     const items = Array.from(menu.current?.querySelectorAll<HTMLElement>("[data-item]") ?? []);
     const at = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (step) {
       e.preventDefault();
-      const next = e.key === "ArrowDown" ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
-      items[next]?.focus();
+      items[(at + step + items.length) % items.length]?.focus();
     } else if (e.key === "Home" || e.key === "End") {
       e.preventDefault();
       items[e.key === "Home" ? 0 : items.length - 1]?.focus();
     } else if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
-      setOpen(false);
+      setPlace(null);
       button.current?.focus();
     } else if (e.key === "Tab") {
-      setOpen(false);
+      setPlace(null);
     }
   }
 
-  const short = current?.name.replace(/\s+\d[\d.]*$/, "") ?? "Model";
-
   return (
-    <div ref={box} className="relative shrink-0 self-end">
+    <>
       <button
         ref={button}
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? setPlace(null) : openMenu())}
         onKeyDown={(e) => {
-          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          if (!open && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
             e.preventDefault();
-            setOpen(true);
+            openMenu();
           }
         }}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={`Model: ${current?.name ?? "default"}. Answers: ${STYLE_LABELS[style].name}. Change`}
-        className="inline-flex h-10 items-center gap-1 rounded-xl px-2 text-[12.5px] font-semibold text-kv-body transition hover:bg-kv-ink/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink sm:px-2.5"
+        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors hover:bg-kv-ink/6 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink ${open ? "bg-kv-ink/6" : ""}`}
       >
-        <span className="sm:hidden">{short}</span>
-        <span className="hidden sm:inline">
-          {current?.name ?? "Model"}
-          {style !== "balanced" ? ` · ${STYLE_LABELS[style].name}` : ""}
-        </span>
-        <ChevronDown
-          className={`size-3.5 opacity-60 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
+        <span className="font-medium text-kv-ink">{current?.name ?? "Model"}</span>
+        <span className="text-kv-faint">{STYLE_LABELS[style].name}</span>
+        <ChevronDown className="size-3.5 text-kv-faint" aria-hidden />
       </button>
       {open ? (
         <div
@@ -500,124 +527,72 @@ function ModelPicker({
           role="menu"
           aria-label="Model and answer style"
           onKeyDown={onMenuKey}
-          className="ask-pop absolute bottom-12 right-0 z-30 w-[288px] max-w-[calc(100vw-2rem)] rounded-xl border border-kv-ink bg-kv-card p-1 shadow-[3px_3px_0_var(--kv-shadow)]"
+          style={place}
+          className="ask-pop ask-float fixed z-[60] w-[280px] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl p-1.5"
+          data-lenis-prevent
         >
-          <p className="px-3 pb-1.5 pt-2 text-[12px] font-semibold text-kv-mut">How should Kavo write?</p>
-          <div className="mx-2 mb-1 grid grid-cols-3 gap-0.5 rounded-lg bg-kv-side p-0.5" role="group" aria-label="Answer style">
+          <p className="px-3 pb-1 pt-1.5 text-[12px] text-kv-faint">Model</p>
+          {models.all.map((m) => {
+            const allowed = models.allowed.includes(m.id);
+            const selected = m.id === model;
+            const plan = planBadge(m.minPlan) ?? "Pro";
+            return (
+              <button
+                key={m.id}
+                type="button"
+                role="menuitemradio"
+                aria-checked={selected}
+                aria-label={allowed ? `${m.name}, ${m.blurb}` : `${m.name}, not on your plan. Comes with ${plan}`}
+                title={allowed ? undefined : `Comes with ${plan}`}
+                disabled={!allowed}
+                data-item={allowed ? "" : undefined}
+                data-model
+                tabIndex={-1}
+                onClick={() => {
+                  onModel(m.id);
+                  setPlace(null);
+                  button.current?.focus();
+                }}
+                className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] outline-none enabled:hover:bg-kv-ink/6 enabled:focus:bg-kv-ink/6 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <span className="font-medium text-kv-ink">{m.name}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-kv-mut">{m.blurb}</span>
+                {selected ? <Check className="size-4 shrink-0 text-kv-ink" aria-hidden /> : null}
+              </button>
+            );
+          })}
+          <div className="mx-3 my-1.5 h-px bg-kv-ink/8" aria-hidden />
+          <p className="px-3 pb-1.5 pt-1 text-[12px] text-kv-faint">Answers</p>
+          <div className="mx-1.5 mb-1.5 grid grid-cols-3 rounded-xl bg-kv-ink/6 p-0.5" role="group" aria-label="Answer style">
             {ANSWER_STYLES.map((id) => (
               <button
                 key={id}
                 type="button"
                 role="menuitemradio"
                 aria-checked={style === id}
+                title={STYLE_LABELS[id].blurb}
                 data-item
                 tabIndex={-1}
                 onClick={() => onStyle(id)}
-                className={`rounded-md py-1.5 text-[12.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-kv-ink ${style === id ? "bg-kv-solid text-[#FFD400]" : "text-kv-mut hover:text-kv-ink"}`}
+                className={`h-8 rounded-[10px] text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-kv-ink ${style === id ? "bg-kv-card font-medium text-kv-ink shadow-sm" : "text-kv-mut hover:text-kv-ink"}`}
               >
                 {STYLE_LABELS[id].name}
               </button>
             ))}
           </div>
-          <p className="px-3 pb-2 text-[12px] leading-4 text-kv-mut">{STYLE_LABELS[style].blurb}</p>
-          <p className="border-t border-kv-ink/10 px-3 pb-1 pt-2.5 text-[12px] font-semibold text-kv-mut">Model</p>
-          {models.all.map((m) => {
-            const allowed = models.allowed.includes(m.id);
-            const selected = m.id === model;
-            const hint = modelHint(m.id);
-            const badge = planBadge(m.minPlan) ?? "Pro";
-            const body = (
-              <>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-[13.5px] font-semibold leading-5 text-kv-ink">
-                    {m.name}
-                    {hint ? <span className="text-[11px] font-medium text-kv-mut">{hint.label}</span> : null}
-                    {!allowed ? (
-                      <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-[#FFD400] px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider text-[#151515]">
-                        <Lock className="size-2.5" aria-hidden /> {badge}
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="block text-[12px] leading-4 text-kv-mut">
-                    {m.blurb}
-                    {!allowed ? `. On ${badge} and up.` : ""}
-                  </span>
-                  {hint ? <HintBars speed={hint.speed} depth={hint.depth} /> : null}
-                </span>
-                {allowed ? (
-                  <span
-                    className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border ${selected ? "border-kv-ink bg-kv-solid text-[#FFD400]" : "border-kv-ink/25"}`}
-                  >
-                    {selected ? <Check className="size-2.5" strokeWidth={3} aria-hidden /> : null}
-                  </span>
-                ) : null}
-              </>
-            );
-            return allowed ? (
-              <button
-                key={m.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={selected}
-                data-item
-                tabIndex={-1}
-                onClick={() => {
-                  onModel(m.id);
-                  setOpen(false);
-                  button.current?.focus();
-                }}
-                className={`flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-kv-ink ${selected ? "bg-kv-pale" : "hover:bg-kv-side focus:bg-kv-side"}`}
-              >
-                {body}
-              </button>
-            ) : (
-              <a
-                key={m.id}
-                href={mainUrl("/pricing")}
-                role="menuitem"
-                data-item
-                tabIndex={-1}
-                aria-label={`${m.name}, ${m.blurb}. Needs the ${badge} plan. See plans`}
-                className="flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left outline-none hover:bg-kv-side focus:bg-kv-side focus-visible:ring-2 focus-visible:ring-kv-ink"
-              >
-                {body}
-              </a>
-            );
-          })}
           {anyLocked ? (
-            <p className="mx-1 mt-1 border-t border-kv-ink/10 px-2 pb-1 pt-2 text-[11.5px] text-kv-mut">
-              Deeper models come with paid plans.{" "}
-              <a
-                href={mainUrl("/pricing")}
-                tabIndex={-1}
-                className="font-semibold text-kv-ink underline decoration-[#FFD400] decoration-2 underline-offset-2"
-              >
-                Compare plans
-              </a>
-            </p>
+            <a
+              href={mainUrl("/pricing")}
+              data-item
+              role="menuitem"
+              tabIndex={-1}
+              className="block rounded-xl px-3 py-2 text-[13px] text-kv-mut outline-none hover:text-kv-ink focus:bg-kv-ink/6 focus:text-kv-ink"
+            >
+              See what each plan includes
+            </a>
           ) : null}
         </div>
       ) : null}
-    </div>
-  );
-}
-
-/** Two tiny three-step meters: speed and depth. */
-function HintBars({ speed, depth }: { speed: number; depth: number }) {
-  const meter = (n: number) => (
-    <span className="inline-flex gap-0.5" aria-hidden>
-      {[1, 2, 3].map((i) => (
-        <span key={i} className={`h-1.5 w-2.5 rounded-sm ${i <= n ? "bg-kv-ink" : "bg-kv-ink/12"}`} />
-      ))}
-    </span>
-  );
-  return (
-    <span className="mt-1.5 flex items-center gap-3 font-mono text-[9.5px] font-semibold uppercase tracking-[0.1em] text-kv-faint">
-      <span className="inline-flex items-center gap-1.5">Speed {meter(speed)}</span>
-      <span className="inline-flex items-center gap-1.5">Depth {meter(depth)}</span>
-      <span className="sr-only">
-        Speed {speed} of 3, depth {depth} of 3
-      </span>
-    </span>
+    </>
   );
 }

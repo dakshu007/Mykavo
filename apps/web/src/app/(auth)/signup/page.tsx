@@ -12,6 +12,12 @@ export const metadata: Metadata = withSocial({
   robots: { index: false },
 });
 
+/** The question someone typed into Ask Kavo before signing up. It is sent the moment they are in. */
+function askedQuestion(next: string | null): string | null {
+  if (!next?.startsWith("/ask?")) return null;
+  return new URLSearchParams(next.slice("/ask?".length)).get("q")?.trim() || null;
+}
+
 export default async function SignupPage({
   searchParams,
 }: {
@@ -23,21 +29,34 @@ export default async function SignupPage({
   const session = await auth.api.getSession({ headers: await headers() });
   if (session) redirect(next ?? "/dashboard");
 
+  const question = askedQuestion(next);
+
   return (
     <AuthForm
       mode="signup"
       googleEnabled={googleEnabled}
       redirectTo={next ?? undefined}
       autoGoogle={params.provider === "google"}
-      heading={{
-        eyebrow: "Create account",
-        title: "Start watching.",
-        subtitle: (
-          <>
-            You start on the Free plan and can upgrade any time. No credit card required.
-          </>
-        ),
-      }}
+      heading={
+        question
+          ? {
+              eyebrow: "One step to your answer",
+              title: "Kavo is ready.",
+              subtitle: (
+                <>
+                  Create your free account and Kavo starts on this right away:{" "}
+                  <span className="break-words font-medium text-ink">
+                    {question.length > 140 ? `${question.slice(0, 140).trimEnd()}...` : question}
+                  </span>
+                </>
+              ),
+            }
+          : {
+              eyebrow: "Create account",
+              title: "Start watching.",
+              subtitle: "You start on the Free plan and can upgrade any time. No credit card required.",
+            }
+      }
     />
   );
 }

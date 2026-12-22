@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import nextConfig from "../../../next.config";
-import { askAddress, isAskHost, isMainHost, withoutHints } from "./host";
+import { askAddress, guestSignup, isAskHost, isMainHost, withoutHints } from "./host";
 
 describe("Ask Kavo's address", () => {
   it("tells the two hosts apart, and leaves previews and localhost alone", () => {
@@ -19,6 +19,16 @@ describe("Ask Kavo's address", () => {
     expect(url.searchParams.getAll("utm_source")).toEqual(["a", "b"]);
     expect(url.searchParams.has("c")).toBe(false);
     expect(url.searchParams.has("in")).toBe(false);
+  });
+
+  it("sends a guest who asked on the landing page to sign up, with the question kept", () => {
+    const to = guestSignup({ q: " Why did /pricing & traffic drop? ", go: "1" }, false);
+    const next = new URL(to ?? "", "https://mykavo.app").searchParams.get("next");
+    expect(new URL(next ?? "", "https://mykavo.app").searchParams.get("q")).toBe("Why did /pricing & traffic drop?");
+    expect(guestSignup({ q: "x", go: "1" }, true)).toBeNull();
+    expect(guestSignup({ q: "x" }, false)).toBeNull();
+    expect(guestSignup({ q: "  ", go: "1" }, false)).toBeNull();
+    expect(askAddress({ q: "x", go: "1" }, { signedIn: false })).toBe("https://ask.mykavo.app/?q=x");
   });
 
   it("adds the hints only for someone signed in, never from the caller's own URL", () => {

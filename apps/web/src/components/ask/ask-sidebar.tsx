@@ -6,8 +6,8 @@ import {
   Keyboard,
   ListChecks,
   LayoutDashboard,
-  MessageSquare,
   Moon,
+  PanelLeft,
   Pencil,
   Pin,
   PinOff,
@@ -18,7 +18,6 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { BrandTile } from "@/components/ask/brand-logos";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { useModKey } from "@/components/ask/ask-shortcuts";
@@ -27,7 +26,7 @@ import type { LocalConversation } from "@/lib/ask/local-store";
 import { groupConversations, searchConversations, type SearchHit } from "@/lib/ask/ui-sidebar";
 
 /**
- * The Ask Kavo sidebar: new conversation, search across titles and
+ * The Ask Kavo sidebar, which folds away for a full-width chat: new conversation, search across titles and
  * answers, and saved conversations grouped by Pinned, Today, Yesterday,
  * Previous 7 days and Older. Each can be pinned, renamed, exported or
  * deleted (with a confirm, right in the row). All of it lives on this device.
@@ -41,7 +40,7 @@ export interface QuotaView {
 
 export function BetaPill() {
   return (
-    <span className="rounded-full border border-kv-ink/20 bg-kv-pale px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider text-kv-ink">
+    <span className="rounded-md bg-kv-pale px-1.5 py-px text-[11px] font-medium text-kv-ink">
       Beta
     </span>
   );
@@ -49,6 +48,8 @@ export function BetaPill() {
 
 export function AskSidebar({
   open,
+  collapsed,
+  onCollapse,
   onClose,
   signedIn,
   conversations,
@@ -68,6 +69,9 @@ export function AskSidebar({
   quota,
 }: {
   open: boolean;
+  /** Folded away on larger screens. */
+  collapsed: boolean;
+  onCollapse: () => void;
   onClose: () => void;
   signedIn: boolean;
   conversations: LocalConversation[];
@@ -98,53 +102,57 @@ export function AskSidebar({
 
   return (
     <aside
-      className={`${open ? "fixed inset-0 z-40 flex" : "hidden"} w-full flex-col border-r border-kv-ink/10 bg-kv-side md:static md:flex md:w-[280px] md:shrink-0`}
+      className={`${open ? "fixed inset-0 z-40 flex" : "hidden"} w-full flex-col bg-kv-side ${collapsed ? "md:hidden" : "md:static md:flex md:w-[264px] md:shrink-0"}`}
       aria-label="Ask Kavo"
       data-lenis-prevent={open ? true : undefined}
     >
-      <div className="flex items-center justify-between px-4 pb-2 pt-4">
-        <a href={mainUrl("/")} className="flex items-center gap-2 font-semibold tracking-tight">
-          <KavoMark size={32} />
+      <div className="flex h-14 items-center justify-between pl-4 pr-2.5">
+        <a href={mainUrl("/")} className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+          <KavoMark size={26} />
           Ask Kavo
           <BetaPill />
         </a>
+        <button
+          type="button"
+          onClick={onCollapse}
+          className="hidden rounded-lg p-1.5 text-kv-mut transition-colors hover:bg-kv-ink/6 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink md:inline-flex"
+          aria-label="Hide the sidebar"
+          title="Hide the sidebar (B)"
+        >
+          <PanelLeft className="size-[18px]" aria-hidden />
+        </button>
         <button type="button" className="rounded-md p-1.5 md:hidden" onClick={onClose} aria-label="Close conversations">
           <X className="size-5" aria-hidden />
         </button>
       </div>
-      <div className="px-3 pt-2">
-        <button
-          type="button"
-          onClick={onNew}
-          className="flex w-full items-center gap-2 rounded-xl border border-kv-ink bg-kv-card px-3 py-2.5 text-[14px] font-semibold shadow-[2px_2px_0_var(--kv-shadow)] transition hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink motion-reduce:hover:translate-y-0"
-        >
+      <div className="space-y-px px-2 pt-1">
+        <button type="button" onClick={onNew} className={`${navRow} group`}>
           <Plus className="size-4" aria-hidden /> New conversation
-          <kbd className="ml-auto hidden font-mono text-[10.5px] font-medium text-kv-faint md:inline">{modKey} K</kbd>
+          <kbd className="ml-auto hidden font-sans text-[12px] text-kv-faint opacity-0 transition-opacity group-hover:opacity-100 md:inline">{modKey} K</kbd>
         </button>
+        {signedIn ? (
+          <>
+            <button type="button" onClick={onFixes} className={navRow}>
+              <ListChecks className="size-4" aria-hidden /> Fix board
+              {openFixes > 0 ? (
+                <span className="ml-auto text-[13px] tabular-nums text-kv-mut">
+                  {openFixes}
+                  <span className="sr-only"> open</span>
+                </span>
+              ) : null}
+            </button>
+            <button type="button" onClick={onConnections} data-tour="connections" className={navRow}>
+              <Plug className="size-4" aria-hidden /> Connections
+            </button>
+          </>
+        ) : null}
       </div>
-      {signedIn ? (
-        <div className="px-3 pt-2">
-          <button
-            type="button"
-            onClick={onFixes}
-            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-[14px] font-medium transition hover:bg-kv-card/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink"
-          >
-            <ListChecks className="size-4" aria-hidden /> Fix board
-            {openFixes > 0 ? (
-              <span className="ml-auto rounded-full bg-[#FFD400] px-2 py-px text-[11.5px] font-bold text-[#151515]">
-                {openFixes}
-                <span className="sr-only"> open</span>
-              </span>
-            ) : null}
-          </button>
-        </div>
-      ) : null}
       {signedIn && conversations.length > 0 ? (
-        <div className="relative mx-3 mt-2">
+        <div className="relative mx-2 mt-px">
           <label htmlFor="ask-search" className="sr-only">
             Search conversations
           </label>
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-kv-faint" aria-hidden />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-kv-ink" aria-hidden />
           <input
             id="ask-search"
             type="search"
@@ -156,9 +164,9 @@ export function AskSidebar({
                 setQuery("");
               }
             }}
-            placeholder="Search conversations"
+            placeholder="Search"
             autoComplete="off"
-            className="w-full rounded-lg border border-kv-ink/15 bg-kv-card py-2 pl-8 pr-8 text-[16px] outline-none placeholder:text-kv-faint focus:border-kv-ink md:text-[13.5px] [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-lg bg-transparent pl-[34px] pr-8 text-[16px] outline-none transition-colors placeholder:text-kv-ink hover:bg-kv-ink/5 focus:bg-kv-card focus:placeholder:text-kv-faint md:text-[14px] [&::-webkit-search-cancel-button]:hidden"
           />
           {query ? (
             <button
@@ -174,26 +182,21 @@ export function AskSidebar({
       ) : null}
       <nav className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3" aria-label="Conversations" data-lenis-prevent>
         {signedIn && conversations.length === 0 ? (
-          <p className="px-3 py-2 text-[13px] text-kv-mut">Your conversations will appear here.</p>
-        ) : null}
-        {signedIn ? (
-          <p className="px-3 pb-2 text-[11.5px] leading-4 text-kv-faint">
-            Saved privately on this device. Kavo keeps a working copy for 24 hours, then deletes it.
-          </p>
+          <p className="px-2.5 py-2 text-[13px] leading-5 text-kv-mut">Your conversations will appear here, saved on this device.</p>
         ) : null}
         {!signedIn ? (
-          <div className="mx-1 rounded-xl border border-kv-ink/10 bg-kv-card p-4 text-[13px] leading-5 text-kv-mut">
+          <div className="px-2.5 pt-2 text-[13.5px] leading-5 text-kv-mut">
             <p className="font-semibold text-kv-ink">Your first audit is free.</p>
             <p className="mt-1">Sign up to ask Kavo about your site and keep your conversations.</p>
             <div className="mt-3 flex gap-2">
               <a
                 href={mainUrl("/signup?next=%2Fask")}
                 rel="nofollow"
-                className="rounded-lg bg-kv-solid px-3 py-1.5 font-semibold text-[#FFD400]"
+                className="rounded-full bg-[#FFD400] px-3.5 py-1.5 font-semibold text-[#151515]"
               >
                 Start free
               </a>
-              <a href={mainUrl("/login?next=%2Fask")} rel="nofollow" className="rounded-lg px-3 py-1.5 font-semibold text-kv-ink">
+              <a href={mainUrl("/login?next=%2Fask")} rel="nofollow" className="rounded-full px-3 py-1.5 font-semibold text-kv-ink hover:bg-kv-ink/6">
                 Log in
               </a>
             </div>
@@ -206,7 +209,7 @@ export function AskSidebar({
         ) : null}
         {groups.map((g) => (
           <section key={g.label} aria-label={g.label} className="mb-2">
-            <h2 className="flex items-center gap-1.5 px-3 pb-1 pt-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-kv-faint">
+            <h2 className="flex items-center gap-1.5 px-2.5 pb-1 pt-3 font-sans text-[12px] text-kv-faint">
               {g.label === "Pinned" ? <Pin className="size-3" aria-hidden /> : null}
               {g.label}
             </h2>
@@ -227,46 +230,33 @@ export function AskSidebar({
             </ul>
           </section>
         ))}
-      </nav>
-      <div className="border-t border-kv-ink/10 p-3 text-[12.5px] text-kv-mut">
-        {quota ? (
-          <p className="mb-2">
-            <span className="font-semibold text-kv-ink">{quota.left}</span>{" "}
-            {quota.quota.kind === "daily" ? "questions left today" : "free questions left"}
+        {signedIn && conversations.length > 0 ? (
+          <p className="px-2.5 pt-3 text-[12px] leading-4 text-kv-faint">
+            Saved on this device. Kavo&apos;s working copy is deleted after 24 hours.
           </p>
         ) : null}
-        {quota && quota.plan === "free" ? (
-          <a
-            href={mainUrl("/pricing")}
-            className="mb-2 flex items-center justify-center rounded-lg bg-[#FFD400] px-3 py-2 text-[13px] font-semibold text-[#151515]"
-          >
-            Upgrade for more answers
-          </a>
-        ) : null}
-        {signedIn ? (
-          <button
-            type="button"
-            onClick={onConnections}
-            data-tour="connections"
-            className="mb-2 flex w-full items-center gap-2 rounded-lg border border-kv-ink/10 bg-kv-card px-2.5 py-2 text-[13px] font-semibold text-kv-ink transition hover:border-kv-ink/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink"
-          >
-            <Plug className="size-3.5" aria-hidden /> Connections
-            <BetaPill />
-            <span className="ml-auto flex gap-0.5" aria-hidden>
-              {["github", "netlify", "cloudflare"].map((p) => (
-                <BrandTile key={p} provider={p} size={20} />
-              ))}
+      </nav>
+      <div className="px-2 pb-2.5 pt-1.5 text-[13px] text-kv-mut">
+        {quota ? (
+          <p className="flex items-center gap-2 px-2.5 pb-1.5">
+            <span>
+              {quota.left} {quota.quota.kind === "daily" ? "questions left today" : "free questions left"}
             </span>
-          </button>
+            {quota.plan === "free" ? (
+              <a href={mainUrl("/pricing")} className="ml-auto font-medium text-kv-ink underline decoration-[#FFD400] decoration-2 underline-offset-4">
+                Upgrade
+              </a>
+            ) : null}
+          </p>
         ) : null}
-        <div className="flex items-center justify-between gap-2">
-          <a href={mainUrl("/dashboard")} className="flex items-center gap-1.5 hover:text-kv-ink">
-            <LayoutDashboard className="size-3.5" aria-hidden /> MyKavo dashboard
+        <div className="flex items-center gap-0.5">
+          <a href={mainUrl("/dashboard")} className="flex h-9 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-kv-ink transition-colors hover:bg-kv-ink/5">
+            <LayoutDashboard className="size-4" aria-hidden /> MyKavo dashboard
           </a>
           <button
             type="button"
             onClick={onTheme}
-            className="ml-auto rounded-md p-1.5 hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink"
+            className="rounded-lg p-2 transition-colors hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink"
             aria-label={night ? "Switch to the day look" : "Switch to the night look"}
             title={night ? "Day (N)" : "Night (N)"}
           >
@@ -275,18 +265,20 @@ export function AskSidebar({
           <button
             type="button"
             onClick={onShortcuts}
-            className="hidden items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-kv-ink/5 hover:text-kv-ink md:inline-flex"
+            className="hidden rounded-lg p-2 transition-colors hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink md:inline-flex"
             aria-label="Keyboard shortcuts"
             title="Keyboard shortcuts (?)"
           >
-            <Keyboard className="size-3.5" aria-hidden />
-            <kbd className="font-mono text-[11px]">?</kbd>
+            <Keyboard className="size-4" aria-hidden />
           </button>
         </div>
       </div>
     </aside>
   );
 }
+
+const navRow =
+  "flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] text-kv-ink transition-colors hover:bg-kv-ink/5 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink";
 
 function ConversationRow({
   hit,
@@ -375,18 +367,13 @@ function ConversationRow({
   }
 
   return (
-    <div className={`group flex items-center rounded-lg ${active ? "bg-kv-card shadow-sm" : "hover:bg-kv-card/60"}`}>
+    <div className={`group flex items-center rounded-lg ${active ? "bg-kv-ink/8" : "hover:bg-kv-ink/5"}`}>
       <button
         type="button"
         onClick={() => onOpen(c.id)}
         aria-current={active ? "page" : undefined}
-        className="flex min-w-0 flex-1 items-start gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink"
+        className="flex min-w-0 flex-1 items-start gap-2 rounded-lg px-2.5 py-1.5 text-left text-[14px] leading-6 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink"
       >
-        {c.pinned ? (
-          <Pin className="mt-0.5 size-3.5 shrink-0 text-kv-ink" aria-hidden />
-        ) : (
-          <MessageSquare className="mt-0.5 size-3.5 shrink-0 text-kv-faint" aria-hidden />
-        )}
         <span className="min-w-0 flex-1">
           <span className="block truncate">{c.title}</span>
           {hit.snippet ? <span className="mt-0.5 line-clamp-2 block text-[11.5px] leading-4 text-kv-mut">{hit.snippet}</span> : null}

@@ -217,7 +217,7 @@ export function ProposalCard({
   const liveUrl = production?.siteUrl ?? target?.url ?? null;
 
   return (
-    <div className="my-4 overflow-hidden rounded-2xl border border-kv-ink bg-kv-card shadow-[3px_3px_0_var(--kv-shadow)]">
+    <div className="my-4 overflow-hidden rounded-2xl border border-kv-ink/12 bg-kv-card shadow-[var(--kv-lift)]">
       <div className="flex items-start gap-3 border-b border-kv-ink/10 px-4 py-3">
         {provider ? (
           <span className="relative mt-0.5 shrink-0">

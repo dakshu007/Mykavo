@@ -71,7 +71,7 @@ export function SelectionAsk({ onPick }: { onPick: (prompt: string) => void }) {
     <div
       role="toolbar"
       aria-label="Ask about the selected text"
-      className="ask-pop fixed z-[60] flex -translate-x-1/2 gap-0.5 rounded-xl border border-kv-ink bg-kv-solid p-1 shadow-[2px_2px_0_#FFD400]"
+      className="ask-pop fixed z-[60] flex -translate-x-1/2 gap-0.5 rounded-xl border border-kv-ink bg-kv-solid p-1 shadow-[var(--kv-lift)]"
       style={{ top: pick.top, left: pick.left }}
       // Keep the selection while a button is pressed.
       onMouseDown={(e) => e.preventDefault()}

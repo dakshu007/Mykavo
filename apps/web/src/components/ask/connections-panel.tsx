@@ -234,7 +234,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
         key={r.provider}
         aria-labelledby={headingId}
         className={`flex flex-col rounded-xl border bg-kv-card transition ${
-          expanded ? "border-kv-ink shadow-[3px_3px_0_var(--kv-shadow)] sm:col-span-2" : r.connection ? "border-[#12B76A]/45" : "border-kv-ink/12"
+          expanded ? "border-kv-ink shadow-[var(--kv-lift)] sm:col-span-2" : r.connection ? "border-[#12B76A]/45" : "border-kv-ink/12"
         } ${justConnected === r.provider ? "ask-pop" : ""}`}
       >
         <div className="flex items-start gap-3 p-4 pb-3">
@@ -454,7 +454,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="ask-pop flex max-h-[94svh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-kv-ink bg-kv-bg shadow-[4px_4px_0_var(--kv-shadow)] outline-none sm:max-h-[88svh] sm:rounded-2xl"
+        className="ask-pop flex max-h-[94svh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-kv-ink/12 bg-kv-bg shadow-[var(--kv-lift)] outline-none sm:max-h-[88svh] sm:rounded-2xl"
       >
         {/* Header: stays put while the list scrolls. */}
         <div className="shrink-0 border-b border-kv-ink/10 bg-kv-bg px-4 pb-3 pt-4 sm:px-5">
@@ -556,7 +556,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
               <button
                 type="button"
                 onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-kv-ink bg-kv-card px-3 py-1.5 font-semibold shadow-[2px_2px_0_var(--kv-shadow)]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-kv-ink/12 bg-kv-card px-3 py-1.5 font-semibold shadow-[var(--kv-lift)]"
               >
                 <RotateCcw className="size-3.5" aria-hidden /> Try again
               </button>
