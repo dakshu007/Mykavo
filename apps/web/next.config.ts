@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 import path from "node:path";
+import { ASK_HOST, ASK_ORIGIN, MAIN_ORIGIN } from "./src/lib/ask/host";
 import { securityHeaders } from "./src/lib/security-headers";
+
+const onAskHost: [{ type: "host"; value: string }] = [{ type: "host", value: ASK_HOST }];
 
 const nextConfig: NextConfig = {
   // Monorepo: trace files from the repo root so workspace packages and the
@@ -35,14 +38,14 @@ const nextConfig: NextConfig = {
       { source: "/homepage", destination: "/", permanent: true },
       { source: "/page", destination: "/", permanent: true },
       { source: "/products/coffee", destination: "/products", permanent: true },
-      // ask.mykavo.app is Ask Kavo's address. For now it lands on /ask on the
-      // main domain, where sign-in and the session already live. Temporary
-      // (307), so it can become a standalone host later without a stale
-      // permanent redirect cached in browsers.
+      // ask.mykavo.app is Ask Kavo and nothing else (rewrites below). Its own
+      // files and API stay; any other page belongs to mykavo.app. Temporary
+      // (307), so no browser remembers a redirect we may change.
+      { source: "/ask", has: onAskHost, destination: `${ASK_ORIGIN}/`, permanent: false },
       {
-        source: "/:path*",
-        has: [{ type: "host", value: "ask.mykavo.app" }],
-        destination: "https://mykavo.app/ask",
+        source: "/:path((?!api/|ask/|videos/|_next/|\\.netlify/|ask$|[^/]*\\.[a-z0-9]+$).+)",
+        has: onAskHost,
+        destination: `${MAIN_ORIGIN}/:path`,
         permanent: false,
       },
     ];
@@ -51,7 +54,10 @@ const nextConfig: NextConfig = {
   // beforeFiles, so /blog/<slug>.md never reaches the /blog/[slug] page.
   async rewrites() {
     return {
-      beforeFiles: [{ source: "/blog/:slug([a-z0-9-]+).md", destination: "/md/blog/:slug" }],
+      beforeFiles: [
+        { source: "/", has: onAskHost, destination: "/ask" },
+        { source: "/blog/:slug([a-z0-9-]+).md", destination: "/md/blog/:slug" },
+      ],
       afterFiles: [],
       fallback: [],
     };
@@ -65,8 +71,9 @@ const nextConfig: NextConfig = {
     // clickjacking protection while dev had CORS. See src/lib/security-headers.
     // Every path except /shopify, the embedded Shopify app, which the
     // Shopify admin must be able to frame. That route sends its own
-    // headers, with frame-ancestors limited to the store's admin.
-    const secure = [{ source: "/:path((?!shopify$).*)", headers: securityHeaders }];
+    // headers, with frame-ancestors limited to the store's admin. The same
+    // goes for /api/ask/history, which only ask.mykavo.app may frame.
+    const secure = [{ source: "/:path((?!shopify$|api/ask/history$).*)", headers: securityHeaders }];
     // Files that never change under the same name. Without this, browsers and
     // crawlers re-check them on every visit.
     const cached = ["/ask/:path*.svg", "/videos/:path*"].map((source) => ({

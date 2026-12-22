@@ -88,7 +88,7 @@ export function AskKavoPreview() {
             <span className="size-2.5 rounded-full bg-[#151515]/20" />
           </span>
           <span className="min-w-0 flex-1 truncate rounded-md bg-white px-2.5 py-1 text-center font-mono text-[11px] text-[#6B6B60]">
-            mykavo.app/ask
+            ask.mykavo.app
           </span>
           <span className="hidden items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6B6B60] sm:inline-flex">
             <span className="relative flex size-2">

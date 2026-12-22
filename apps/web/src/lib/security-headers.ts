@@ -14,6 +14,8 @@
  * self-hosted by next/font, screenshots are served through same-origin app
  * routes, and Dodo checkout is a top-level redirect rather than an embed.
  */
+/** ask.mykavo.app asks mykavo.app for the visitor's sign-in and saved chats (lib/ask/handoff-client.ts). */
+const MAIN_SITE = "https://mykavo.app";
 const GTM = "https://www.googletagmanager.com";
 const GA = "https://*.google-analytics.com";
 const GA_ANALYTICS = "https://*.analytics.google.com";
@@ -61,8 +63,8 @@ const CSP_DIRECTIVES = [
   // and google.com; both showed up in real violation reports. Signals'
   // regional google.<tld> audience pings stay blocked: they are ad
   // remarketing, not measurement.
-  `connect-src 'self' ${GA} ${GA_ANALYTICS} ${GA_APEX} ${GTM} ${CLARITY_COLLECT}`,
-  `frame-src 'self' ${DODO_CHECKOUT} ${YOUTUBE_EMBED}`,
+  `connect-src 'self' ${MAIN_SITE} ${GA} ${GA_ANALYTICS} ${GA_APEX} ${GTM} ${CLARITY_COLLECT}`,
+  `frame-src 'self' ${MAIN_SITE} ${DODO_CHECKOUT} ${YOUTUBE_EMBED}`,
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   // No <object>/<embed>/<applet> anywhere in this app.

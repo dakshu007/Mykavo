@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
 import {
   Download,
   Keyboard,
@@ -23,6 +22,7 @@ import { BrandTile } from "@/components/ask/brand-logos";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { useModKey } from "@/components/ask/ask-shortcuts";
+import { mainUrl } from "@/lib/ask/host";
 import type { LocalConversation } from "@/lib/ask/local-store";
 import { groupConversations, searchConversations, type SearchHit } from "@/lib/ask/ui-sidebar";
 
@@ -103,11 +103,11 @@ export function AskSidebar({
       data-lenis-prevent={open ? true : undefined}
     >
       <div className="flex items-center justify-between px-4 pb-2 pt-4">
-        <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight" prefetch={false}>
+        <a href={mainUrl("/")} className="flex items-center gap-2 font-semibold tracking-tight">
           <KavoMark size={32} />
           Ask Kavo
           <BetaPill />
-        </Link>
+        </a>
         <button type="button" className="rounded-md p-1.5 md:hidden" onClick={onClose} aria-label="Close conversations">
           <X className="size-5" aria-hidden />
         </button>
@@ -186,17 +186,16 @@ export function AskSidebar({
             <p className="font-semibold text-kv-ink">Your first audit is free.</p>
             <p className="mt-1">Sign up to ask Kavo about your site and keep your conversations.</p>
             <div className="mt-3 flex gap-2">
-              <Link
-                href="/signup?next=%2Fask"
-                prefetch={false}
+              <a
+                href={mainUrl("/signup?next=%2Fask")}
                 rel="nofollow"
                 className="rounded-lg bg-kv-solid px-3 py-1.5 font-semibold text-[#FFD400]"
               >
                 Start free
-              </Link>
-              <Link href="/login?next=%2Fask" prefetch={false} rel="nofollow" className="rounded-lg px-3 py-1.5 font-semibold text-kv-ink">
+              </a>
+              <a href={mainUrl("/login?next=%2Fask")} rel="nofollow" className="rounded-lg px-3 py-1.5 font-semibold text-kv-ink">
                 Log in
-              </Link>
+              </a>
             </div>
           </div>
         ) : null}
@@ -237,13 +236,12 @@ export function AskSidebar({
           </p>
         ) : null}
         {quota && quota.plan === "free" ? (
-          <Link
-            href="/pricing"
-            prefetch={false}
+          <a
+            href={mainUrl("/pricing")}
             className="mb-2 flex items-center justify-center rounded-lg bg-[#FFD400] px-3 py-2 text-[13px] font-semibold text-[#151515]"
           >
             Upgrade for more answers
-          </Link>
+          </a>
         ) : null}
         {signedIn ? (
           <button
@@ -262,9 +260,9 @@ export function AskSidebar({
           </button>
         ) : null}
         <div className="flex items-center justify-between gap-2">
-          <Link href="/dashboard" prefetch={false} className="flex items-center gap-1.5 hover:text-kv-ink">
+          <a href={mainUrl("/dashboard")} className="flex items-center gap-1.5 hover:text-kv-ink">
             <LayoutDashboard className="size-3.5" aria-hidden /> MyKavo dashboard
-          </Link>
+          </a>
           <button
             type="button"
             onClick={onTheme}

@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
 import { ArrowUp, Check, ChevronDown, CornerDownLeft, Lock, Mic, Pencil, Square, X, Zap } from "lucide-react";
+import { mainUrl } from "@/lib/ask/host";
 import { applySlashCommand, matchSlashCommands, type SlashCommand } from "@/lib/ask/ui-commands";
 import { ANSWER_STYLES, STYLE_LABELS, type AnswerStyle } from "@/lib/ask/answer-style";
 import { modelHint, planBadge } from "@/lib/ask/ui-models";
@@ -571,10 +571,9 @@ function ModelPicker({
                 {body}
               </button>
             ) : (
-              <Link
+              <a
                 key={m.id}
-                href="/pricing"
-                prefetch={false}
+                href={mainUrl("/pricing")}
                 role="menuitem"
                 data-item
                 tabIndex={-1}
@@ -582,20 +581,19 @@ function ModelPicker({
                 className="flex w-full items-start gap-2.5 rounded-lg px-3 py-2 text-left outline-none hover:bg-kv-side focus:bg-kv-side focus-visible:ring-2 focus-visible:ring-kv-ink"
               >
                 {body}
-              </Link>
+              </a>
             );
           })}
           {anyLocked ? (
             <p className="mx-1 mt-1 border-t border-kv-ink/10 px-2 pb-1 pt-2 text-[11.5px] text-kv-mut">
               Deeper models come with paid plans.{" "}
-              <Link
-                href="/pricing"
-                prefetch={false}
+              <a
+                href={mainUrl("/pricing")}
                 tabIndex={-1}
                 className="font-semibold text-kv-ink underline decoration-[#FFD400] decoration-2 underline-offset-2"
               >
                 Compare plans
-              </Link>
+              </a>
             </p>
           ) : null}
         </div>
