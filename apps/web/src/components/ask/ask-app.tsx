@@ -14,6 +14,7 @@ import { AskSidebar, type QuotaView } from "@/components/ask/ask-sidebar";
 import { mainUrl } from "@/lib/ask/host";
 import type { AnswerStyle } from "@/lib/ask/answer-style";
 import type { Briefing } from "@/lib/ask/briefing";
+import { allowedModels, ASK_MODELS, currentModelId, defaultModelFor } from "@/lib/ask/limits";
 import type { ProposalView } from "@/lib/ask/proposals";
 import {
   findConversation,
@@ -60,7 +61,7 @@ const WelcomeTour = dynamic(() => import("@/components/ask/ask-tour").then((m) =
  * Ask Kavo: the chat. A sidebar of past conversations, the thread, and one
  * composer. Answers stream in as Kavo writes them; while it inspects a site
  * the checks it runs appear as a live timeline. Long answers arrive over
- * several requests (functions stop at 60s): the stream ends with
+ * several requests (requests stop at 30s): the stream ends with
  * {type:"continue"} and this page asks for the rest straight away. Stop
  * (or Esc) aborts the request and keeps what was written so far.
  *
@@ -96,16 +97,8 @@ function toLocal(messages: ChatMessage[]): LocalMessage[] {
     );
 }
 
-/** Before the plan is known (signed out, or still loading): Haiku, the others shown locked. */
-const FALLBACK_MODELS: ModelInfo = {
-  all: [
-    { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest, fewest credits", minPlan: "free" },
-    { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "pro" },
-    { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest, most credits", minPlan: "pro" },
-  ],
-  allowed: ["claude-haiku-5-5"],
-  default: "claude-haiku-5-5",
-};
+/** Before the plan is known (signed out, or still loading): Kavo Swift, the others shown locked. */
+const FALLBACK_MODELS: ModelInfo = { all: [...ASK_MODELS], allowed: allowedModels("free"), default: defaultModelFor("free") };
 
 type StreamLine =
   | { type: "conversation"; id: string; title: string }
@@ -133,7 +126,7 @@ interface StreamEnd {
 }
 
 /** Requests one answer may take; each one is a short server call. */
-const MAX_CONTINUES = 14;
+const MAX_CONTINUES = 24;
 /** Dropped connections in a row before Kavo gives up and offers a retry. */
 const MAX_DROPS = 5;
 
@@ -711,7 +704,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       const local = storageKey.current ? findConversation(storageKey.current, id) : null;
       setConversationId(id);
       setMessages(local ? local.messages.map((m) => (m.role === "user" ? m : { ...m })) : []);
-      if (local?.model && models.allowed.includes(local.model)) setModel(local.model);
+      const kept = local?.model ? currentModelId(local.model) : null;
+      if (kept && models.allowed.includes(kept)) setModel(kept);
       window.history.replaceState(null, "", `${window.location.pathname}?c=${encodeURIComponent(id)}`);
       // An answer still being written (the tab was closed mid-answer) lives
       // only in the server's working copy: pick it up from there.

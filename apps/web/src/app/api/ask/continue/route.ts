@@ -1,15 +1,15 @@
 import { z } from "zod";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { logger } from "@/lib/logger";
-import { runRounds } from "@/lib/ask/agent";
+import { requestStart, runRounds } from "@/lib/ask/agent";
 import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
 
 /**
- * Picks up an answer where the last request stopped. Functions end at 60s,
+ * Picks up an answer where the last request stopped. Requests end at 30s,
  * so a long answer arrives over several requests; each run is stored, so
  * this simply carries on from the conversation as saved.
  */
-export const maxDuration = 60;
+export const maxDuration = 60; // The host really stops at 30s: see REQUEST_LIMIT_MS in lib/ask/agent.ts.
 
 const bodySchema = z.object({
   conversationId: z.string().trim().min(1).max(64),
@@ -20,6 +20,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const startedAt = requestStart();
   const viewer = await getAskViewer();
   if (!viewer) return jsonError("Please sign in to ask Kavo.", 401, "signin");
 
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
       model: conversation.model,
       emit,
       signal,
+      startedAt,
       // A step that keeps dropping is also worth thinking less about.
       slow: Math.max(input.slow ?? 0, Math.min(input.drops ?? 0, 3)),
     }),

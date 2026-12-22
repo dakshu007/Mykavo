@@ -1,5 +1,7 @@
 import { prisma, type Prisma } from "@mykavo/database";
 
+export { CARRY_ON } from "@/lib/ask/turns-text";
+
 /**
  * Keeps a server conversation valid for the next question.
  *
@@ -53,6 +55,27 @@ export function stoppedResults(ids: string[], content = "Stopped by the person b
     content,
     is_error: true as const,
   }));
+}
+
+/** Less than this is not worth keeping: the step is simply done again. */
+const MIN_KEPT = 160;
+
+/**
+ * How much of a half-written answer to keep: up to the last finished line
+ * outside a code block, so what follows joins on cleanly. 0 when there is too little to keep.
+ */
+export function keptLength(text: string): number {
+  let at = 0;
+  let safe = 0;
+  let fence: string | null = null;
+  for (const line of text.split("\n").slice(0, -1)) {
+    at += line.length + 1;
+    const mark = /^\s{0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (mark && !fence) fence = mark;
+    else if (mark && fence && mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+    if (!fence) safe = at;
+  }
+  return safe >= MIN_KEPT ? safe : 0;
 }
 
 async function lastRow(conversationId: string): Promise<Row | null> {

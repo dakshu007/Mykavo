@@ -123,7 +123,7 @@ const pricingFaqs = [
   },
   {
     q: "How do Ask Kavo's AI credits work?",
-    a: "Each answer uses credits for the AI work it really did, so a short answer costs less than a long investigation, and if you stop Kavo early you only use what ran up to then. A quick Haiku answer usually takes less than 1 credit. A deep Opus investigation can take 10 or more. You see what every answer used and what is left. Paid credits start again on the 1st of each month and are shared by your workspace.",
+    a: "Each answer uses credits for the AI work it really did, so a short answer costs less than a long investigation, and if you stop Kavo early you only use what ran up to then. A quick Kavo Swift answer usually takes less than 1 credit. A deep Kavo Max investigation can take 10 or more. You see what every answer used and what is left. Paid credits start again on the 1st of each month and are shared by your workspace.",
   },
   {
     q: "Is AI included?",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ASK_MODELS,
   allowedModels,
   canChooseModel,
   askCostMicroUsd,
@@ -7,11 +8,13 @@ import {
   resolveAskModel,
   askQuotaFor,
   conversationTitle,
+  currentModelId,
   dailyBudgetMicroUsd,
   earlierTranscript,
   MAX_HISTORY_CHARS,
   findSiteUrl,
   creditsLeft,
+  olderVersionOf,
   creditsLine,
   startOfUtcDay,
   startOfUtcMonth,
@@ -95,26 +98,26 @@ describe("conversation helpers", () => {
 describe("model choice", () => {
   it("lets Pro and Agency choose Haiku, Sonnet or Opus, defaulting to Opus", () => {
     for (const plan of ["pro", "agency"]) {
-      expect(allowedModels(plan)).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"]);
-      expect(defaultModelFor(plan)).toBe("claude-opus-5-5");
+      expect(allowedModels(plan)).toEqual(["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"]);
+      expect(defaultModelFor(plan)).toBe("claude-opus-5-6");
       expect(resolveAskModel(plan, "claude-haiku-5-5")).toBe("claude-haiku-5-5");
-      expect(resolveAskModel(plan, null)).toBe("claude-opus-5-5");
+      expect(resolveAskModel(plan, null)).toBe("claude-opus-5-6");
       expect(canChooseModel(plan)).toBe(true);
     }
   });
 
   it("gives Starter Haiku and Sonnet, defaulting to Sonnet, never Opus", () => {
-    expect(allowedModels("starter")).toEqual(["claude-haiku-5-5", "claude-sonnet-5-5"]);
-    expect(defaultModelFor("starter")).toBe("claude-sonnet-5-5");
+    expect(allowedModels("starter")).toEqual(["claude-haiku-5-5", "claude-sonnet-5-6"]);
+    expect(defaultModelFor("starter")).toBe("claude-sonnet-5-6");
     expect(resolveAskModel("starter", "claude-haiku-5-5")).toBe("claude-haiku-5-5");
-    expect(resolveAskModel("starter", "claude-opus-5-5")).toBe("claude-sonnet-5-5");
+    expect(resolveAskModel("starter", "claude-opus-5-6")).toBe("claude-sonnet-5-6");
   });
 
   it("locks Free (and unknown plans) to Haiku, whatever they ask for", () => {
     for (const plan of ["free", "unknown"]) {
       expect(allowedModels(plan)).toEqual(["claude-haiku-5-5"]);
-      expect(resolveAskModel(plan, "claude-opus-5-5")).toBe("claude-haiku-5-5");
-      expect(resolveAskModel(plan, "claude-sonnet-5-5")).toBe("claude-haiku-5-5");
+      expect(resolveAskModel(plan, "claude-opus-5-6")).toBe("claude-haiku-5-5");
+      expect(resolveAskModel(plan, "claude-sonnet-5-6")).toBe("claude-haiku-5-5");
       expect(resolveAskModel(plan, undefined)).toBe("claude-haiku-5-5");
       expect(canChooseModel(plan)).toBe(false);
     }
@@ -125,8 +128,26 @@ describe("model choice", () => {
     expect(askCostMicroUsd("claude-haiku-5-5", { inputTokens: 120_000, outputTokens: 1_000 })).toBe(62_500);
   });
 
+  it("shows Kavo's own model names", () => {
+    expect(ASK_MODELS.map((m) => m.name)).toEqual(["Kavo Swift", "Kavo Pro", "Kavo Max"]);
+  });
+
+  it("moves conversations and apps that name an older version to the current one", () => {
+    expect(resolveAskModel("pro", "claude-sonnet-5-5")).toBe("claude-sonnet-5-6");
+    expect(resolveAskModel("pro", "claude-opus-5-5")).toBe("claude-opus-5-6");
+    expect(resolveAskModel("free", "claude-opus-5-5")).toBe("claude-haiku-5-5");
+    expect(currentModelId("claude-haiku-5-5")).toBe("claude-haiku-5-5");
+    expect(olderVersionOf("claude-opus-5-6")).toBe("claude-opus-5-5");
+    expect(olderVersionOf("claude-haiku-5-5")).toBeNull();
+  });
+
+  it("prices every offered model by its own rate", () => {
+    expect(askCostMicroUsd("claude-opus-5-6", { inputTokens: 1_000, outputTokens: 500, cacheReadTokens: 10_000 })).toBe(16_000);
+    expect(askCostMicroUsd("claude-sonnet-5-6", { inputTokens: 1_000, outputTokens: 500 })).toBe(7_000);
+  });
+
   it("ignores a model that isn't offered", () => {
-    expect(resolveAskModel("pro", "claude-fable-5-2")).toBe("claude-opus-5-5");
+    expect(resolveAskModel("pro", "claude-fable-5-2")).toBe("claude-opus-5-6");
   });
 });
 

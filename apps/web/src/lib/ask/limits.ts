@@ -13,22 +13,42 @@
 export const ASK_FEATURE = "ask_kavo";
 
 /**
- * The models Ask Kavo offers, fastest first. Each plan unlocks a set:
- * Free has Haiku; Pro and Agency add Sonnet and Opus. Starter is off sale but
- * keeps what it had, in case a stored plan ever names it.
+ * The models Ask Kavo offers, fastest first, under Kavo's own names: Swift is
+ * Claude Haiku, Pro is Claude Sonnet and Max is Claude Opus. Each plan unlocks
+ * a set: Free has Swift; Pro and Agency add the other two. Starter is off sale
+ * but keeps what it had, in case a stored plan ever names it.
  * `minPlan` is the cheapest plan that unlocks the model (shown on locked
  * models in the picker).
  */
 export const ASK_MODELS = [
-  { id: "claude-haiku-5-5", name: "Haiku 5.5", blurb: "Quickest, fewest credits", minPlan: "free" },
-  { id: "claude-sonnet-5-5", name: "Sonnet 5.5", blurb: "Fast and sharp", minPlan: "pro" },
-  { id: "claude-opus-5-5", name: "Opus 5.5", blurb: "Deepest, most credits", minPlan: "pro" },
+  { id: "claude-haiku-5-5", name: "Kavo Swift", blurb: "Quick answers, fewest credits", minPlan: "free" },
+  { id: "claude-sonnet-5-6", name: "Kavo Pro", blurb: "Fast and sharp, every day", minPlan: "pro" },
+  { id: "claude-opus-5-6", name: "Kavo Max", blurb: "Deepest thinking, most credits", minPlan: "pro" },
 ] as const;
 
 export type AskModelId = (typeof ASK_MODELS)[number]["id"];
 
 /** The model priced when one is unknown (the dearest), and Pro/Agency's default. */
-export const DEFAULT_ASK_MODEL: AskModelId = "claude-opus-5-5";
+export const DEFAULT_ASK_MODEL: AskModelId = "claude-opus-5-6";
+
+/**
+ * Each model's older version. Conversations and apps that still name the old
+ * one get the new one (currentModelId), and an account that cannot use the
+ * new one yet falls back to the old one instead of failing.
+ */
+const OLDER_VERSION: Partial<Record<AskModelId, string>> = {
+  "claude-sonnet-5-6": "claude-sonnet-5-5",
+  "claude-opus-5-6": "claude-opus-5-5",
+};
+
+export function olderVersionOf(model: string): string | null {
+  return OLDER_VERSION[model as AskModelId] ?? null;
+}
+
+/** The current id for a model named by an older conversation or app. */
+export function currentModelId(model: string): string {
+  return Object.entries(OLDER_VERSION).find(([, old]) => old === model)?.[0] ?? model;
+}
 
 /** Models with no server-side refusal fallback (the request must not ask for one). */
 export const NO_FALLBACK_MODELS: ReadonlySet<string> = new Set(["claude-haiku-5-5"]);
@@ -43,15 +63,15 @@ export function allowedModels(planId: string): AskModelId[] {
   switch (planId) {
     case "pro":
     case "agency":
-      return ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
+      return ["claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6"];
     case "starter":
-      return ["claude-haiku-5-5", "claude-sonnet-5-5"];
+      return ["claude-haiku-5-5", "claude-sonnet-5-6"];
     default:
       return ["claude-haiku-5-5"];
   }
 }
 
-/** A plan's starting model: its best one. Opus for Pro and Agency, Sonnet for Starter, Haiku for Free. */
+/** A plan's starting model: its best one. Max for Pro and Agency, Pro for Starter, Swift for Free. */
 export function defaultModelFor(planId: string): AskModelId {
   const allowed = allowedModels(planId);
   return allowed[allowed.length - 1]!;
@@ -64,7 +84,8 @@ export function defaultModelFor(planId: string): AskModelId {
  */
 export function resolveAskModel(planId: string, requested: string | null | undefined): AskModelId {
   const allowed = allowedModels(planId);
-  return requested && (allowed as string[]).includes(requested) ? (requested as AskModelId) : defaultModelFor(planId);
+  const wanted = requested ? currentModelId(requested) : null;
+  return allowed.find((m) => m === wanted) ?? defaultModelFor(planId);
 }
 
 /** USD per day across every user when ASK_KAVO_DAILY_BUDGET_USD is unset. */
@@ -131,9 +152,18 @@ export function canUseFixes(planId: string): boolean {
  */
 export const THINKING = { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } } as const;
 
-/** Beta headers for a model: always the setting above; a refusal fallback where the model has one. */
-export function askBetas(model: string): string[] {
-  return ["thinking-binding-controls-2026-08-01", ...(NO_FALLBACK_MODELS.has(model) ? [] : ["server-side-fallback-2026-07-01"])];
+/** Models that send short progress notes between checks when asked to. */
+export function sendsNotes(model: string): boolean {
+  return !NO_FALLBACK_MODELS.has(model);
+}
+
+/** Beta headers for a model: always the setting above; a refusal fallback and progress notes where the model has them. */
+export function askBetas(model: string, notes = false): string[] {
+  return [
+    "thinking-binding-controls-2026-08-01",
+    ...(NO_FALLBACK_MODELS.has(model) ? [] : ["server-side-fallback-2026-07-01"]),
+    ...(notes ? ["thinking-display-updates-2026-08-18"] : []),
+  ];
 }
 
 /** Start of the UTC day, the window the budget counts in. */
@@ -156,6 +186,8 @@ interface ModelPrice {
 
 /** USD per million tokens, which is exactly micro-USD per token. */
 const PRICES: Record<string, ModelPrice> = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheRead: 0.01 },
