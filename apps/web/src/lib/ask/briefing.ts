@@ -16,11 +16,12 @@ export interface BriefingSite {
   /** Unreviewed changes of medium severity or higher. */
   open: number;
   lastScanAt: string | null;
+  /** The most severe of those changes, the newest one when several tie. */
+  top?: BriefingChange;
 }
 
-export interface BriefingItem {
+export interface BriefingChange {
   id: string;
-  host: string;
   title: string;
   severity: ChangeSeverity;
   detectedAt: string;
@@ -31,7 +32,6 @@ export interface Briefing {
   /** All monitored websites; `sites` lists the ones that need attention first, at most MAX_SITES. */
   totalSites: number;
   needAttention: number;
-  items: BriefingItem[];
   /** Searches worth winning, or the offer to connect Search Console. Absent when there is nothing to say. */
   keywords?: KeywordTeaser;
 }
@@ -54,10 +54,11 @@ export function buildBriefing(input: {
   websites: { id: string; url: string; status: WebsiteStatus; lastScanAt: Date | null }[];
   openChanges: { websiteId: string; severity: ChangeSeverity; count: number }[];
   downWebsiteIds: string[];
+  /** At most one per website: its most severe open change. */
   topChanges: { id: string; websiteId: string; title: string; severity: ChangeSeverity; detectedAt: Date }[];
 }): Briefing {
   const down = new Set(input.downWebsiteIds);
-  const hosts = new Map(input.websites.map((w) => [w.id, hostOf(w.url)]));
+  const tops = new Map(input.topChanges.map((c) => [c.websiteId, c]));
   const sites = input.websites.map((w): BriefingSite => {
     const mine = input.openChanges.filter((c) => c.websiteId === w.id);
     const open = mine.reduce((n, c) => n + c.count, 0);
@@ -73,16 +74,20 @@ export function buildBriefing(input: {
               : w.lastScanAt
                 ? "ok"
                 : "waiting";
-    return { id: w.id, host: hostOf(w.url), state, open, lastScanAt: w.lastScanAt?.toISOString() ?? null };
+    const top = open > 0 && state !== "paused" ? tops.get(w.id) : undefined;
+    return {
+      id: w.id,
+      host: hostOf(w.url),
+      state,
+      open,
+      lastScanAt: w.lastScanAt?.toISOString() ?? null,
+      ...(top ? { top: { id: top.id, title: top.title, severity: top.severity, detectedAt: top.detectedAt.toISOString() } } : {}),
+    };
   });
   sites.sort((a, b) => URGENCY[a.state] - URGENCY[b.state] || b.open - a.open || a.host.localeCompare(b.host));
   return {
     sites: sites.slice(0, MAX_SITES),
     totalSites: sites.length,
     needAttention: sites.filter((s) => URGENCY[s.state] <= URGENCY.attention).length,
-    items: input.topChanges.flatMap((c) => {
-      const host = hosts.get(c.websiteId);
-      return host ? [{ id: c.id, host, title: c.title, severity: c.severity, detectedAt: c.detectedAt.toISOString() }] : [];
-    }),
   };
 }

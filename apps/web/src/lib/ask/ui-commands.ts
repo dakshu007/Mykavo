@@ -216,6 +216,7 @@ export function matchSlashCommands(input: string, commands: readonly SlashComman
 
 /** The text a command puts in the composer. Prompts ending in a space take the site. */
 export function applySlashCommand(command: SlashCommand, site?: string | null): string {
-  if (!command.prompt.endsWith(" ")) return command.prompt;
+  // Adding a website is about a new one, never the site already picked.
+  if (!command.prompt.endsWith(" ") || command.id === "add-site") return command.prompt;
   return site ? `${command.prompt}${site}` : command.prompt;
 }
