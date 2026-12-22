@@ -83,6 +83,10 @@ adb wait-for-device
 adb shell settings put global window_animation_scale 1 || true
 adb shell settings put global transition_animation_scale 1 || true
 adb shell settings put global animator_duration_scale 1 || true
+# A slow emulator freezes its own launcher now and then, and the system's
+# "isn't responding" dialog then covers the app. Dialogs only: crashes and
+# ANRs of the app are still found in logcat below.
+adb shell settings put global hide_error_dialogs 1 || true
 adb logcat -G 16M >/dev/null 2>&1 || true
 adb logcat -b all -c || true
 adb logcat -b all -v threadtime > "$OUT/logcat-full.txt" 2>&1 &
@@ -185,6 +189,13 @@ adb shell input swipe $(( WIDTH * 2 / 10 )) "$MID" $(( WIDTH * 8 / 10 )) "$MID" 
 adb shell input tap "$HX" "$BAR_Y"; sleep 1.5
 adb shell input swipe $(( WIDTH / 2 )) $(( HEIGHT * 7 / 10 )) $(( WIDTH / 2 )) $(( HEIGHT * 3 / 10 )) 300; sleep 1
 adb shell input swipe $(( WIDTH / 2 )) $(( HEIGHT * 3 / 10 )) $(( WIDTH / 2 )) $(( HEIGHT * 7 / 10 )) 300; sleep 1
+# A swipe that lands on Ask can end on a starter there, which opens the
+# keyboard and so hides the bar. Close it and go home, as the flows expect.
+if adb shell dumpsys input_method | grep -q "mInputShown=true"; then
+  note "page swipes opened the keyboard; closing it"
+  adb shell input keyevent KEYCODE_BACK; sleep 1.5
+  adb shell input tap "$HX" "$BAR_Y"; sleep 1.5
+fi
 check_alive "page swipes" yes
 echo "::endgroup::"
 
