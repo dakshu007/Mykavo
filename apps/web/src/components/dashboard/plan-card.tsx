@@ -79,7 +79,8 @@ export async function OfferBar({ campaign }: { campaign: Promise<Campaign | null
       value={live.id}
       days={40}
       label="Close this offer"
-      buttonClassName="right-2 top-[20px] -translate-y-1/2 text-[#9C9E93] hover:bg-white/10 hover:text-white"
+      // Centred in the bar, which is taller at Christmas.
+      buttonClassName={`right-2 ${live.theme === "christmas" ? "top-[26px]" : "top-[20px]"} -translate-y-1/2 text-[#9C9E93] hover:bg-white/10 hover:text-white`}
     >
       <PromoBar campaign={live} variant="inline" href="/dashboard/billing" placement="dashboard_bar" closable />
     </Dismissible>

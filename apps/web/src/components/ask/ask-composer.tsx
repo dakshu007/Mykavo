@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowUp, Check, ChevronDown, CornerDownLeft, Globe, Mic, Pencil, Plug, Plus, RotateCcw, Square, X, Zap } from "lucide-react";
+import { KavoPal } from "@/components/mascot/kavo-pal";
+import { Snowman } from "@/components/mascot/christmas";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { mainUrl } from "@/lib/ask/host";
 import { applySlashCommand, matchSlashCommands, type SlashCommand } from "@/lib/ask/ui-commands";
@@ -217,6 +219,7 @@ export function Composer({
           </button>
         </div>
       ) : null}
+      {!menuOpen || big ? <Company busy={busy} /> : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -324,6 +327,27 @@ export function Composer({
         )}
         <ModelPicker models={models} model={model} onModel={onModel} style={style} onStyle={onStyle} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * Kavo's character keeps you company on the edge of the box, with a snowman
+ * beside it at Christmas. Tap it and it hops.
+ */
+function Company({ busy }: { busy: boolean }) {
+  const [christmas, setChristmas] = useState(false);
+  const [hops, setHops] = useState(0);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setChristmas(document.documentElement.dataset.season === "christmas"), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <div aria-hidden className="pointer-events-none flex h-[30px] items-end justify-end gap-0.5 pr-7">
+      {christmas ? <Snowman scale={2} outlined className="-mb-[2px]" /> : null}
+      <span key={hops} onClick={() => setHops((n) => n + 1)} className={`pointer-events-auto cursor-pointer ${hops ? "pal-hop" : ""}`}>
+        <KavoPal scale={2} hat={christmas} outlined busy={busy} className="-mb-[2px]" />
+      </span>
     </div>
   );
 }
