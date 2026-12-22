@@ -201,7 +201,7 @@ describe("start_site_audit", () => {
     const r = await runAskTool("start_site_audit", { website: "acme.com" }, asker);
     expect(start).toHaveBeenCalledWith({ workspaceId: "ws_1", websiteId: "site_a" });
     expect(member).toHaveBeenCalledWith(expect.objectContaining({ where: { workspaceId: "ws_1", userId: "u1" } }));
-    expect(JSON.parse(r.content)).toMatchObject({ started: true, note: expect.stringContaining("Do not wait") });
+    expect(JSON.parse(r.content)).toMatchObject({ started: true, note: expect.stringContaining("check_progress") });
     expect(toolActivityLabel("start_site_audit", {})).toBe("Starting a new site audit");
   });
   it("refuses read-only members, strangers and other workspaces' sites", async () => {

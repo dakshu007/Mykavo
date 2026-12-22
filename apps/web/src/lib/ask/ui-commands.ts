@@ -36,6 +36,13 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     prompt: "Audit this site and tell me what to fix first, most important first, with the evidence for each issue: ",
   },
   {
+    id: "add-site",
+    group: "audit",
+    label: "Add a website",
+    description: "Start monitoring it, run the first scan and sum it up",
+    prompt: "Add this website to my MyKavo plan, run the first scan and tell me what you see: ",
+  },
+  {
     id: "robots",
     group: "audit",
     label: "Can Google crawl it?",

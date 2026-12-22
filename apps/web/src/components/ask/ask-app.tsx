@@ -447,7 +447,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               tail = 0;
               patchLast((m) => {
                 const checks =
-                  /^(Auditing|Reading|Following|Looking up|Checking|Searching)/.test(line.text) && !m.checks.includes(line.text)
+                  /^(Auditing|Reading|Following|Looking up|Checking|Searching|Adding|Starting)/.test(line.text) && !m.checks.includes(line.text)
                     ? [...m.checks, line.text]
                     : m.checks;
                 return { ...m, status: line.text, checks };
