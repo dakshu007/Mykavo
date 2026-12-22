@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { abilityOf, connectedSummary, filterConnections, PROVIDER_ABILITIES } from "./ui-connections";
+import { PROVIDERS } from "./providers";
 import { planBadge } from "./ui-models";
 import { monitorHref } from "./ui-sites";
 import { parseHiddenSites } from "./ui-prefs";
@@ -14,7 +15,7 @@ const groups: Record<string, string> = { netlify: "Hosting", vercel: "Hosting", 
 
 describe("connections helpers", () => {
   it("describes every service the server offers", () => {
-    for (const p of ["netlify", "vercel", "render", "cloudflare", "github", "gitlab", "wordpress", "shopify", "webflow", "search-console"]) {
+    for (const p of [...PROVIDERS, "search-console"]) {
       expect(abilityOf(p)?.reads).toBeTruthy();
     }
     expect(abilityOf("unknown")).toBeNull();

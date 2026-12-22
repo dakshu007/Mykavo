@@ -14,10 +14,11 @@ import { SeoPlanExample } from "@/components/landing/kavo/seo-plan-example";
 import { XrayLens } from "@/components/landing/kavo/xray-lens";
 import { TrackedLink } from "@/components/landing/tracked-link";
 import { fontDisplay, fontSans } from "@/components/landing/style";
-import type { BRANDS } from "@/components/ask/brand-logos";
+import { BrandTile, type BRANDS } from "@/components/ask/brand-logos";
 import { LiteYouTube } from "@/components/video/lite-youtube";
 import { TrackOnView } from "@/components/track-on-view";
 import { withSocial } from "@/lib/social-metadata";
+import { MORE_PROVIDERS, label } from "@/lib/ask/providers";
 import { ASK_MODELS, creditsLine } from "@/lib/ask/limits";
 import { getPlan, type PlanId } from "@/config/plans";
 import { ANDROID_MIN_VERSION } from "@/config/android-app";
@@ -70,6 +71,9 @@ const CONNECTIONS: { id: keyof typeof BRANDS; does: string }[] = [
   { id: "shopify", does: "Theme code, pages, redirects and storefront status" },
   { id: "webflow", does: "Page SEO, publishing and unpublished changes" },
 ];
+
+/** Connected the same way, read only: shown as a row of logos under the dial. */
+const ALSO_READS = MORE_PROVIDERS.map((id) => ({ id, name: label(id) }));
 
 const CHECKS: { title: string; desc: string }[] = [
   { title: "Your Site Audit", desc: `Every issue from MyKavo's ${AUDIT_CHECK_COUNT}-check crawl, most important first.` },
@@ -128,6 +132,10 @@ const FAQS = [
   {
     q: "Does Kavo change WordPress, Shopify or Webflow content for me?",
     a: "No. For titles, meta descriptions, redirects, plugins, theme code and page SEO on those platforms, Kavo reads what is there and gives you the exact steps: the admin screen, the setting and the value, with code where it helps.",
+  },
+  {
+    q: "Which services can I connect?",
+    a: `Hosting: Netlify, Vercel, Render, AWS, DigitalOcean, Railway, Fly.io and Heroku. DNS and CDN: Cloudflare, Bunny.net and Fastly. Code and builds: GitHub with GitHub Actions, and GitLab with its CI/CD pipelines. Sites and stores: WordPress, WooCommerce, Shopify, Webflow, Wix, Squarespace, Ghost and HubSpot. Google Search Console connects too. You only connect what you use, and each one has a short guide for making a key with the least access it needs.`,
   },
   {
     q: "Where are my conversations stored?",
@@ -191,7 +199,7 @@ const appJsonLd = {
         "Reads the MyKavo Site Audit and works through issues most important first",
         "Live page audits: SEO tags, indexing, robots.txt, redirects, tracking, scripts and links",
         "Search Console traffic drop analysis against detected changes",
-        "Connects to GitHub, GitLab, Netlify, Vercel, Render, Cloudflare, WordPress, Shopify and Webflow",
+        `Connects to GitHub, GitLab, Netlify, Vercel, Render, Cloudflare, WordPress, Shopify, Webflow, ${ALSO_READS.map((s) => s.name).join(", ")}`,
         "Fixes proposed as pull or merge requests that merge only after approval and passing checks",
         "Watches the production deploy, with one-click rollback on Netlify and Vercel",
       ].join(", "),
@@ -328,6 +336,21 @@ export default function AskKavoLandingPage() {
           />
           <div className="mt-14 lg:mt-20">
             <ToolDial tools={CONNECTIONS} />
+          </div>
+          <div className="mt-14 border-t border-[#151515]/12 pt-8 lg:mt-20">
+            <h3 className={`${fontDisplay} text-[21px] leading-7`}>And {ALSO_READS.length} more, read only.</h3>
+            <p className="mt-2 max-w-2xl text-[15.5px] leading-7 text-[#5B5B52]">
+              Kavo looks for the cause in these too, and never changes anything in them. It never asks for your orders,
+              customers or contacts.
+            </p>
+            <ul className="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-4">
+              {ALSO_READS.map((s) => (
+                <li key={s.id} className="flex items-center gap-3 text-[15px] font-medium">
+                  <BrandTile provider={s.id} size={38} />
+                  {s.name}
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 

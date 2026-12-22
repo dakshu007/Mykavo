@@ -435,7 +435,7 @@ export function ConnectionsPanel({
                     id={id}
                     name={f.name}
                     type={f.secret ? "password" : "text"}
-                    inputMode={f.name === "site" ? "url" : undefined}
+                    inputMode={f.name === "site" && r.provider !== "aws" ? "url" : undefined}
                     autoComplete="off"
                     autoCapitalize="off"
                     autoCorrect="off"

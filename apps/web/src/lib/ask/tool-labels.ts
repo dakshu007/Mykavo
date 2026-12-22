@@ -28,6 +28,23 @@ const WEBFLOW_LABELS: Record<string, string> = {
   pages: "Reading your Webflow pages",
 };
 
+const SERVICE_LABELS: Record<string, string> = {
+  aws: "Reading AWS",
+  digitalocean: "Reading DigitalOcean",
+  railway: "Reading Railway deploys",
+  fly: "Reading Fly.io apps",
+  heroku: "Reading Heroku releases",
+  bunny: "Reading Bunny.net",
+  fastly: "Reading Fastly",
+  woocommerce: "Reading your WooCommerce store",
+  wix: "Reading your Wix site",
+  squarespace: "Reading your Squarespace site",
+  ghost: "Reading your Ghost site",
+  hubspot: "Reading your HubSpot pages",
+  github_actions: "Reading GitHub Actions runs",
+  gitlab_ci: "Reading GitLab pipelines",
+};
+
 /** What the chat shows while a tool runs, e.g. "Auditing example.com/pricing". */
 export function toolActivityLabel(name: string, input: unknown): string {
   const url = typeof (input as { url?: unknown })?.url === "string" ? (input as { url: string }).url : "";
@@ -92,6 +109,10 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return WEBFLOW_LABELS[what] ?? "Reading your Webflow site";
     case "render_service":
       return what === "services" ? "Looking up your Render services" : "Reading Render deploys";
+    case "connected_service": {
+      const service = typeof (input as { service?: unknown } | null)?.service === "string" ? (input as { service: string }).service : "";
+      return SERVICE_LABELS[service] ?? "Reading a connected service";
+    }
     case "check_deploy_readiness":
       return "Checking if the repo can deploy safely";
     case "propose_pull_request":

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { MORE_FIELDS, MORE_HELP } from "@/lib/ask/more-help";
 import { SiteTransportError, assertHttpsUrl, pinnedSiteFetch } from "@/lib/ask/site-transport";
 
 /**
@@ -6,11 +7,34 @@ import { SiteTransportError, assertHttpsUrl, pinnedSiteFetch } from "@/lib/ask/s
  * customer's own credentials:
  *   Hosting: Netlify, Vercel, Render. DNS and CDN: Cloudflare.
  *   Code: GitHub, GitLab (gitlab.com). Site builders: WordPress, Shopify, Webflow.
- * Fixed API hosts for every service except two: a WordPress site and a
- * Shopify store live on the customer's own host, so those calls go through
- * the SSRF-pinned transport (site-transport.ts). Every call has a timeout,
- * and errors never include a token, password or secret.
+ *   Read-only, in more-services.ts: AWS, DigitalOcean, Railway, Fly.io,
+ *   Heroku, Bunny.net, Fastly, WooCommerce, Wix, Squarespace, Ghost, HubSpot.
+ * Fixed API hosts for every service except the ones that live on the
+ * customer's own host (WordPress, WooCommerce, Ghost, Shopify), so those
+ * calls go through the SSRF-pinned transport (site-transport.ts). Every call
+ * has a timeout, and errors never include a token, password or secret.
  */
+
+/** Services Kavo only reads, all through the one connected_service tool (more-services.ts). */
+export const MORE_PROVIDERS = [
+  "aws",
+  "digitalocean",
+  "railway",
+  "fly",
+  "heroku",
+  "bunny",
+  "fastly",
+  "woocommerce",
+  "wix",
+  "squarespace",
+  "ghost",
+  "hubspot",
+] as const;
+export type MoreProvider = (typeof MORE_PROVIDERS)[number];
+
+export function isMoreProvider(v: unknown): v is MoreProvider {
+  return typeof v === "string" && (MORE_PROVIDERS as readonly string[]).includes(v);
+}
 
 export type Provider =
   | "cloudflare"
@@ -21,7 +45,8 @@ export type Provider =
   | "shopify"
   | "wordpress"
   | "webflow"
-  | "render";
+  | "render"
+  | MoreProvider;
 
 export const PROVIDERS: Provider[] = [
   "netlify",
@@ -33,6 +58,7 @@ export const PROVIDERS: Provider[] = [
   "wordpress",
   "shopify",
   "webflow",
+  ...MORE_PROVIDERS,
 ];
 
 export function isProvider(v: unknown): v is Provider {
@@ -40,7 +66,7 @@ export function isProvider(v: unknown): v is Provider {
 }
 
 /** Services reached on a fixed API host. */
-export type FixedProvider = Exclude<Provider, "shopify" | "wordpress">;
+export type FixedProvider = Exclude<Provider, "shopify" | "wordpress" | MoreProvider>;
 /** Services reached on the customer's own host. */
 export type SiteProvider = Extract<Provider, "shopify" | "wordpress">;
 
@@ -63,6 +89,7 @@ export const SHOPIFY_STORE_PATTERN = /^[a-z0-9][a-z0-9-]*\.myshopify\.com$/;
  * (access token, API key, Application Password, or a Shopify client secret).
  * `site` is a WordPress site or Shopify store address, `user` a WordPress
  * username or Shopify client ID, `team` the Vercel team the token works in.
+ * What the others put in `site` and `user` is said in more-help.ts.
  */
 export interface Credential {
   token: string;
@@ -133,6 +160,18 @@ const LABELS: Record<Provider, string> = {
   wordpress: "WordPress",
   webflow: "Webflow",
   render: "Render",
+  aws: "AWS",
+  digitalocean: "DigitalOcean",
+  railway: "Railway",
+  fly: "Fly.io",
+  heroku: "Heroku",
+  bunny: "Bunny.net",
+  fastly: "Fastly",
+  woocommerce: "WooCommerce",
+  wix: "Wix",
+  squarespace: "Squarespace",
+  ghost: "Ghost",
+  hubspot: "HubSpot",
 };
 
 export function label(provider: Provider): string {
@@ -168,7 +207,13 @@ export function errorDetail(body: unknown): string {
   return first(o.message) || first(o.errors) || first(o.error_description) || first(o.error) || first(o.msg) || "";
 }
 
-async function readResponse<T>(provider: Provider, res: Response, secrets: string[]): Promise<T> {
+/** The message in an XML error body (AWS), or "". */
+function xmlErrorDetail(text: string): string {
+  return /<Message>([^<]{1,500})<\/Message>/.exec(text)?.[1] ?? "";
+}
+
+/** The body of a good answer as text; a redirect or an error becomes a ProviderError. */
+async function readText(provider: Provider, res: Response, secrets: string[]): Promise<string> {
   if (res.status >= 300 && res.status < 400) {
     let where = "";
     try {
@@ -190,7 +235,7 @@ async function readResponse<T>(provider: Provider, res: Response, secrets: strin
       try {
         detail = errorDetail(JSON.parse(text));
       } catch {
-        detail = "";
+        detail = xmlErrorDetail(text);
       }
     } catch {
       // no body
@@ -208,8 +253,11 @@ async function readResponse<T>(provider: Provider, res: Response, secrets: strin
     const clean = scrub(detail, secrets).replace(/\s+/g, " ").trim().slice(0, 200);
     throw new ProviderError(provider, res.status, clean ? `${reason} ${clean}` : reason);
   }
-  if (res.status === 204) return undefined as T;
-  const text = await res.text();
+  return res.status === 204 ? "" : await res.text();
+}
+
+async function readResponse<T>(provider: Provider, res: Response, secrets: string[]): Promise<T> {
+  const text = await readText(provider, res, secrets);
   if (!text.trim()) return undefined as T;
   try {
     return JSON.parse(text) as T;
@@ -252,6 +300,47 @@ export async function providerFetch<T>(
   return readResponse<T>(provider, res, [token]);
 }
 
+export interface ServiceRequest {
+  method?: string;
+  headers: Record<string, string>;
+  body?: string;
+  /** Every secret in this request, so none can come back in an error. */
+  secrets: string[];
+  /** true when the host is the customer's own: the call is pinned to a checked public address. */
+  hosted?: boolean;
+  fetchImpl?: FetchLike;
+}
+
+/** One call to a service in more-services.ts, returned as text. The caller builds the URL and headers. */
+export async function serviceText(provider: Provider, url: string, req: ServiceRequest): Promise<string> {
+  const init = { method: req.method ?? "GET", headers: { "user-agent": "MyKavo-AskKavo", accept: "application/json", ...req.headers }, body: req.body };
+  if (req.hosted) return readText(provider, await siteTransport(provider, url, init, req.fetchImpl), req.secrets);
+  const doFetch: FetchLike = req.fetchImpl ?? ((u, i) => fetch(u, i));
+  let res: Response;
+  try {
+    // A key must never follow a redirect to another host.
+    res = await doFetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  } catch {
+    throw new ProviderError(provider, 0, `${label(provider)} could not be reached.`);
+  }
+  return readText(provider, res, req.secrets);
+}
+
+export async function serviceJson<T>(provider: Provider, url: string, req: ServiceRequest): Promise<T> {
+  const text = await serviceText(provider, url, req);
+  try {
+    return JSON.parse(text) as T;
+  } catch {
+    throw new ProviderError(
+      provider,
+      200,
+      req.hosted
+        ? `The site did not answer like ${label(provider)}. Check the address, and that a security plugin or firewall is not blocking the API.`
+        : `${label(provider)} sent a response Kavo could not read.`,
+    );
+  }
+}
+
 /** Adds Vercel's team scope to a path when the token works in a team. */
 export function vercelPath(path: string, team?: string): string {
   if (!team) return path;
@@ -269,11 +358,11 @@ const HOSTNAME = /^(?=.{3,253}$)[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9
  * anything after it dropped. Throws ProviderError with a friendly message.
  * Whether the host resolves to a public address is checked on every call.
  */
-export function normalizeWordPressSite(raw: string): string {
-  const fail = (m: string) => new ProviderError("wordpress", 400, m);
+export function normalizeWordPressSite(raw: string, provider: Provider = "wordpress"): string {
+  const fail = (m: string) => new ProviderError(provider, 400, m);
   const input = raw.trim();
   if (!input) throw fail("Enter the site's address, e.g. https://example.com.");
-  if (/^http:\/\//i.test(input)) throw fail("The site must use https. Application Passwords only work over https.");
+  if (/^http:\/\//i.test(input)) throw fail(`The site must use https.${provider === "wordpress" ? " Application Passwords only work over https." : ""}`);
   let url: URL;
   try {
     url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(input) ? input : `https://${input}`);
@@ -287,7 +376,7 @@ export function normalizeWordPressSite(raw: string): string {
   if (IPV4_LITERAL.test(host) || host.startsWith("[")) throw fail("Use the site's domain name, not an IP address.");
   if (!HOSTNAME.test(host)) throw fail("That is not a valid site address.");
   const path = url.pathname
-    .replace(/\/(wp-json|wp-admin|wp-login\.php)(\/.*)?$/i, "")
+    .replace(provider === "ghost" ? /\/ghost(\/.*)?$/i : /\/(wp-json|wp-admin|wp-login\.php)(\/.*)?$/i, "")
     .replace(/\/+$/, "");
   if (/[^A-Za-z0-9._~%/-]/.test(path) || path.length > 200) throw fail("That is not a valid site address.");
   return `https://${host}${path}`;
@@ -313,7 +402,7 @@ export function wordpressUrl(site: string, route: string, query: Record<string, 
   return `${site}/?rest_route=${encodeURI(route)}${params ? `&${params}` : ""}`;
 }
 
-async function siteTransport(provider: SiteProvider, url: string, init: RequestInit & { body?: string }, fetchImpl?: FetchLike): Promise<Response> {
+async function siteTransport(provider: Provider, url: string, init: RequestInit & { body?: string }, fetchImpl?: FetchLike): Promise<Response> {
   try {
     // Tests inject fetch; the address rules still apply to them.
     assertHttpsUrl(url);
@@ -325,7 +414,7 @@ async function siteTransport(provider: SiteProvider, url: string, init: RequestI
     });
   } catch (err) {
     if (err instanceof SiteTransportError) throw new ProviderError(provider, 0, err.message);
-    throw new ProviderError(provider, 0, provider === "wordpress" ? "The site could not be reached." : "Shopify could not be reached.");
+    throw new ProviderError(provider, 0, provider === "shopify" ? "Shopify could not be reached." : "The site could not be reached.");
   }
 }
 
@@ -562,6 +651,11 @@ export async function verifyCredential(provider: Provider, input: Credential, fe
         credential,
       };
     }
+    default: {
+      // Loaded on use: that module builds on this one.
+      const { verifyMore } = await import("@/lib/ask/more-services");
+      return verifyMore(provider, input, fetchImpl);
+    }
   }
 }
 
@@ -598,6 +692,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
       "Fine-grained token. Resource owner: the account or organization that owns the repositories (an organization may have to approve the token first).",
       "Repository access: only the repositories Kavo should fix.",
       "Permissions: Contents > Read and write, Pull requests > Read and write, Commit statuses > Read (lets Kavo wait for checks and deploy previews before merging), Metadata > Read. Add Workflows > Read and write only if Kavo should also change GitHub Actions files.",
+      "Add Actions > Read to let Kavo see your GitHub Actions runs and why one failed.",
     ],
   },
   vercel: {
@@ -620,7 +715,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
     url: "https://gitlab.com/-/user_settings/personal_access_tokens",
     steps: [
       "Generate token > Legacy token, name it MyKavo, and set an expiry date.",
-      "Scopes: read_api lets Kavo read your projects. To let Kavo open merge requests you approve, choose api instead.",
+      "Scopes: read_api lets Kavo read your projects and their CI/CD pipelines. To let Kavo open merge requests you approve, choose api instead.",
       "To limit Kavo to one project, use a project access token instead (the project's Settings > Access tokens, role Developer, same scopes). On gitlab.com that needs a Premium or Ultimate plan.",
       "Only gitlab.com is supported for now.",
     ],
@@ -655,6 +750,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
       "A site token covers one site. Copy it straight away: Webflow shows it once.",
     ],
   },
+  ...MORE_HELP,
 };
 
 export interface ConnectField {
@@ -692,12 +788,13 @@ export const CONNECT_FIELDS: Record<Provider, ConnectField[]> = {
     { name: "user", label: "Client ID (Dev Dashboard apps)", placeholder: "Leave empty for an shpat_ token", secret: false, required: false },
     tokenField("Client secret or Admin API access token", "Paste the secret or shpat_ token"),
   ],
+  ...MORE_FIELDS,
 };
 
 /** How the connect screen groups services. */
 export const PROVIDER_GROUPS: { title: string; providers: Provider[] }[] = [
-  { title: "Hosting", providers: ["netlify", "vercel", "render"] },
-  { title: "DNS and CDN", providers: ["cloudflare"] },
+  { title: "Hosting", providers: ["netlify", "vercel", "render", "aws", "digitalocean", "railway", "fly", "heroku"] },
+  { title: "DNS and CDN", providers: ["cloudflare", "bunny", "fastly"] },
   { title: "Code", providers: ["github", "gitlab"] },
-  { title: "Site builders", providers: ["wordpress", "shopify", "webflow"] },
+  { title: "Site builders and stores", providers: ["wordpress", "shopify", "webflow", "woocommerce", "wix", "squarespace", "ghost", "hubspot"] },
 ];

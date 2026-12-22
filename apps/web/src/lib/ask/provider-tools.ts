@@ -10,7 +10,8 @@ import {
   summarizePlatform,
   type VercelProject,
 } from "@/lib/ask/platform-tools";
-import { PROVIDERS, ProviderError, label, providerFetch, type Credential, type FetchLike, type Provider } from "@/lib/ask/providers";
+import { CONNECTED_SERVICE_TOOL, runConnectedService, summarizeMore } from "@/lib/ask/more-services";
+import { PROVIDERS, ProviderError, isMoreProvider, label, providerFetch, type Credential, type FetchLike, type Provider } from "@/lib/ask/providers";
 import {
   cloudflareZones,
   findCloudflareZone,
@@ -27,7 +28,8 @@ import { MAX_FILE_CHARS, credentialOf, fail, hostOf, notConnected, ok, type Prov
 /**
  * Ask Kavo (Beta) tools that read the customer's connected services:
  * Cloudflare, Netlify and GitHub here, and Vercel, GitLab, Shopify,
- * WordPress, Webflow and Render in platform-tools.ts. Read-only: changes are
+ * WordPress, Webflow and Render in platform-tools.ts, everything else in
+ * more-services.ts. Read-only: changes are
  * only ever proposed (see proposals.ts) and run after the person approves them.
  */
 
@@ -49,7 +51,7 @@ export const PROVIDER_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "list_connected_services",
     description:
-      "List the services this user connected and what each can see: Netlify sites, Vercel projects, Render services, Cloudflare domains, GitHub and GitLab repositories, the WordPress site, the Shopify store and Webflow sites. Call it first when the user asks to diagnose or fix things across their hosting, DNS, code or site builder.",
+      "List the services this user connected and what each can see: Netlify sites, Vercel projects, Render services, Cloudflare domains, GitHub and GitLab repositories, the WordPress site, the Shopify store and Webflow sites, and what the services read by connected_service hold (AWS, DigitalOcean, Railway, Fly.io, Heroku, Bunny.net, Fastly, WooCommerce, Wix, Squarespace, Ghost, HubSpot). Call it first when the user asks to diagnose or fix things across their hosting, DNS, code or site builder.",
     input_schema: { type: "object", properties: {} },
   },
   {
@@ -133,6 +135,7 @@ export const PROVIDER_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
     },
     eager_input_streaming: true,
   },
+  CONNECTED_SERVICE_TOOL,
 ];
 
 export const PROVIDER_TOOL_NAMES = new Set(PROVIDER_TOOLS.map((t) => t.name));
@@ -165,10 +168,16 @@ async function summarizeCore(provider: Provider, tok: string, fetchImpl?: FetchL
 
 /** Every service, side by side; one that fails says why without hiding the others. */
 async function listServices(ctx: Ctx): Promise<ProviderToolResult> {
+  const alsoAvailable: string[] = [];
   const entries = await Promise.all(
     PROVIDERS.map(async (provider): Promise<[string, unknown]> => {
       try {
         const cred = await credentialOf(ctx, provider);
+        if (isMoreProvider(provider)) {
+          if (cred) return [provider, await summarizeMore(provider, cred, ctx.fetchImpl)];
+          alsoAvailable.push(label(provider));
+          return [provider, undefined];
+        }
         if (!cred) return [provider, "not connected"];
         const summary =
           provider === "cloudflare" || provider === "netlify" || provider === "github"
@@ -180,7 +189,10 @@ async function listServices(ctx: Ctx): Promise<ProviderToolResult> {
       }
     }),
   );
-  return ok(Object.fromEntries(entries));
+  return ok({
+    ...Object.fromEntries(entries.filter(([, summary]) => summary !== undefined)),
+    ...(alsoAvailable.length ? { notConnectedButAvailable: alsoAvailable } : {}),
+  });
 }
 
 const CF_SETTINGS = [
@@ -468,13 +480,15 @@ export async function runProviderTool(name: string, input: unknown, ctx: Ctx): P
         const readiness = await checkDeployReadiness(ctx, { repo: p.data.repo, host: p.data.host, forDeploy: p.data.deploy });
         return ok(readinessForModel(readiness));
       }
+      case "connected_service":
+        return await runConnectedService(input, ctx);
       default:
         return await runPlatformTool(name, input, ctx);
     }
   } catch (err) {
     if (err instanceof ProviderError) {
       // One WordPress site or Shopify store per connection: name it, in case the question was about another.
-      const site = err.provider === "wordpress" || err.provider === "shopify" ? (await credentialOf(ctx, err.provider).catch(() => null))?.site : null;
+      const site = ["wordpress", "shopify", "woocommerce", "ghost"].includes(err.provider) ? (await credentialOf(ctx, err.provider).catch(() => null))?.site : null;
       return fail(`${label(err.provider)}: ${err.message}${site ? ` The connected ${err.provider === "shopify" ? "store" : "site"} is ${site}.` : ""}`);
     }
     return fail("The request to the connected service failed.");

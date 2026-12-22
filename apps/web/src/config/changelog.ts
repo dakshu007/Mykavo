@@ -39,6 +39,16 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "new",
+        text: "Twelve more services in Ask Kavo's Connections: AWS, DigitalOcean, Railway, Fly.io, Heroku, Bunny.net, Fastly, WooCommerce, Wix, Squarespace, Ghost and HubSpot. Kavo only reads them, and says why a deploy failed, where a domain points or which price a product shows.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
+        text: "Ask Kavo why a GitHub Actions run or a GitLab pipeline failed. It names the step and shows the error.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
         text: "Google Search Console in Ask Kavo: connect it from Connections, then type /console for your clicks, top searches and pages, what went up or down, and what to do next.",
         href: "/ask-kavo",
       },
