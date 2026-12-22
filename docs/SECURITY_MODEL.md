@@ -85,6 +85,17 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 - robots.txt protections are respected, not bypassed.
 - No unlimited crawling; discovery caps on URL count and depth.
 
+### Check what customers see (Ask Kavo)
+
+- **Look only.** The page is opened in a new browser context without cookies or a saved login. Nothing is clicked, typed or submitted. Link destinations are read from the page.
+- **Only the workspace's own websites.** The page must be on a website of the signed-in person's workspace. The worker checks this again, and the plan, before it opens anything.
+- **SSRF.** The browser goes through the vetting egress proxy. A link destination is fetched with the guarded fetch, and every redirect is resolved and checked again. TLS verification stays on.
+- **robots.txt** is read for the page and for every link that is followed. A disallowed page is "Could not check".
+- **Page content is data.** Fixed code decides every result. The text a page shows reaches the AI only inside the tool result, labelled as untrusted, and the card renders it as plain text.
+- **No invented expectations.** The tool refuses a price, number or link destination that was not said in the conversation.
+- **Screenshots** are private to the workspace, served by `/api/ask/proposals/[id]/screenshot`, and removed by the normal storage cleanup after about two days.
+- **Abuse.** Pro and Agency only, 5 checks per run, one run at a time per workspace, 20 starts per 10 minutes, a 60 second limit per page, and the worker's shared browser concurrency.
+
 ## 7. Phase 0 Surface
 
 Phase 0's only attack surface is the marketing site, the waitlist endpoint, and the Website Change Detector tool:

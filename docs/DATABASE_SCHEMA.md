@@ -93,6 +93,11 @@ Each active row grants `websitesGranted` (default 30) extra websites on top of t
 ### Notification
 `id, workspaceId, websiteId, scanId, channelType, recipient, status, sentAt, errorCode, errorMessage, createdAt`
 
+### AskProposal (Ask Kavo cards)
+`id, workspaceId, conversationId, kind, title, summary, payload (jsonb), status, resultUrl, resultNumber, error, approvedById, createdAt, updatedAt`
+`kind: pull_request | cloudflare_purge | netlify_redeploy | blog_post | customer_check | ...`
+One card in a chat. For `customer_check` the status is `checking | checked | locked`, and the payload holds the page, the checks, the run number, the results, the credits, the screenshot's storage key (never the image) and what "Keep watching this" may save. Its price is an `ai_usage` row with feature `ask_customer_check` and an id made from the check and its run, so a run can only be charged once. No table or column was added for it.
+
 ### WaitlistEntry (Phase 0 → 1)
 `id, email (unique), source, createdAt`
 Phase 0 persists this behind a store interface (file-backed locally); Phase 1 moves it to this table unchanged.

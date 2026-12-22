@@ -28,7 +28,7 @@ function headline(results: NonNullable<CustomerCheckView["results"]>, overall: V
   const count = (v: Verdict) => results.filter((r) => r.verdict === v).length;
   const one = results.length === 1;
   const unsure = count("unknown");
-  if (overall === "pass") return { title: "Customers see the right thing", note: one ? "The check passed." : `All ${results.length} checks passed.` };
+  if (overall === "pass") return { title: "Customers see the right thing", note: one ? "The check passed." : results.length === 2 ? "Both checks passed." : `All ${results.length} checks passed.` };
   if (overall === "fail") {
     const rest = unsure ? ` ${unsure} could not be checked.` : "";
     return { title: "Something is wrong on this page", note: `${one ? "The check failed." : `${count("fail")} of ${results.length} checks failed.`}${rest}` };
@@ -115,9 +115,9 @@ export function CustomerCheckCard({ initial }: { initial: ProposalView }) {
           <p className="break-words text-[12.5px] leading-5 text-kv-mut">What customers see on {page}</p>
           {/* Read out when a run finishes. */}
           <div role="status">
-            <h3 id={heading} className="text-[16px] font-semibold leading-6">
+            <h2 id={heading} className="text-[16px] font-semibold leading-6">
               {top ? top.title : locked ? "Part of Pro and Agency" : "Looking at the page"}
-            </h3>
+            </h2>
             <p className="text-[13.5px] leading-6 text-kv-body">
               {top ? top.note : locked ? "Kavo opens your page like a new visitor and checks the price, text and buttons." : "This usually takes 10 to 30 seconds."}
             </p>
@@ -137,9 +137,9 @@ export function CustomerCheckCard({ initial }: { initial: ProposalView }) {
                     <v.icon className="size-3.5" strokeWidth={2.5} aria-hidden /> {v.word}
                   </span>
                 </div>
-                <dl className="mt-1.5 grid gap-x-3 gap-y-0.5 text-[13px] leading-5 sm:grid-cols-[5.5rem_1fr]">
+                <dl className="mt-1.5 grid grid-cols-[5rem_1fr] gap-x-3 gap-y-1 text-[13px] leading-5">
                   <dt className="text-kv-mut">Expected</dt>
-                  <dd className="mb-1 min-w-0 break-words text-kv-body sm:mb-0">{r.expected}</dd>
+                  <dd className="min-w-0 break-words text-kv-body">{r.expected}</dd>
                   <dt className="text-kv-mut">{r.verdict === "unknown" ? "Why" : "Page shows"}</dt>
                   <dd className="min-w-0 break-words text-kv-text">{r.actual}</dd>
                 </dl>
@@ -176,7 +176,7 @@ export function CustomerCheckCard({ initial }: { initial: ProposalView }) {
               src={`/api/ask/proposals/${encodeURIComponent(view.id)}/screenshot?run=${c.run}`}
               alt={`The top of ${page} as a new visitor saw it`}
               loading="lazy"
-              className="block h-44 w-full bg-white object-cover object-top sm:h-56"
+              className="block h-48 w-full bg-white object-cover object-top sm:h-72"
               onError={() => setNoShot(c.run)}
             />
             <span className="flex items-center justify-between gap-2 border-t border-kv-ink/12 bg-kv-side px-3 py-2 text-[12.5px] font-semibold text-kv-body group-hover:text-kv-ink">

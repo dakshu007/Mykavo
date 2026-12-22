@@ -1,3 +1,4 @@
+import { CUSTOMER_CHECK_CREDITS, MAX_CUSTOMER_CHECKS } from "@mykavo/shared/customer-check";
 import type { SupportArticle } from "./types";
 
 export const ARTICLES: SupportArticle[] = [
@@ -63,6 +64,37 @@ export const ARTICLES: SupportArticle[] = [
     evalQuestions: [
       "what is the difference between kavo max and kavo swift",
       "can i get the chat to talk in a different voice",
+    ],
+  },
+  {
+    id: "ask-kavo-customer-check",
+    category: "tools",
+    title: "How do I check what customers see on a page?",
+    questions: [
+      "How do I check what customers see on a page?",
+      "check what customers see",
+      "ask kavo check my pricing page",
+      "check that my price is right on the page",
+      "is the right price showing",
+      "wrong price on my page",
+      "check a button goes to the right link",
+      "check my expired offer is gone",
+      "open my page like a visitor",
+      "could not check result",
+      "what does could not check mean",
+      "keep watching this button",
+      "how many credits does a customer check cost",
+      "customer view check locked",
+      "check if a plan shows the right price",
+      "ask kavo open my page",
+    ],
+    keywords: ["customers", "visitor", "price", "offer", "kavo", "check"],
+    answer:
+      `Ask Kavo can open one of your pages like a new visitor and check that it shows the right thing. It's included in Pro and Agency.\n\n1. Open [Ask Kavo](/ask).\n2. Say which page and what it should show. For example: "Open my pricing page and check that Pro shows $29 and the button goes to signup."\n3. Read the card. Each check says **Pass**, **Fail** or **Could not check**, with what you expected, what the page shows and a screenshot.\n\nYou can check up to ${MAX_CUSTOMER_CHECKS} things at once: a price or text is visible, a text is gone, a button or link is there, or a button or link goes to the right page. If you leave out a value, Kavo asks you. It never guesses.\n\n**Could not check** means we could not see the page, for example because it was slow, blocked or needs a login. It is not a pass or a fail.\n\nPress **Keep watching this** to have your normal scans check it from now on and alert you when it changes. A text that should stay gone can be checked, but not watched yet.\n\nA check uses ${CUSTOMER_CHECK_CREDITS} AI credits, plus the usual credits for Kavo's answer. When the result is Could not check, the check itself is free. Kavo only looks: it never clicks, signs in or fills in a form.`,
+    related: ["change-conversion-elements", "tool-vs-monitoring"],
+    evalQuestions: [
+      "can kavo tell me if my pro plan shows the correct price",
+      "how can i make sure an old offer is no longer on my page",
     ],
   },
   {

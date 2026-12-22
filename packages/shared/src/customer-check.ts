@@ -172,6 +172,18 @@ export function checkLabel(c: CustomerCheck): string {
   }
 }
 
+/**
+ * How a kept check is saved as a monitored element. A changed text is only
+ * emailed by default for CRITICAL elements, and a changed price is exactly
+ * what this is for; a missing button or a changed link already is for IMPORTANT.
+ */
+export function watchElement(c: CustomerCheck): { name: string; importance: "CRITICAL" | "IMPORTANT" } {
+  const where = c.near ? `${c.near}: ` : "";
+  return c.type === "text_visible"
+    ? { name: `${where}${c.text}`.slice(0, 120), importance: "CRITICAL" }
+    : { name: `${where}${c.text} button`.slice(0, 120), importance: "IMPORTANT" };
+}
+
 export function checkExpected(c: CustomerCheck): string {
   switch (c.type) {
     case "text_visible":

@@ -265,7 +265,7 @@ describe("the card", () => {
     state.page = { id: "p1", enabled: true };
     state.baseline = { pageSnapshotId: "snap" };
     expect((await keepWatching(row, viewer() as never)).ok).toBe(true);
-    expect(state.elements).toEqual([expect.objectContaining({ monitoredPageId: "p1", selector: "#pro > p:nth-of-type(1)", expectedExistence: true })]);
+    expect(state.elements).toEqual([expect.objectContaining({ monitoredPageId: "p1", selector: "#pro > p:nth-of-type(1)", expectedExistence: true, name: "Pro: $29", importance: "CRITICAL" })]);
     expect(state.results).toEqual([expect.objectContaining({ pageSnapshotId: "snap", exists: true, text: "$29" })]);
     // Pressed twice: still one.
     await keepWatching(rows()[0]! as never, viewer() as never);
