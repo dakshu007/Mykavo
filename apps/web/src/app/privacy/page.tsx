@@ -298,9 +298,11 @@ export default function PrivacyPolicyPage() {
       <p>
         Scan history is retained according to your plan: 30 days on Free and 1 year on Pro. Older
         snapshots and screenshots are cleaned up as they age out of your retention window. Account
-        data is kept for as long as your account exists. If you ask us to delete your account, we
-        delete your account data and monitoring data - just email{" "}
-        <a href="mailto:support@mykavo.app">support@mykavo.app</a>.
+        data is kept for as long as your account exists. You can delete it yourself at
+        any time at the end of your <a href="/dashboard/settings#delete-account">Settings</a> page: your account and
+        monitoring data are deleted from our live systems, and copies in our database backups are
+        removed automatically within six months. We keep the reason you gave, if any, without your
+        name or email.
       </p>
 
       <h2>6. Your rights</h2>
@@ -319,7 +321,8 @@ export default function PrivacyPolicyPage() {
           settings.
         </li>
         <li>
-          <strong>Delete</strong> your account and all associated data by emailing{" "}
+          <strong>Delete</strong> your account and all associated data from your{" "}
+          <a href="/dashboard/settings#delete-account">Settings</a> page, or by emailing{" "}
           <a href="mailto:support@mykavo.app">support@mykavo.app</a>.
         </li>
         <li>

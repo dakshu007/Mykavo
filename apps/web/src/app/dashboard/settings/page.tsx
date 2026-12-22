@@ -5,6 +5,7 @@ import {
   Palette,
   Plug,
   ShieldCheck,
+  Trash2,
   UserRound,
   Users,
   type LucideIcon,
@@ -24,6 +25,9 @@ import { appBaseUrl } from "@/lib/app-url";
 import { canManageMembers } from "@/lib/team";
 import { requireSession, getCurrentMembership } from "@/lib/session";
 import { loadConnectedSites } from "@/lib/site-connections";
+import { loadDeletionSummary } from "@/lib/account-deletion/server";
+import { isPlatformAdmin } from "@/lib/platform-admin";
+import { DeleteAccount } from "@/components/dashboard/delete-account";
 import { ConnectedSites } from "@/components/dashboard/connected-sites";
 
 function roleLabel(role: string): string {
@@ -88,7 +92,7 @@ export default async function SettingsPage() {
     session.user.name,
   );
 
-  const [plan, chromeConnections, memberRows, inviteRows, account, branding] = await Promise.all([
+  const [plan, chromeConnections, memberRows, inviteRows, account, branding, deletion] = await Promise.all([
     getWorkspacePlan(workspace.id),
     // Each browser that pressed Connect holds a token for this workspace;
     // listing them is the only way to see and revoke one.
@@ -115,6 +119,8 @@ export default async function SettingsPage() {
       where: { id: workspace.id },
       select: { brandName: true, brandLogoUrl: true, brandColor: true },
     }),
+    // The people who run MyKavo cannot delete themselves by accident.
+    isPlatformAdmin(session.user) ? null : loadDeletionSummary(session.user.id),
   ]);
 
   const manager = canManageMembers(role);
@@ -165,6 +171,7 @@ export default async function SettingsPage() {
     { id: "profile", label: "Profile", icon: UserRound },
     { id: "security", label: "Security", icon: ShieldCheck },
     ...(chromeConnections.length > 0 ? [{ id: "connections", label: "Connections", icon: Plug }] : []),
+    ...(deletion ? [{ id: "delete-account", label: "Delete account", icon: Trash2 }] : []),
   ];
 
   return (
@@ -175,7 +182,7 @@ export default async function SettingsPage() {
         <p className="mt-1 text-[14px] text-ink-secondary">Your plan, team, report branding and account, in one place.</p>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
         {/* Section index: a sticky list on wide screens, a scrolling chip row on phones. */}
         <nav aria-label="Settings sections" className="lg:sticky lg:top-24 lg:self-start">
           <ul className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
@@ -297,6 +304,17 @@ export default async function SettingsPage() {
               description="Browsers that can check pages for this workspace."
             >
               <ConnectedSites sites={chromeConnections} canManage={manager} />
+            </Section>
+          )}
+
+          {deletion && (
+            <Section
+              id="delete-account"
+              label="Account"
+              title="Delete account"
+              description="Close your account and delete everything in it."
+            >
+              <DeleteAccount summary={deletion} />
             </Section>
           )}
         </div>

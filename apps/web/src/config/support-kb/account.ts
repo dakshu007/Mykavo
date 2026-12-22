@@ -414,7 +414,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["delete", "deletion", "erase", "gdpr", "close"],
     answer:
-      "To delete your whole account and all its data, email [support@mykavo.app](mailto:support@mykavo.app) from your account email and ask for deletion. We delete your account data and monitoring data.\n\nTo remove just one website:\n\n1. Open the website from [Websites](/dashboard/websites).\n2. Click **Delete website** and confirm.\n\nThat removes the website and all its monitored pages, and it can't be undone. If you're on a paid plan, cancel it from [Billing](/dashboard/billing) too, so you aren't charged again.",
+      "To delete your whole account and all its data:\n\n1. Open [Settings](/dashboard/settings#delete-account) and go to **Delete account**, the last section.\n2. Click **Delete account**. You can tell us why, but you don't have to.\n3. Type **delete** and confirm.\n\nYour websites, scans, screenshots and reports are deleted, a paid plan is cancelled right away, and we email you to confirm. It can't be undone. If you can't sign in, email [support@mykavo.app](mailto:support@mykavo.app) from your account email and we'll do it for you.\n\nTo remove just one website:\n\n1. Open the website from [Websites](/dashboard/websites).\n2. Click **Delete website** and confirm.\n\nThat removes the website and all its monitored pages, and it can't be undone.",
     related: ["account-export-data", "account-change-email", "account-profile"],
     evalQuestions: [
       "i want mykavo to erase everything about me",

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createCheckoutSession } from "./dodo-api";
+import { cancelSubscriptionNow, createCheckoutSession } from "./dodo-api";
 
 function mockFetch() {
   const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
@@ -37,5 +37,24 @@ describe("createCheckoutSession", () => {
     const body = sentBody(fetchMock);
     expect(body).not.toHaveProperty("discount_codes");
     expect(body).not.toHaveProperty("feature_flags");
+  });
+});
+
+describe("cancelSubscriptionNow", () => {
+  const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  it("ends the subscription immediately, not at the end of the period", async () => {
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => reply(200, {}));
+    vi.stubGlobal("fetch", fetchMock);
+    await cancelSubscriptionNow("sub_1");
+    expect(fetchMock.mock.calls[0]![0]).toMatch(/\/subscriptions\/sub_1$/);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toMatchObject({ status: "cancelled" });
+  });
+
+  it("is fine with one that had already ended, and throws while it could still charge", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(reply(409, {})).mockResolvedValueOnce(reply(200, { status: "cancelled" })));
+    await expect(cancelSubscriptionNow("sub_1")).resolves.toBeUndefined();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(reply(500, {})).mockResolvedValueOnce(reply(200, { status: "active" })));
+    await expect(cancelSubscriptionNow("sub_1")).rejects.toThrow("Dodo cancel failed 500");
   });
 });

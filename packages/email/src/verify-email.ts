@@ -20,7 +20,7 @@ export interface VerifyEmailData {
   trialDays?: number | null;
 }
 
-function esc(s: string): string {
+export function esc(s: string): string {
   return s
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -30,7 +30,7 @@ function esc(s: string): string {
 }
 
 /** Same frame as every other MyKavo email (see shell() in templates.ts). */
-function shell(inner: string): string {
+export function shell(inner: string): string {
   return `<!doctype html><html><body style="margin:0;background:#eceef4;padding:24px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#16181d">
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden">
     <div style="padding:24px 28px;border-bottom:1px solid #e4e7ee">
