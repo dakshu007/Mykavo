@@ -97,10 +97,14 @@ async function captureSitemap(sitemapUrl: string): Promise<SitemapCapture> {
     count = 0;
     for (const child of parsed.children.slice(0, MAX_CHILD_SITEMAPS)) {
       const childRes = await fetchText(child);
-      if (childRes.body !== null) {
-        const childParsed = parseSitemap(childRes.body);
-        if (childParsed.kind === "urlset") count += childParsed.count;
+      if (childRes.body === null) {
+        // Adding up only the children that answered would read as pages
+        // having left the sitemap. No count is honest; a short one is not.
+        count = null;
+        break;
       }
+      const childParsed = parseSitemap(childRes.body);
+      if (childParsed.kind === "urlset") count += childParsed.count;
     }
   }
 

@@ -14,31 +14,50 @@ import {
   type ChangeCategory as ChangeCategoryEnum,
 } from "@mykavo/database";
 import {
+  applyLearning,
   compareBrokenLinks,
+  compareMenuLinks,
+  comparePlatform,
   compareSnapshots,
   compareScreenshots,
   describeTextDiff,
   diffTextLines,
   compareSiteMeta,
+  dropEchoes,
   highestSeverity,
   changeConditionKey,
   isBotChallengeTitle,
+  isBrokenLinkStatus,
   isLoginUrl,
   bothSignInScreens,
   isPageRedesign,
+  isOver,
   KNOWN_CHANGE_STATUSES,
-  KNOWN_PAGE_CHANGE_STATUSES,
+  learnFrom,
   scoreChange,
+  selectAlerts,
+  siteMetaRecovered,
   siteRedesignSignal,
+  type AlertChange,
   type ComparableSnapshot,
   type LinkObservation,
+  type PageAlerts,
   type PageLinkObservations,
   type ScoredChange,
   type Severity,
   type ChangeCategory,
+  type SiteMetaComparable,
 } from "@mykavo/comparison-engine";
-import { diffKey, normalizeUrl, parseFingerprint } from "@mykavo/shared";
+import {
+  diffKey,
+  identifyScriptService,
+  isVitalScriptService,
+  normalizeUrl,
+  parseFingerprint,
+  probeLinkStatus,
+} from "@mykavo/shared";
 import { compressDiffPng, getDefaultStorage, type ArtifactStorage } from "@mykavo/scanner";
+import { loadAlertHistory, type AlertHistory, type OpenEvent } from "./alert-history";
 import { loadSnapshotHistory } from "./scan-history-store";
 import { logger } from "./logger";
 import { loadSnapshotText, saveSnapshotText } from "./text-store";
@@ -59,6 +78,7 @@ const CATEGORY_TO_ENUM = {
 
 interface SnapshotRow {
   id: string;
+  createdAt: Date;
   scanId: string;
   monitoredPageId: string;
   linkCount: number | null;
@@ -84,6 +104,7 @@ interface SnapshotRow {
 /** The columns SnapshotRow needs. */
 const SNAPSHOT_SELECT = {
   id: true,
+  createdAt: true,
   scanId: true,
   monitoredPageId: true,
   linkCount: true,
@@ -108,21 +129,31 @@ const SNAPSHOT_SELECT = {
 
 /**
  * Changes that are often a one-scan blip rather than a real change: a
- * tracking script that loads late (consent banners, tag managers) and was
- * missed once, or a 5xx while the server restarted. Production: "Meta Pixel
- * removed" HIGH emails for scripts that were back on the next scan, and
- * 200 -> 502 CRITICAL for an outage the uptime check had already reported.
+ * tracking script that loads late (consent banners, tag managers), a plugin
+ * whose files were not read once, a single slow answer. Production: "Meta
+ * Pixel removed" HIGH emails for scripts that were back on the next scan.
  * These are raised only when the previous scan of the page saw them too.
- * (Real downtime is the uptime check's job: it confirms within minutes.)
  */
-function needsConfirmation(change: ScoredChange): boolean {
-  if (change.changeType === "script_removed") return true;
-  return change.changeType === "http_status_changed" && Number(change.currentValue) >= 500;
-}
+const NEEDS_CONFIRMATION: ReadonlySet<string> = new Set([
+  "script_removed",
+  "platform_components_removed",
+  "response_time_increased",
+]);
 
 /** The same change, as far as confirmation goes: type and what was there before. */
 function confirmationKey(change: ScoredChange): string {
   return `${change.changeType}|${change.previousValue ?? ""}`;
+}
+
+/**
+ * A page that answered with an error: ask it again now, some seconds after
+ * the browser did. "gone": it works after all (a restart, a deploy in
+ * progress). "confirmed": still broken. "unclear": no answer to go by.
+ */
+async function recheckPage(url: string): Promise<"confirmed" | "gone" | "unclear"> {
+  const { status } = await probeLinkStatus(url, { getOnly: true });
+  if (status === null) return "unclear";
+  return status === 0 || status >= 400 ? "confirmed" : "gone";
 }
 
 /**
@@ -207,11 +238,10 @@ async function toComparable(
     // feature. comparePlatform treats that as "we do not know" and stays quiet.
     platformFingerprint: parseFingerprint(snapshot.platformFingerprint),
     links,
-    scripts: history.scripts.map((s) => ({
-      domain: s.domain,
-      isThirdParty: s.isThirdParty,
-      service: detectService(s.src),
-    })),
+    scripts: history.scripts.map((s) => {
+      const service = identifyScriptService(s.src);
+      return { domain: s.domain, isThirdParty: s.isThirdParty, service, vital: isVitalScriptService(service) };
+    }),
     elements: elements.map((e) => ({
       monitoredElementId: e.monitoredElementId as string,
       name: e.name,
@@ -227,22 +257,6 @@ async function toComparable(
     })),
   };
   return { comparable, links };
-}
-
-const KNOWN_SERVICES: Array<[RegExp, string]> = [
-  [/googletagmanager\.com/i, "Google Tag Manager"],
-  [/google-analytics\.com|googleanalytics/i, "Google Analytics"],
-  [/connect\.facebook\.net/i, "Meta Pixel"],
-  [/js\.stripe\.com/i, "Stripe"],
-  [/hotjar\.com/i, "Hotjar"],
-  [/intercom(?:cdn)?\.(io|com)/i, "Intercom"],
-  [/hs-scripts\.com|hubspot/i, "HubSpot"],
-  [/clarity\.ms/i, "Microsoft Clarity"],
-  [/plausible\.io/i, "Plausible"],
-];
-
-function detectService(src: string): string | null {
-  return KNOWN_SERVICES.find(([re]) => re.test(src))?.[1] ?? null;
 }
 
 /**
@@ -269,7 +283,12 @@ export async function runComparisonForScan(
       triggerType: true,
       // workspaceId scopes the diff key, so the retention sweep can rebuild
       // exactly the same key months later instead of guessing at it.
-      website: { select: { workspaceId: true } },
+      website: {
+        select: {
+          workspaceId: true,
+          healthIncidents: { where: { kind: "DOWN", resolvedAt: null }, select: { id: true }, take: 1 },
+        },
+      },
     },
   });
   if (!scan || scan.triggerType === "BASELINE")
@@ -285,11 +304,46 @@ export async function runComparisonForScan(
     select: SNAPSHOT_SELECT,
   })) as SnapshotRow[];
 
+  const history = await loadAlertHistory({ websiteId: scan.websiteId, scanId });
+  // The uptime check already told them, minutes ago, with its own email.
+  const downReported = scan.website.healthIncidents.length > 0;
+
   const severities: Severity[] = [];
   let totalChanges = 0;
+  /** What each page's comparison came to; turned into events after the loop. */
+  const compared: ComparedPage[] = [];
+
+  /** Store one event. A failure costs that event, not the rest of the scan's. */
+  const store = async (
+    change: AlertChange,
+    on: { monitoredPageId: string; previousSnapshotId: string; currentSnapshotId: string } | null,
+  ): Promise<void> => {
+    try {
+      await prisma.changeEvent.create({
+        data: {
+          websiteId: scan.websiteId,
+          monitoredPageId: null,
+          ...on,
+          scanId,
+          category: CATEGORY_TO_ENUM[change.category],
+          changeType: change.changeType,
+          severity: change.severity as ChangeSeverity,
+          title: change.title,
+          description: change.description,
+          previousValue: change.previousValue,
+          currentValue: change.currentValue,
+          metadata: (change.metadata ?? undefined) as never,
+          status: "NEW",
+        },
+      });
+      severities.push(change.severity);
+      totalChanges++;
+    } catch (err) {
+      logger.error("change event not stored", { scanId, changeType: change.changeType }, err);
+    }
+  };
   let pagesCompared = 0;
   let pagesFailed = 0;
-  let pagesRedesigned = 0;
 
   // Per-page link observations feed one grouped site-wide broken-links
   // comparison after the loop (spec §20). Monitored pages' own URLs are
@@ -333,8 +387,32 @@ export async function runComparisonForScan(
       baselineLinkPages.push({ pageUrl: snapshot.url, links: base.links });
       currentLinkPages.push({ pageUrl: snapshot.url, links: curr.links });
 
-      const changes: Array<ScoredChange & { metadata?: Record<string, unknown> }> =
-        compareSnapshots(base.comparable, curr.comparable);
+      const previous = (await prisma.pageSnapshot.findFirst({
+        where: {
+          monitoredPageId: snapshot.monitoredPageId,
+          scanId: { not: scanId },
+          errorCode: null,
+          id: { not: baselineSnap.id },
+          createdAt: { gt: baseline.createdAt, lt: snapshot.createdAt },
+        },
+        orderBy: { createdAt: "desc" },
+        select: SNAPSHOT_SELECT,
+      })) as SnapshotRow | null;
+
+      let changes: AlertChange[] = compareSnapshots(base.comparable, curr.comparable);
+
+      // Updates are measured from the previous scan. From the baseline, every
+      // plugin updated since it was approved came back each week as "updated".
+      const previousFingerprint = previous ? parseFingerprint(previous.platformFingerprint) : null;
+      if (previousFingerprint && previousFingerprint.platform !== null && previousFingerprint.assetsVersioned > 0) {
+        const updates = comparePlatform(previousFingerprint, curr.comparable.platformFingerprint)
+          .filter((signal) => signal.kind === "platform_updates")
+          .map(scoreChange)
+          .filter((c): c is ScoredChange => c !== null);
+        changes = [...changes.filter((c) => c.changeType !== "platform_updates"), ...updates];
+      }
+      /** False when no screenshot comparison was made: then nothing visual may be called over. */
+      let looked = false;
 
       // Baselines approved before page text was kept have none on disk. When
       // this scan's text matches the baseline's hash, this scan's lines ARE
@@ -367,6 +445,7 @@ export async function runComparisonForScan(
           if (baseImg && currImg) {
             const visual = compareScreenshots(baseImg, currImg);
             if (visual) {
+              looked = true;
               await prisma.pageSnapshot.update({
                 where: { id: snapshot.id },
                 data: { visualDifferencePercentage: visual.differencePercentage },
@@ -389,7 +468,6 @@ export async function runComparisonForScan(
                   snapshot.domHash !== null &&
                   baselineSnap.domHash !== snapshot.domHash,
               });
-              if (redesign) pagesRedesigned++;
               const scored = scoreChange({
                 kind: "visual_diff",
                 percentage: visual.contentDifferencePercentage,
@@ -429,60 +507,51 @@ export async function runComparisonForScan(
         }
       }
 
-      // Blips: keep a change that needs confirmation only when the previous
-      // scan of this page, against the same baseline, showed it as well.
-      if (changes.some(needsConfirmation)) {
-        const previous = (await prisma.pageSnapshot.findFirst({
-          where: {
-            monitoredPageId: snapshot.monitoredPageId,
-            scanId: { not: scanId },
-            errorCode: null,
-            id: { not: baselineSnap.id },
-            createdAt: { gt: baseline.createdAt },
-          },
-          orderBy: { createdAt: "desc" },
-          select: SNAPSHOT_SELECT,
-        })) as SnapshotRow | null;
+      // Everything this page differs in, before anything is held back: what
+      // decides whether an earlier alert is over.
+      const found = [...changes];
+
+      // An error page is asked again right now, so real breakage is reported
+      // on this scan and a restart is not reported at all.
+      const broken = changes.find((c) => c.changeType === "http_status_changed");
+      let needsPrevious = changes.some((c) => NEEDS_CONFIRMATION.has(c.changeType));
+      let unclearError = false;
+      if (broken) {
+        const verdict = downReported ? "gone" : await recheckPage(snapshot.url);
+        if (verdict === "gone") {
+          changes = changes.filter((c) => c !== broken);
+          logger.info("page error not reported", { scanId, snapshotId: snapshot.id, status: snapshot.httpStatus, downReported });
+        }
+        // A 404 is an answer; a 5xx nobody could confirm waits for the next scan.
+        unclearError = verdict === "unclear" && Number(broken.currentValue) >= 500;
+        needsPrevious ||= unclearError;
+      }
+      if (needsPrevious) {
         const seenBefore = new Set(
           previous
             ? compareSnapshots(base.comparable, (await toComparable(previous, historySource)).comparable).map(confirmationKey)
             : [],
         );
-        for (let i = changes.length - 1; i >= 0; i--) {
-          if (needsConfirmation(changes[i]) && !seenBefore.has(confirmationKey(changes[i]))) changes.splice(i, 1);
-        }
+        changes = changes.filter(
+          (c) =>
+            !(NEEDS_CONFIRMATION.has(c.changeType) || (unclearError && c === broken)) || seenBefore.has(confirmationKey(c)),
+        );
       }
 
-      // Already reported against this baseline and still open (or ignored):
-      // not a new change, so no new event (see changeConditionKey).
-      const known = await knownConditions({
-        monitoredPageId: snapshot.monitoredPageId,
-        previousSnapshotId: baselineSnap.id,
+      const textChange = changes.find((c) => c.changeType === "text_changed");
+      if (textChange) await addTextDiff(textChange, baselineSnap.id, snapshot.id);
+
+      compared.push({
+        alerts: {
+          pageId: snapshot.monitoredPageId,
+          url: snapshot.url,
+          baselineSnapshotId: baselineSnap.id,
+          currentSnapshotId: snapshot.id,
+          changes: dropEchoes(changes),
+        },
+        found,
+        looked,
       });
-      for (const change of changes) {
-        if (known.has(changeConditionKey(change))) continue;
-        if (change.changeType === "text_changed") await addTextDiff(change, baselineSnap.id, snapshot.id);
-        await prisma.changeEvent.create({
-          data: {
-            websiteId: scan.websiteId,
-            monitoredPageId: snapshot.monitoredPageId,
-            previousSnapshotId: baselineSnap.id,
-            currentSnapshotId: snapshot.id,
-            scanId,
-            category: CATEGORY_TO_ENUM[change.category],
-            changeType: change.changeType,
-            severity: change.severity as ChangeSeverity,
-            title: change.title,
-            description: change.description,
-            previousValue: change.previousValue,
-            currentValue: change.currentValue,
-            metadata: (change.metadata ?? undefined) as never,
-            status: "NEW",
-          },
-        });
-        severities.push(change.severity);
-        totalChanges++;
-      }
       // The baseline was captured while the page was an error (404/500) and
       // the page works now: comparing against the error page would flag the
       // whole working page on every scan. The working page becomes the
@@ -514,140 +583,113 @@ export async function runComparisonForScan(
     }
   }
 
-  // Site-wide events (no page) already open or ignored on this website.
-  const knownSite = await knownConditions({ websiteId: scan.websiteId, monitoredPageId: null }).catch(
-    () => new Set<string>(),
-  );
+  const knownSite = history.siteKeys;
+  const pagesRedesigned = compared.filter((p) => p.found.some((c) => c.changeType === "page_redesigned")).length;
 
-  // Site-wide redesign headline: when most pages were rebuilt in the same
-  // scan, lead with one CRITICAL event that says so, rather than leaving the
-  // owner to piece it together from a page-by-page list.
-  try {
-    const signal = siteRedesignSignal(pagesRedesigned, pagesCompared);
-    const scored = signal ? scoreChange(signal) : null;
+  // Site-wide redesign headline: when most pages were rebuilt together, lead
+  // with one CRITICAL event that says so, rather than leaving the owner to
+  // piece it together from a page-by-page list. Once: as long as it is open,
+  // one page more or less being different is the same redesign.
+  const redesign = siteRedesignSignal(pagesRedesigned, pagesCompared);
+  const redesignReported = history.open.some((e) => e.changeType === "site_redesigned");
+  if (redesign && !redesignReported) {
+    const scored = scoreChange(redesign);
     if (scored && !knownSite.has(changeConditionKey(scored))) {
-      await prisma.changeEvent.create({
-        data: {
-          websiteId: scan.websiteId,
-          monitoredPageId: null,
-          scanId,
-          category: CATEGORY_TO_ENUM[scored.category],
-          changeType: scored.changeType,
-          severity: scored.severity as ChangeSeverity,
-          title: scored.title,
-          description: scored.description,
-          previousValue: scored.previousValue,
-          currentValue: scored.currentValue,
-          metadata: { pagesRedesigned, pagesCompared } as never,
-          status: "NEW",
-        },
-      });
-      severities.push(scored.severity);
-      totalChanges++;
+      await store({ ...scored, metadata: { pagesRedesigned, pagesCompared } }, null);
     }
-  } catch (err) {
-    logger.error("site redesign event failed", { scanId }, err);
+  }
+
+  // The pages' own changes: what is new, one line per real event.
+  for (const stored of selectAlerts({
+    pages: compared.map((p) => p.alerts),
+    known: history.knownByPage,
+    past: history.past,
+    siteRedesigned: redesign !== null,
+  })) {
+    await store(
+      stored.change,
+      stored.page && {
+        monitoredPageId: stored.page.pageId,
+        previousSnapshotId: stored.page.baselineSnapshotId,
+        currentSnapshotId: stored.page.currentSnapshotId,
+      },
+    );
   }
 
   // Broken internal links (spec §20): one grouped site-wide event per scan -
   // the same dead link often appears on many pages, and per-page events would
   // flood the changes feed.
+  const brokenNow = new Set<string>();
+  let linksChecked = false;
   try {
-    const brokenSignal = compareBrokenLinks(baselineLinkPages, currentLinkPages, {
-      excludeUrls: monitoredPageUrls,
+    for (const page of currentLinkPages) {
+      for (const link of page.links) {
+        if (link.linkType !== "INTERNAL" || link.statusCode === null) continue;
+        linksChecked = true;
+        if (isBrokenLinkStatus(link.statusCode)) brokenNow.add(link.normalizedUrl);
+      }
+    }
+    const brokenBefore = brokenNow.size > 0 ? await brokenLastScan(scan.websiteId, scanId) : new Set<string>();
+    const stillApproved = [...history.approvedBrokenLinks].filter((url) => brokenBefore.has(url));
+    const signal = compareBrokenLinks(baselineLinkPages, confirmedLinks(currentLinkPages, brokenBefore), {
+      excludeUrls: new Set([...monitoredPageUrls, ...history.reportedBrokenLinks, ...stillApproved]),
+      maxSamples: MAX_BROKEN_LINKS_KEPT,
     });
-    const scored = brokenSignal ? scoreChange(brokenSignal) : null;
-    if (brokenSignal && scored && !knownSite.has(changeConditionKey(scored))) {
-      await prisma.changeEvent.create({
-        data: {
-          websiteId: scan.websiteId,
-          monitoredPageId: null,
-          scanId,
-          category: CATEGORY_TO_ENUM[scored.category],
-          changeType: scored.changeType,
-          severity: scored.severity as ChangeSeverity,
-          title: scored.title,
-          description: scored.description,
-          previousValue: scored.previousValue,
-          currentValue: scored.currentValue,
+    const scored = signal ? scoreChange(signal) : null;
+    if (signal && scored) {
+      await store(
+        {
+          ...scored,
           metadata: {
-            brokenLinks: brokenSignal.samples,
-            totalChecked: brokenSignal.totalChecked,
-          } as never,
-          status: "NEW",
+            brokenLinks: signal.samples.slice(0, 50),
+            brokenUrls: signal.samples.map((l) => l.url),
+            totalChecked: signal.totalChecked,
+          },
         },
-      });
-      severities.push(scored.severity);
-      totalChanges++;
+        null,
+      );
     }
   } catch (err) {
     logger.error("broken link comparison failed", { scanId }, err);
   }
 
-  // Site-level robots.txt / sitemap regressions (website-wide - no page).
-  // Compared against the most recent previous capture: site meta has no
+  // A menu or footer entry gone from every page. Not while the site is being
+  // rebuilt (a new menu is the point), and only when every page was read.
+  const menuSignal = redesign || pagesFailed > 0 ? null : compareMenuLinks(baselineLinkPages, currentLinkPages);
+  const menuChange = menuSignal ? scoreChange(menuSignal) : null;
+  if (menuChange && !history.siteKeysWithApproved.has(changeConditionKey(menuChange))) await store(menuChange, null);
+
+  // Site-level robots.txt / sitemap / llms.txt regressions (website-wide - no
+  // page). Compared against the earlier captures: site meta has no
   // user-approved baseline concept. First capture produces no events.
+  let currentMeta: SiteMetaComparable | null = null;
   try {
-    // Explicit columns: the llms.txt ones are read separately below, so a
-    // database without them still compares robots.txt and sitemaps.
-    const metaSelect = {
-      id: true,
-      createdAt: true,
-      robotsTxtStatus: true,
-      robotsTxtContent: true,
-      robotsTxtHash: true,
-      sitemapUrl: true,
-      sitemapStatus: true,
-      sitemapUrlCount: true,
-      sitemapHash: true,
-    } as const;
-    const currentMeta = await prisma.siteMetaSnapshot.findUnique({ where: { scanId }, select: metaSelect });
-    if (currentMeta) {
-      const previousMeta = await prisma.siteMetaSnapshot.findFirst({
-        where: {
-          websiteId: scan.websiteId,
-          scanId: { not: scanId },
-          createdAt: { lt: currentMeta.createdAt },
-        },
-        orderBy: { createdAt: "desc" },
-        select: metaSelect,
-      });
-      const llms = await prisma.siteMetaSnapshot
-        .findMany({
-          where: { id: { in: [currentMeta.id, previousMeta?.id].filter((x): x is string => Boolean(x)) } },
-          select: { id: true, llmsTxtStatus: true, llmsTxtHash: true },
-        })
-        .catch(() => []);
-      // A capture that never looked for llms.txt has no row values at all
-      // (status AND hash null) - leave it undefined so it is not compared.
-      const withLlms = <T extends { id: string }>(m: T) => {
-        const row = llms.find((l) => l.id === m.id);
-        const looked = row && (row.llmsTxtStatus !== null || row.llmsTxtHash !== null);
-        return looked ? { ...m, llmsTxtStatus: row.llmsTxtStatus, llmsTxtHash: row.llmsTxtHash } : m;
-      };
-      for (const change of compareSiteMeta(previousMeta ? withLlms(previousMeta) : null, withLlms(currentMeta))) {
+    const captures = await loadSiteMeta(scan.websiteId, scanId);
+    if (captures) {
+      currentMeta = captures.current;
+      const siteDown =
+        downReported || !(await prisma.pageSnapshot.findFirst({ where: { scanId, httpStatus: { lt: 400 } }, select: { id: true } }));
+      for (const change of compareSiteMeta(captures.earlier, captures.current, { siteDown })) {
         if (knownSite.has(changeConditionKey(change))) continue;
-        await prisma.changeEvent.create({
-          data: {
-            websiteId: scan.websiteId,
-            monitoredPageId: null,
-            scanId,
-            category: CATEGORY_TO_ENUM[change.category],
-            changeType: change.changeType,
-            severity: change.severity as ChangeSeverity,
-            title: change.title,
-            description: change.description,
-            previousValue: change.previousValue,
-            currentValue: change.currentValue,
-            status: "NEW",
-          },
-        });
-        severities.push(change.severity);
-        totalChanges++;
+        await store(applyLearning(change, learnFrom(change, [], history.past)), null);
       }
     }
   } catch (err) {
     logger.error("site meta comparison failed", { scanId }, err);
+  }
+
+  let closed = 0;
+  try {
+    closed = await closeWhatIsOver(history, {
+      pages: new Map(compared.map((p) => [p.alerts.pageId, p])),
+      redesignOver: pagesCompared > 0 && pagesRedesigned === 0,
+      menuOver: pagesFailed === 0 && pagesCompared === snapshots.length && pagesCompared >= 3 && menuSignal === null && !redesign,
+      linksChecked,
+      brokenNow,
+      currentMeta,
+    });
+  } catch (err) {
+    logger.error("closing finished changes failed", { scanId }, err);
   }
 
   const highest = highestSeverity(severities) as ChangeSeverity | null;
@@ -663,27 +705,148 @@ export async function runComparisonForScan(
     pagesCompared,
     pagesFailed,
     pagesRedesigned,
+    closed,
   });
   return { changes: totalChanges, highest, pagesCompared, pagesFailed };
 }
 
-/**
- * Condition keys of events already reported and still open or ignored (or,
- * on a page, approved), for a page against one baseline, or for a website's
- * site-wide events. This scan's
- * own events were deleted at the top, so a retried comparison recreates them
- * rather than skipping them as repeats.
- */
-async function knownConditions(
-  where:
-    | { monitoredPageId: string; previousSnapshotId: string }
-    | { websiteId: string; monitoredPageId: null },
-): Promise<Set<string>> {
-  // Approved counts as known on a page (one baseline), not site-wide.
-  const statuses = where.monitoredPageId === null ? KNOWN_CHANGE_STATUSES : KNOWN_PAGE_CHANGE_STATUSES;
-  const rows = await prisma.changeEvent.findMany({
-    where: { ...where, status: { in: [...statuses] } },
-    select: { changeType: true, category: true, severity: true, currentValue: true },
+/** One page after its comparison. */
+interface ComparedPage {
+  alerts: PageAlerts;
+  found: AlertChange[];
+  looked: boolean;
+}
+
+/** More than the link check probes in one scan (MAX_LINK_CHECKS_PER_SCAN). */
+const MAX_BROKEN_LINKS_KEPT = 200;
+
+/** Links the previous scan found broken. */
+async function brokenLastScan(websiteId: string, scanId: string): Promise<Set<string>> {
+  const previousScan = await prisma.scan.findFirst({
+    where: { websiteId, id: { not: scanId }, status: { in: ["COMPLETED", "PARTIAL"] } },
+    orderBy: { createdAt: "desc" },
+    select: { snapshots: { select: { brokenLinks: true } } },
   });
-  return new Set(rows.map((r) => changeConditionKey(r)));
+  const urls = new Set<string>();
+  for (const { brokenLinks } of previousScan?.snapshots ?? []) {
+    if (!Array.isArray(brokenLinks)) continue;
+    for (const link of brokenLinks) {
+      const url = (link as { normalizedUrl?: unknown } | null)?.normalizedUrl;
+      if (typeof url === "string") urls.add(url);
+    }
+  }
+  return urls;
+}
+
+/**
+ * A missing page (404, 410) is an answer. "No answer" and server errors are
+ * often the moment's: they count once the previous scan saw them too.
+ */
+function confirmedLinks(pages: PageLinkObservations[], brokenBefore: ReadonlySet<string>): PageLinkObservations[] {
+  const unsure = (status: number | null) => isBrokenLinkStatus(status) && status !== 404 && status !== 410;
+  return pages.map((p) => ({
+    ...p,
+    links: p.links.map((l) => (unsure(l.statusCode) && !brokenBefore.has(l.normalizedUrl) ? { ...l, statusCode: null } : l)),
+  }));
+}
+
+/** How many earlier captures of robots.txt and the sitemap to look back on. */
+const META_HISTORY = 12;
+
+async function loadSiteMeta(
+  websiteId: string,
+  scanId: string,
+): Promise<{ current: SiteMetaComparable; earlier: SiteMetaComparable[] } | null> {
+  // Explicit columns: the llms.txt ones are read separately below, so a
+  // database without them still compares robots.txt and sitemaps.
+  const select = {
+    id: true,
+    createdAt: true,
+    robotsTxtStatus: true,
+    robotsTxtContent: true,
+    robotsTxtHash: true,
+    sitemapUrl: true,
+    sitemapStatus: true,
+    sitemapUrlCount: true,
+    sitemapHash: true,
+  } as const;
+  const current = await prisma.siteMetaSnapshot.findUnique({ where: { scanId }, select });
+  if (!current) return null;
+  const earlier = await prisma.siteMetaSnapshot.findMany({
+    where: { websiteId, scanId: { not: scanId }, createdAt: { lt: current.createdAt } },
+    orderBy: { createdAt: "desc" },
+    take: META_HISTORY,
+    select,
+  });
+  const llms = await prisma.siteMetaSnapshot
+    .findMany({
+      where: { id: { in: [current.id, ...earlier.map((m) => m.id)] } },
+      select: { id: true, llmsTxtStatus: true, llmsTxtHash: true },
+    })
+    .catch(() => []);
+  // A capture that never looked for llms.txt has no row values at all
+  // (status AND hash null) - leave it undefined so it is not compared.
+  const withLlms = (m: typeof current): SiteMetaComparable => {
+    const row = llms.find((l) => l.id === m.id);
+    const looked = row && (row.llmsTxtStatus !== null || row.llmsTxtHash !== null);
+    return looked ? { ...m, llmsTxtStatus: row.llmsTxtStatus, llmsTxtHash: row.llmsTxtHash } : m;
+  };
+  return { current: withLlms(current), earlier: earlier.map(withLlms) };
+}
+
+/**
+ * Close the open changes that are no longer there, so the list shows what is
+ * wrong now. Until this existed nothing ever closed: a page that was down
+ * for an hour in spring was still an open CRITICAL in winter.
+ */
+async function closeWhatIsOver(
+  history: AlertHistory,
+  now: {
+    pages: ReadonlyMap<string, ComparedPage>;
+    redesignOver: boolean;
+    menuOver: boolean;
+    linksChecked: boolean;
+    brokenNow: ReadonlySet<string>;
+    currentMeta: SiteMetaComparable | null;
+  },
+): Promise<number> {
+  const LOOKS = ["visual_difference", "page_redesigned"];
+  const overOnPage = (e: OpenEvent, pageId: string, baseline: string | null, currentValue: string | null, previousValue: string | null) => {
+    const page = now.pages.get(pageId);
+    if (!page) return !history.livePages.has(pageId); // not scanned this time, or no longer monitored
+    // A new baseline was approved since: that difference was accepted.
+    if (page.alerts.baselineSnapshotId !== baseline) return true;
+    if (LOOKS.includes(e.changeType) && !page.looked) return false;
+    return isOver({ ...e, currentValue, previousValue }, page.found);
+  };
+  const over = history.open.filter((e) => {
+    if (e.monitoredPageId) {
+      return overOnPage(e, e.monitoredPageId, e.previousSnapshotId, e.currentValue, e.previousValue);
+    }
+    if (e.pages.length > 0) {
+      return e.pages.every((p) => overOnPage(e, p.pageId, p.baseline, p.current, p.previous));
+    }
+    if (e.changeType === "site_redesigned") return now.redesignOver;
+    if (e.changeType === "menu_links_removed") return now.menuOver;
+    if (e.changeType === "internal_links_broken") {
+      return now.linksChecked && e.brokenUrls.length > 0 && !e.brokenUrls.some((url) => now.brokenNow.has(url));
+    }
+    return now.currentMeta !== null && siteMetaRecovered(e.changeType, e.previousValue, now.currentMeta);
+  });
+  const resolvedAt = new Date();
+  const plain = over.filter((e) => e.status !== "REVIEWED").map((e) => e.id);
+  if (plain.length > 0) {
+    await prisma.changeEvent.updateMany({
+      where: { id: { in: plain }, status: "NEW" },
+      data: { status: "RESOLVED", resolvedAt },
+    });
+  }
+  // "Mark reviewed" said this one matters: remember that past its closing.
+  for (const e of over.filter((x) => x.status === "REVIEWED")) {
+    await prisma.changeEvent.update({
+      where: { id: e.id },
+      data: { status: "RESOLVED", resolvedAt, metadata: { ...e.metadata, keepAlerting: true } as never },
+    });
+  }
+  return over.length;
 }

@@ -20,6 +20,8 @@ export interface SnapshotScript {
   isThirdParty: boolean;
   /** Known service name (e.g. "Google Analytics") if recognized, else null. */
   service: string | null;
+  /** False for a known service whose loss breaks nothing important (a video embed, an ad helper). */
+  vital?: boolean;
 }
 
 /** Observed state of a monitored conversion element (spec §23, Phase 9). */
@@ -206,10 +208,10 @@ export function compareSnapshots(
     }
 
     // --- SEO (spec §19) ---
-    if ((baseline.title ?? "") !== (current.title ?? "")) {
+    if (!sameWords(baseline.title, current.title)) {
       signals.push({ kind: "title", previous: baseline.title, current: current.title });
     }
-    if ((baseline.metaDescription ?? "") !== (current.metaDescription ?? "")) {
+    if (!sameWords(baseline.metaDescription, current.metaDescription)) {
       signals.push({
         kind: "meta_description",
         previous: baseline.metaDescription,
@@ -230,7 +232,7 @@ export function compareSnapshots(
     if ((baseline.robotsMeta ?? "") !== (current.robotsMeta ?? "")) {
       signals.push({ kind: "robots", previous: baseline.robotsMeta, current: current.robotsMeta });
     }
-    if (baseline.h1Values.join("") !== current.h1Values.join("")) {
+    if (!sameWords(headingKey(baseline.h1Values), headingKey(current.h1Values))) {
       signals.push({ kind: "h1", previous: baseline.h1Values, current: current.h1Values });
     }
 
@@ -266,6 +268,7 @@ export function compareSnapshots(
         kind: "internal_links_removed",
         count: removed.length,
         total: baselineInternal.size,
+        added: added.length,
       });
     }
     if (added.length > 0 && !signInOnly) {
@@ -277,7 +280,7 @@ export function compareSnapshots(
     const currentScripts = new Map(current.scripts.map((s) => [scriptKey(s), s]));
     for (const [key, s] of baselineScripts) {
       if (!currentScripts.has(key)) {
-        signals.push({ kind: "script_removed", domain: s.domain, service: s.service });
+        signals.push({ kind: "script_removed", domain: s.domain, service: s.service, vital: s.vital });
       }
     }
     for (const [key, s] of currentScripts) {
@@ -373,6 +376,21 @@ export function compareSnapshots(
 
   const order = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
   return scored.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
+}
+
+/**
+ * The same words, whatever the spacing. How "that<br>pays" is read ("that
+ * pays" or "thatpays") depends on the markup around it, not on the words:
+ * three MEDIUM "H1 changed" alerts in production were only that.
+ */
+function sameWords(a: string | null, b: string | null): boolean {
+  const key = (v: string | null) => (v ?? "").normalize("NFKC").replace(/[\s\u200b\ufeff\u00ad]+/g, "");
+  return key(a) === key(b);
+}
+
+/** H1s as a set in a fixed order: a slider starting on another slide is the same page. */
+function headingKey(values: string[]): string {
+  return [...new Set(values.map((v) => v.replace(/\s+/g, "")))].sort().join("|");
 }
 
 function normalizeText(v: string | null): string {

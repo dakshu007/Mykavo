@@ -30,6 +30,9 @@ import { loadSnapshotHistory, writeScanHistory } from "./scan-history-store";
 
 const PROBE_CONCURRENCY = 4;
 const WRITE_CONCURRENCY = 5;
+/** Links that failed get a second, slower look: this many, one at a time, after a pause. */
+const MAX_RECHECKS = 40;
+const RECHECK_PAUSE_MS = 5_000;
 
 function safeNormalize(url: string | null): string | null {
   if (!url) return null;
@@ -108,6 +111,20 @@ export async function checkLinksForScan(
   const statuses = new Map<string, number>(plan.reused);
   for (const { url, status } of probed) {
     if (status !== null) statuses.set(url, status);
+  }
+
+  // A server error can be ours to blame: many quick requests, or a deploy in
+  // progress. Ask again calmly, the way a visitor would, and believe the
+  // second answer. (Production: one site got 11 HIGH alerts for links that
+  // answered HTTP 500 under our checks and changed from scan to scan.)
+  const failed = [...statuses].filter(([url, status]) => isBrokenLinkStatus(status) && !known.has(url)).map(([url]) => url);
+  if (failed.length > 0) {
+    await new Promise((resolve) => setTimeout(resolve, RECHECK_PAUSE_MS));
+    for (const url of failed.slice(0, MAX_RECHECKS)) {
+      const again = await probeLinkStatus(url, { getOnly: true });
+      if (again.status === null) statuses.delete(url);
+      else statuses.set(url, again.status);
+    }
   }
 
   // Record the statuses where the links live, plus each page's broken

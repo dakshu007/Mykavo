@@ -86,16 +86,24 @@ describe("compareSnapshots", () => {
   });
 
   it("groups removed internal links into one change", () => {
-    const changes = compareSnapshots(
-      BASE,
-      withChanges({
-        links: [{ normalizedUrl: "https://shop.test/a", linkType: "INTERNAL" }],
-        textHash: "text-b",
-      }),
-    );
-    const removed = changes.find((c) => c.changeType === "internal_links_removed");
-    expect(removed).toBeDefined();
-    expect(removed?.title).toMatch(/2 internal links removed/);
+    const links = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, i) => ({
+        normalizedUrl: `https://shop.test/p${from + i}`,
+        linkType: "INTERNAL" as const,
+      }));
+    const changes = compareSnapshots(withChanges({ links: links(0, 20) }), withChanges({ links: links(0, 8) }));
+    const removed = changes.filter((c) => c.changeType === "internal_links_removed");
+    expect(removed).toHaveLength(1);
+    expect(removed[0].title).toBe("12 fewer internal links");
+    // The same twelve gone, twelve others in their place: a rotated list.
+    expect(compareSnapshots(withChanges({ links: links(0, 20) }), withChanges({ links: links(12, 32) }))).toEqual([]);
+  });
+
+  it("does not call spacing or slide order a change", () => {
+    const before = withChanges({ title: "Fast  hosting", metaDescription: "Our plans", h1Values: ["Hosting that pays", "Second"] });
+    const after = withChanges({ title: "Fast hosting ", metaDescription: "Our\nplans", h1Values: ["Second", "Hosting thatpays"] });
+    expect(compareSnapshots(before, after)).toEqual([]);
+    expect(compareSnapshots(before, { ...after, h1Values: ["Hosting that pays more"] })[0]?.changeType).toBe("h1_changed");
   });
 
   it("flags a disappeared analytics script as HIGH", () => {
@@ -124,15 +132,13 @@ describe("compareSnapshots", () => {
     expect(perf?.severity).toBe("HIGH");
   });
 
-  it("emits content_text when text changes, content_dom when only structure changes", () => {
+  it("reports changed words, and nothing when only the markup moved", () => {
     expect(
       compareSnapshots(BASE, withChanges({ textHash: "text-b", domHash: "dom-b" })).some(
         (c) => c.changeType === "text_changed",
       ),
     ).toBe(true);
-    const domOnly = compareSnapshots(BASE, withChanges({ domHash: "dom-b" }));
-    expect(domOnly.some((c) => c.changeType === "dom_changed")).toBe(true);
-    expect(domOnly.some((c) => c.changeType === "text_changed")).toBe(false);
+    expect(compareSnapshots(BASE, withChanges({ domHash: "dom-b" }))).toEqual([]);
   });
 });
 

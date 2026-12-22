@@ -101,3 +101,40 @@ export function compareBrokenLinks(
     samples: broken.slice(0, maxSamples),
   };
 }
+
+/** Links this short are menu entries (/pricing, /contact-us); longer slugs are mostly posts. */
+const MENU_SLUG_MAX_HYPHENS = 2;
+
+function looksLikeMenuLink(url: string): boolean {
+  try {
+    const segments = new URL(url).pathname.split("/").filter(Boolean);
+    return segments.length === 1 && (segments[0].match(/-/g)?.length ?? 0) <= MENU_SLUG_MAX_HYPHENS && !/\d{3,}/.test(segments[0]);
+  } catch {
+    return false;
+  }
+}
+
+export type MenuLinksSignal = Extract<ChangeSignal, { kind: "menu_links_removed" }>;
+
+/**
+ * Links that were on every monitored page and are now on none of them (spec
+ * §20: "important navigation link disappears"). One page losing a link is
+ * mostly content moving on; every page losing the same one is the menu or
+ * the footer. Needs three pages, so "every page" means something.
+ */
+export function compareMenuLinks(
+  baselinePages: PageLinkObservations[],
+  currentPages: PageLinkObservations[],
+): MenuLinksSignal | null {
+  if (baselinePages.length < 3 || currentPages.length !== baselinePages.length) return null;
+  const internal = (p: PageLinkObservations) =>
+    new Set(p.links.filter((l) => l.linkType === "INTERNAL").map((l) => l.normalizedUrl));
+  const before = baselinePages.map(internal);
+  const now = currentPages.map(internal);
+  // A page that came back with no links at all was not read properly.
+  if (now.some((links, i) => links.size === 0 && before[i].size > 0)) return null;
+  const everywhere = [...before[0]].filter((url) => before.every((links) => links.has(url)));
+  const urls = everywhere.filter((url) => looksLikeMenuLink(url) && !now.some((links) => links.has(url))).sort();
+  if (urls.length === 0) return null;
+  return { kind: "menu_links_removed", urls, pages: baselinePages.length };
+}

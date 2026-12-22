@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compareBrokenLinks,
+  compareMenuLinks,
   isBrokenLinkStatus,
   type PageLinkObservations,
 } from "./links";
@@ -122,5 +123,28 @@ describe("compareBrokenLinks", () => {
       ],
     );
     expect(result?.totalChecked).toBe(2); // x + gone; y was never checked
+  });
+});
+
+describe("compareMenuLinks", () => {
+  const page = (pageUrl: string, urls: string[]) => ({
+    pageUrl,
+    links: urls.map((u) => ({ normalizedUrl: `https://a.com${u}`, linkType: "INTERNAL" as const, statusCode: null })),
+  });
+  const before = [
+    page("/", ["/pricing", "/about", "/a-very-long-post-slug-here"]),
+    page("/x", ["/pricing", "/about", "/a-very-long-post-slug-here"]),
+    page("/y", ["/pricing", "/about", "/a-very-long-post-slug-here", "/only-y"]),
+  ];
+
+  it("reports a menu entry gone from every page, and not a rotated post", () => {
+    const now = before.map((p) => page(p.pageUrl, ["/about"]));
+    expect(compareMenuLinks(before, now)?.urls).toEqual(["https://a.com/pricing"]);
+  });
+
+  it("says nothing while one page still has it, on small sites, or when a page was not read", () => {
+    expect(compareMenuLinks(before, [before[0], page("/x", ["/about"]), page("/y", ["/about"])])).toBeNull();
+    expect(compareMenuLinks(before.slice(0, 2), [page("/", ["/about"]), page("/x", ["/about"])])).toBeNull();
+    expect(compareMenuLinks(before, [page("/", ["/about"]), page("/x", ["/about"]), page("/y", [])])).toBeNull();
   });
 });

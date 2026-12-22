@@ -14,6 +14,7 @@ export { comparePlatform } from "./platform";
 export { isPageRedesign, siteRedesignSignal, type RedesignEvidence } from "./redesign";
 export {
   compareBrokenLinks,
+  compareMenuLinks,
   isBrokenLinkStatus,
   type LinkObservation,
   type PageLinkObservations,
@@ -31,6 +32,7 @@ export {
 } from "@mykavo/severity-engine";
 export {
   compareSiteMeta,
+  siteMetaRecovered,
   robotsBlocksAll,
   parseSitemap,
   type SiteMetaComparable,
@@ -42,3 +44,23 @@ export {
   KNOWN_PAGE_CHANGE_STATUSES,
   type ChangeConditionInput,
 } from "./dedupe";
+export {
+  applyLearning,
+  dropEchoes,
+  groupAcrossPages,
+  groupedPages,
+  isKnown,
+  isOver,
+  learnFrom,
+  learnedOf,
+  learnedSentence,
+  selectAlerts,
+  underSiteRedesign,
+  type AlertChange,
+  type GroupedPage,
+  type KnownChange,
+  type Learned,
+  type PageAlerts,
+  type PastChange,
+  type StoredChange,
+} from "./alerts";

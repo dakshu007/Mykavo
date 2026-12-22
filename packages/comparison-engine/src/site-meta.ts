@@ -90,109 +90,182 @@ const OK = (status: number | null): boolean => status !== null && status >= 200 
 const SIGNIFICANT_SHRINK_MIN_PREVIOUS = 10;
 
 /**
- * Compare two site-meta captures. `previous` is the most recent earlier
- * capture (site meta has no user-approved baseline concept); null on a
- * website's first capture - which produces no signals (baseline behavior).
+ * What one capture says about a file. "unclear" is no answer, a 5xx, or a
+ * refusal such as 402, 403 or 429: the file may be fine and the server was
+ * not, so nothing is concluded from it on its own.
+ */
+type FileState = "there" | "gone" | "unclear";
+
+function stateOf(status: number | null, isTheFile: boolean): FileState {
+  if (OK(status)) return isTheFile ? "there" : "gone";
+  return status === 404 || status === 410 ? "gone" : "unclear";
+}
+
+/** A catch-all route answers /robots.txt with the site's own web page. */
+function isWebPage(body: string | null): boolean {
+  return /^\s*(<!--[\s\S]*?-->\s*)*<(!doctype|html|head|body)\b/i.test(body ?? "");
+}
+
+const robotsState = (m: SiteMetaComparable) => stateOf(m.robotsTxtStatus, !isWebPage(m.robotsTxtContent));
+const sitemapState = (m: SiteMetaComparable) => stateOf(m.sitemapStatus, true);
+const llmsState = (m: SiteMetaComparable) => stateOf(m.llmsTxtStatus ?? null, Boolean(m.llmsTxtHash));
+
+/**
+ * The last capture worth comparing with, and whether the file was lost.
+ *
+ * A 404 is an answer and counts at once. An unclear capture counts only when
+ * the one before it was unclear too, and then exactly once: one slow or
+ * overloaded moment must not read as "your sitemap is gone".
+ */
+function settle(
+  earlier: readonly SiteMetaComparable[],
+  current: SiteMetaComparable,
+  state: (m: SiteMetaComparable) => FileState,
+): { before: SiteMetaComparable; lost: boolean; now: FileState } | null {
+  const run = earlier.findIndex((m) => state(m) !== "unclear");
+  if (run === -1) return null; // never seen clearly: nothing to compare with
+  const before = earlier[run];
+  const now = state(current);
+  const was = state(before) === "there";
+  if (now === "unclear") return run === 1 && was ? { before, lost: true, now } : null;
+  return { before, lost: was && now === "gone" && run < 2, now };
+}
+
+/** robots.txt as rules only: comments, blank lines, spacing and letter case of the fields do not count. */
+function robotsRules(content: string | null): string {
+  return (content ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.replace(/#.*$/, "").trim())
+    .filter(Boolean)
+    .map((line) => line.replace(/^([\w-]+)\s*:\s*/, (_, field: string) => `${field.toLowerCase()}:`))
+    .join("\n");
+}
+
+/**
+ * Compare a site-meta capture with the earlier ones, newest first (site meta
+ * has no user-approved baseline concept). No earlier capture, no signals.
+ *
+ * `siteDown`: every page of this scan failed. That is one problem and the
+ * pages already say so; robots.txt, sitemap and llms.txt answering with the
+ * same error are not three more.
  */
 export function compareSiteMeta(
-  previous: SiteMetaComparable | null,
+  earlier: readonly SiteMetaComparable[],
   current: SiteMetaComparable,
+  options: { siteDown?: boolean } = {},
 ): ScoredChange[] {
-  if (!previous) return [];
+  if (earlier.length === 0 || options.siteDown) return [];
 
   const signals: ChangeSignal[] = [];
 
   // robots.txt
-  const hadRobots = OK(previous.robotsTxtStatus);
-  const hasRobots = OK(current.robotsTxtStatus);
-  if (hadRobots && !hasRobots) {
-    signals.push({
-      kind: "robots_txt_removed",
-      previousStatus: previous.robotsTxtStatus as number,
-      currentStatus: current.robotsTxtStatus,
-    });
-  } else if (hasRobots && (!hadRobots || previous.robotsTxtHash !== current.robotsTxtHash)) {
-    const previousBlocked =
-      hadRobots && previous.robotsTxtContent !== null
-        ? robotsBlocksAll(previous.robotsTxtContent)
-        : false;
-    const currentBlocked =
-      current.robotsTxtContent !== null ? robotsBlocksAll(current.robotsTxtContent) : false;
-    signals.push({
-      kind: "robots_txt_changed",
-      appeared: !hadRobots,
-      newlyBlocksAll: currentBlocked && !previousBlocked,
-      previous: previous.robotsTxtContent,
-      current: current.robotsTxtContent,
-    });
-  }
-
-  // AI crawlers: which ones robots.txt keeps out of the whole site. A
-  // missing robots.txt allows everyone. Skipped when the whole site was just
-  // blocked for every crawler - that CRITICAL already says it.
-  const robotsReadable = (m: SiteMetaComparable) =>
-    OK(m.robotsTxtStatus) ? m.robotsTxtContent : m.robotsTxtStatus !== null && m.robotsTxtStatus >= 400 && m.robotsTxtStatus < 500 ? "" : null;
-  const prevRobots = robotsReadable(previous);
-  const currRobots = robotsReadable(current);
-  const blockedEveryone = signals.some((sig) => sig.kind === "robots_txt_changed" && sig.newlyBlocksAll);
-  if (prevRobots !== null && currRobots !== null && !blockedEveryone) {
-    const before = new Set(blockedAiCrawlers(prevRobots).map((c) => c.agent));
-    const after = blockedAiCrawlers(currRobots);
-    const newly = after.filter((c) => !before.has(c.agent));
-    if (newly.length > 0) {
+  const robots = settle(earlier, current, robotsState);
+  if (robots) {
+    const { before, now } = robots;
+    const had = robotsState(before) === "there";
+    if (robots.lost) {
       signals.push({
-        kind: "ai_crawlers_blocked",
-        crawlers: newly.map((c) => `${c.agent} (${c.owner})`),
-        highImpact: newly.some((c) => HIGH_IMPACT_AI_AGENTS.has(c.agent)),
+        kind: "robots_txt_removed",
+        previousStatus: before.robotsTxtStatus as number,
+        currentStatus: current.robotsTxtStatus,
+      });
+    } else if (now === "there" && (!had || robotsRules(before.robotsTxtContent) !== robotsRules(current.robotsTxtContent))) {
+      signals.push({
+        kind: "robots_txt_changed",
+        appeared: !had,
+        newlyBlocksAll:
+          robotsBlocksAll(current.robotsTxtContent ?? "") && !(had && robotsBlocksAll(before.robotsTxtContent ?? "")),
+        previous: had ? before.robotsTxtContent : null,
+        current: current.robotsTxtContent,
       });
     }
-    const afterSet = new Set(after.map((c) => c.agent));
-    const unblocked = [...before].filter((a) => !afterSet.has(a));
-    if (unblocked.length > 0) signals.push({ kind: "ai_crawlers_unblocked", crawlers: unblocked });
+
+    // AI crawlers: which ones robots.txt keeps out of the whole site. A
+    // missing robots.txt allows everyone. Skipped when the whole site was just
+    // blocked for every crawler - that CRITICAL already says it.
+    const blockedEveryone = signals.some((sig) => sig.kind === "robots_txt_changed" && sig.newlyBlocksAll);
+    if (now !== "unclear" && !blockedEveryone) {
+      const wasBlocked = new Set(blockedAiCrawlers(had ? (before.robotsTxtContent ?? "") : "").map((c) => c.agent));
+      const blocked = blockedAiCrawlers(now === "there" ? (current.robotsTxtContent ?? "") : "");
+      const newly = blocked.filter((c) => !wasBlocked.has(c.agent));
+      if (newly.length > 0) {
+        signals.push({
+          kind: "ai_crawlers_blocked",
+          crawlers: newly.map((c) => `${c.agent} (${c.owner})`),
+          highImpact: newly.some((c) => HIGH_IMPACT_AI_AGENTS.has(c.agent)),
+        });
+      }
+      const blockedNow = new Set(blocked.map((c) => c.agent));
+      const unblocked = [...wasBlocked].filter((a) => !blockedNow.has(a));
+      if (unblocked.length > 0) signals.push({ kind: "ai_crawlers_unblocked", crawlers: unblocked });
+    }
   }
 
-  // llms.txt - only when both captures looked for it.
-  if (previous.llmsTxtStatus !== undefined && current.llmsTxtStatus !== undefined) {
-    const hadLlms = OK(previous.llmsTxtStatus ?? null) && Boolean(previous.llmsTxtHash);
-    const hasLlms = OK(current.llmsTxtStatus ?? null) && Boolean(current.llmsTxtHash);
-    if (hadLlms && !hasLlms) {
+  // llms.txt - only captures that looked for it.
+  if (current.llmsTxtStatus !== undefined) {
+    const llms = settle(earlier.filter((m) => m.llmsTxtStatus !== undefined), current, llmsState);
+    if (llms?.lost) {
       signals.push({ kind: "llms_txt_removed", currentStatus: current.llmsTxtStatus ?? null });
-    } else if (!hadLlms && hasLlms) {
-      signals.push({ kind: "llms_txt_appeared" });
-    } else if (hadLlms && hasLlms && previous.llmsTxtHash !== current.llmsTxtHash) {
-      signals.push({ kind: "llms_txt_changed" });
+    } else if (llms?.now === "there") {
+      if (llmsState(llms.before) === "gone") signals.push({ kind: "llms_txt_appeared" });
+      else if (llms.before.llmsTxtHash !== current.llmsTxtHash) signals.push({ kind: "llms_txt_changed" });
     }
   }
 
   // sitemap
-  const hadSitemap = OK(previous.sitemapStatus);
-  const hasSitemap = OK(current.sitemapStatus);
-  const sitemapUrl = current.sitemapUrl ?? previous.sitemapUrl ?? "sitemap.xml";
-  if (hadSitemap && !hasSitemap) {
-    signals.push({
-      kind: "sitemap_removed",
-      sitemapUrl,
-      currentStatus: current.sitemapStatus,
-    });
-  } else if (
-    hadSitemap &&
-    hasSitemap &&
-    previous.sitemapUrlCount !== null &&
-    current.sitemapUrlCount !== null &&
-    previous.sitemapUrlCount >= SIGNIFICANT_SHRINK_MIN_PREVIOUS &&
-    current.sitemapUrlCount < previous.sitemapUrlCount / 2
-  ) {
-    signals.push({
-      kind: "sitemap_url_count",
-      previous: previous.sitemapUrlCount,
-      current: current.sitemapUrlCount,
-      sitemapUrl,
-    });
-  } else if (hadSitemap && hasSitemap && previous.sitemapHash !== current.sitemapHash) {
-    signals.push({ kind: "sitemap_content_changed", sitemapUrl });
+  const sitemap = settle(earlier, current, sitemapState);
+  if (sitemap) {
+    const sitemapUrl = current.sitemapUrl ?? sitemap.before.sitemapUrl ?? "sitemap.xml";
+    // A capture that could not read a child sitemap has no count: use the last one that has.
+    const counted = earlier.find((m) => sitemapState(m) === "there" && m.sitemapUrlCount !== null);
+    if (sitemap.lost) {
+      signals.push({ kind: "sitemap_removed", sitemapUrl, currentStatus: current.sitemapStatus });
+    } else if (
+      sitemap.now === "there" &&
+      sitemapState(sitemap.before) === "there" &&
+      counted &&
+      current.sitemapUrlCount !== null &&
+      counted.sitemapUrlCount! >= SIGNIFICANT_SHRINK_MIN_PREVIOUS &&
+      current.sitemapUrlCount < counted.sitemapUrlCount! / 2
+    ) {
+      signals.push({
+        kind: "sitemap_url_count",
+        previous: counted.sitemapUrlCount!,
+        current: current.sitemapUrlCount,
+        sitemapUrl,
+      });
+    } else if (sitemap.now === "there" && sitemap.before.sitemapHash !== current.sitemapHash) {
+      signals.push({ kind: "sitemap_content_changed", sitemapUrl });
+    }
   }
 
   return signals
     .map(scoreChange)
     .filter((change): change is ScoredChange => change !== null);
+}
+
+/**
+ * Whether a reported loss is over, judged by the newest capture. False when
+ * that capture cannot tell: an unclear answer closes nothing.
+ */
+export function siteMetaRecovered(changeType: string, previousValue: string | null, current: SiteMetaComparable): boolean {
+  const robots = robotsState(current);
+  switch (changeType) {
+    case "robots_txt_removed":
+      return robots === "there";
+    case "robots_txt_blocks_all":
+      return robots === "gone" || (robots === "there" && !robotsBlocksAll(current.robotsTxtContent ?? ""));
+    case "ai_crawlers_blocked":
+      return robots === "gone" || (robots === "there" && blockedAiCrawlers(current.robotsTxtContent ?? "").length === 0);
+    case "llms_txt_removed":
+      return current.llmsTxtStatus !== undefined && llmsState(current) === "there";
+    case "sitemap_removed":
+      return sitemapState(current) === "there";
+    case "sitemap_shrank": {
+      const before = Number(/^(\d+)/.exec(previousValue ?? "")?.[1] ?? NaN);
+      return sitemapState(current) === "there" && current.sitemapUrlCount !== null && current.sitemapUrlCount >= before * 0.8;
+    }
+    default:
+      return false;
+  }
 }
