@@ -50,7 +50,16 @@ export type StreamLine =
   | AskEvent
   | { type: "conversation"; id: string; title: string }
   /** More to come: call /api/ask/continue. `slow` when the last round ran out of time. */
-  | { type: "continue"; slow?: boolean };
+  | { type: "continue"; slow?: boolean }
+  /** Nothing new: keeps the connection open while Kavo thinks. */
+  | { type: "ping" };
+
+/**
+ * Hosts and proxies close a response that stays silent, and Kavo can think
+ * for a long while without writing a word, so the stream says something
+ * at least this often.
+ */
+export const PING_EVERY_MS = 5_000;
 
 /**
  * Streams newline-delimited JSON. `work` emits events; when it returns
@@ -75,6 +84,7 @@ export function ndjsonStream(
         }
       };
       if (first) emit(first);
+      const ping = setInterval(() => emit({ type: "ping" }), PING_EVERY_MS);
       try {
         const outcome = await work(emit, request.signal);
         if (outcome === "continue") emit({ type: "continue" });
@@ -82,6 +92,7 @@ export function ndjsonStream(
       } catch {
         emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
       } finally {
+        clearInterval(ping);
         open = false;
         try {
           controller.close();

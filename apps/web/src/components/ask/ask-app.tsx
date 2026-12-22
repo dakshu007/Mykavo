@@ -114,6 +114,7 @@ type StreamLine =
   | { type: "done" }
   | { type: "rewind"; chars: number }
   | { type: "continue"; slow?: boolean }
+  | { type: "ping" }
   | { type: "error"; code: string; message: string };
 
 /** What one streamed response ended with. */
@@ -132,7 +133,24 @@ interface StreamEnd {
 /** Requests one answer may take; each one is a short server call. */
 const MAX_CONTINUES = 14;
 /** Dropped connections in a row before Kavo gives up and offers a retry. */
-const MAX_DROPS = 3;
+const MAX_DROPS = 5;
+
+/** Wait before reconnecting: longer each time, and until the device is back online (a minute at most). */
+async function beforeReconnect(drops: number, signal: AbortSignal): Promise<void> {
+  await new Promise((r) => setTimeout(r, Math.min(1_200 * drops * drops, 12_000)));
+  if (navigator.onLine || signal.aborted) return;
+  await new Promise<void>((resolve) => {
+    const settle = () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", settle);
+      signal.removeEventListener("abort", settle);
+      resolve();
+    };
+    const timer = window.setTimeout(settle, 60_000);
+    window.addEventListener("online", settle);
+    signal.addEventListener("abort", settle);
+  });
+}
 
 const AUDIT_COMMAND = SLASH_COMMANDS.find((c) => c.id === "audit")!;
 
@@ -391,7 +409,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       const decoder = new TextDecoder();
       let buffer = "";
       for (;;) {
-        const { value, done } = await reader.read();
+        let chunk: ReadableStreamReadResult<Uint8Array>;
+        try {
+          chunk = await reader.read();
+        } catch (err) {
+          // Stopped by the person. Anything else is a broken connection: report
+          // how far it got, so the answer is picked up from there.
+          if (err instanceof DOMException && err.name === "AbortError") throw err;
+          break;
+        }
+        const { value, done } = chunk;
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         let nl: number;
@@ -483,7 +510,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         if (signal.aborted) return;
         if (drops > 0) {
           patchLast((m) => ({ ...m, status: "Reconnecting" }));
-          await new Promise((r) => setTimeout(r, 1_200 * drops));
+          await beforeReconnect(drops, signal);
           if (signal.aborted) return;
         }
         let end: StreamEnd;
@@ -491,7 +518,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           const res = await fetch("/api/ask/continue", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ conversationId: id, ...(slowRun > 0 ? { slow: slowRun } : {}) }),
+            body: JSON.stringify({ conversationId: id, ...(slowRun > 0 ? { slow: slowRun } : {}), ...(drops > 0 ? { drops } : {}) }),
             signal,
           });
           if (!res.ok) {
@@ -520,7 +547,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         trimTail(end.tail);
         drops += 1;
         if (drops > MAX_DROPS) {
-          giveUp("Kavo lost the connection. Your progress is saved, so try again.");
+          giveUp("The connection dropped. Everything Kavo checked is saved, so it can carry on from there.");
           return;
         }
       }
@@ -791,6 +818,29 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     const i = lastUserIndex(messages);
     if (i >= 0) void send(messages[i].text, { replaceLast: true });
   }, [messages, send]);
+
+  /** Pick up an answer that failed part way: the finished checks are kept and it is not a new question. */
+  const carryOn = useCallback(async () => {
+    if (busy || !conversationId) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    stick.current = true;
+    setBusy(true);
+    patchLast((m) => ({ ...m, error: undefined, status: "Picking up where Kavo stopped" }));
+    try {
+      await continueAnswer(conversationId, controller.signal);
+    } catch {
+      if (controller.signal.aborted) patchLast((m) => ({ ...m, status: undefined, stopped: true }));
+      else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+      setMessages((all) => {
+        persist(conversationId, all);
+        return all;
+      });
+    }
+  }, [busy, conversationId, continueAnswer, patchLast, persist]);
 
   const editLast = useCallback(() => {
     if (busy) return;
@@ -1204,6 +1254,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                       thinking={busy && i === messages.length - 1}
                       onAsk={(q) => void send(q)}
                       onRetry={!busy && lastUser >= 0 && i === messages.length - 1 ? retry : undefined}
+                      onCarryOn={!busy && conversationId && i === messages.length - 1 ? () => void carryOn() : undefined}
                       onFeedback={(v) => setFeedback(i, v)}
                       onReport={() => openReport(i)}
                       checklist={

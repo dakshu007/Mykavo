@@ -23,7 +23,10 @@ import {
   dailyBudgetMicroUsd,
   startOfUtcDay,
   NO_FALLBACK_MODELS,
+  THINKING,
+  askBetas,
 } from "@/lib/ask/limits";
+import { CUT_OFF, answerText, openToolUseIds, stoppedResults } from "@/lib/ask/turns";
 
 /**
  * Ask Kavo's agent loop.
@@ -227,6 +230,38 @@ async function appendMessage(
   ]);
 }
 
+/**
+ * Store a step of an answer, but only when the conversation still ends with
+ * `after`. When a connection drops, the old request can still be running
+ * while the browser's next one redoes the same step; the first to store it
+ * wins, and the other gets null and stops. Two copies of a step would make
+ * the history invalid for the model.
+ */
+async function appendStep(
+  conversationId: string,
+  after: string,
+  role: "user" | "assistant",
+  content: unknown,
+): Promise<string | null> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`select id from ask_conversation where id = ${conversationId} for update`;
+    const last = await tx.askMessage.findFirst({
+      where: { conversationId },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+    if (last?.id !== after) return null;
+    // Dated here: the database's now() is the transaction's start, which can
+    // be before the step this one waited for.
+    const row = await tx.askMessage.create({
+      data: { conversationId, role, content: content as Prisma.InputJsonValue, fromPerson: false, createdAt: new Date() },
+      select: { id: true },
+    });
+    await tx.askConversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } });
+    return row.id;
+  });
+}
+
 /** Rounds may start until this long into a request; Netlify stops functions at 60s. */
 const ROUND_START_DEADLINE_MS = 25_000;
 
@@ -296,8 +331,11 @@ function roundsSinceQuestion(rows: { role: string; fromPerson: boolean }[]): num
   return n;
 }
 
-/** "slow": the round ran out of time and must be redone in a fresh request. */
-export type RunOutcome = "done" | "continue" | "slow" | "error";
+/**
+ * "slow": the round ran out of time and must be redone in a fresh request.
+ * "superseded": another request already did this step (see appendStep).
+ */
+export type RunOutcome = "done" | "continue" | "slow" | "superseded" | "error";
 
 /**
  * Work on the latest question: run model rounds (each one streamed, booked
@@ -343,12 +381,30 @@ export async function runRounds(params: {
   const rows = await prisma.askMessage.findMany({
     where: { conversationId },
     orderBy: { createdAt: "asc" },
-    select: { role: true, content: true, fromPerson: true },
+    select: { id: true, role: true, content: true, fromPerson: true },
   });
-  // Nothing waiting: the last message is already Kavo's answer.
-  if (rows.length === 0 || rows[rows.length - 1]!.role === "assistant") {
+  const newest = rows[rows.length - 1];
+  if (!newest) {
     emit({ type: "done" });
     return "done";
+  }
+  let lastId = newest.id;
+  if (newest.role === "assistant") {
+    const open = openToolUseIds(newest.content);
+    if (open.length === 0) {
+      // Already answered, but the connection dropped before the browser had
+      // it all (it discards the unfinished step's text), so send it again.
+      const text = answerText(newest.content);
+      if (text) emit({ type: "text", text });
+      emit({ type: "done" });
+      return "done";
+    }
+    // The last request died while its checks ran: close them and carry on.
+    const results = stoppedResults(open, CUT_OFF);
+    const id = await appendStep(conversationId, newest.id, "user", results);
+    if (!id) return "continue";
+    lastId = id;
+    rows.push({ id, role: "user", content: results as unknown as Prisma.JsonValue, fromPerson: false });
   }
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = rows.map((r) => ({
     role: r.role === "assistant" ? "assistant" : "user",
@@ -382,7 +438,7 @@ export async function runRounds(params: {
           tools: toolsFor(plan),
           // The last round has no tools, so Kavo must answer with what it has.
           ...(lastRound ? { tool_choice: { type: "none" as const } } : {}),
-          thinking: { type: "adaptive" },
+          thinking: THINKING,
           // After repeated cut-short rounds, think less so the round fits the time.
           output_config: { effort: slow >= SLOW_LOWER_EFFORT_AFTER ? "low" : "medium" },
           // Caches the growing conversation, so each round pays full price
@@ -390,9 +446,8 @@ export async function runRounds(params: {
           cache_control: { type: "ephemeral" },
           // A safety decline is retried on a fallback model inside the call
           // (Haiku has no server-side fallback, so it does not ask for one).
-          ...(NO_FALLBACK_MODELS.has(model)
-            ? {}
-            : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
+          betas: askBetas(model),
+          ...(NO_FALLBACK_MODELS.has(model) ? {} : { fallbacks: "default" as const }),
           messages,
         },
         { signal: roundSignal },
@@ -403,11 +458,11 @@ export async function runRounds(params: {
       });
       message = await stream.finalMessage();
     } catch (err) {
+      // Cut short: the tokens used so far are still billed, so book them.
+      const partial = roundSignal.aborted ? stream?.currentMessage : undefined;
+      if (partial) await bookUsage({ workspaceId, plan, message: partial, outcome: "unusable" }).catch(() => undefined);
       if (params.signal?.aborted) return "error";
       if (deadline.signal.aborted) {
-        // Out of time: the tokens used so far are still billed, so book them.
-        const partial = stream?.currentMessage;
-        if (partial) await bookUsage({ workspaceId, plan, message: partial, outcome: "unusable" }).catch(() => undefined);
         if (roundChars > 0) emit({ type: "rewind", chars: roundChars });
         emit({ type: "status", text: "Still working on it" });
         return "slow";
@@ -417,6 +472,8 @@ export async function runRounds(params: {
         status: err instanceof Anthropic.APIError ? err.status : undefined,
         error: err instanceof Error ? err.message : String(err),
       });
+      // Whoever carries on redoes this round, so its half-written text goes.
+      if (roundChars > 0) emit({ type: "rewind", chars: roundChars });
       const busy = err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError;
       emit({
         type: "error",
@@ -433,7 +490,9 @@ export async function runRounds(params: {
     const refused = message.stop_reason === "refusal";
     await bookUsage({ workspaceId, plan, message, outcome: refused ? "unusable" : "ok" });
     // Stored exactly as received, so the next turn replays it unchanged.
-    await appendMessage(conversationId, "assistant", message.content);
+    const answerId = await appendStep(conversationId, lastId, "assistant", message.content);
+    if (!answerId) return "superseded";
+    lastId = answerId;
     messages.push({ role: "assistant", content: message.content });
 
     if (refused) {
@@ -480,7 +539,9 @@ export async function runRounds(params: {
       }),
     );
     // All results of a round go back in one user message.
-    await appendMessage(conversationId, "user", results);
+    const resultsId = await appendStep(conversationId, lastId, "user", results);
+    if (!resultsId) return "superseded";
+    lastId = resultsId;
     messages.push({ role: "user", content: results });
     emit({ type: "text", text: "\n\n" });
     emit({ type: "status", text: "Writing the answer" });

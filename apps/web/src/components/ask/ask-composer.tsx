@@ -572,12 +572,14 @@ function ModelPicker({
                 data-item={allowed ? "" : undefined}
                 data-model
                 tabIndex={-1}
+                // The mouse moves the same highlight the arrow keys do, so only one row is ever lit.
+                onMouseEnter={(e) => e.currentTarget.focus({ preventScroll: true })}
                 onClick={() => {
                   onModel(m.id);
                   setPlace(null);
                   button.current?.focus();
                 }}
-                className="flex h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] outline-none enabled:hover:bg-kv-ink/6 enabled:focus:bg-kv-ink/6 disabled:cursor-not-allowed disabled:opacity-35"
+                className="mt-0.5 flex h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] outline-none enabled:focus:bg-kv-ink/6 disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <span className="font-medium text-kv-ink">{m.name}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px] text-kv-mut">{m.blurb}</span>
