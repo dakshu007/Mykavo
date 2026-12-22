@@ -1225,7 +1225,7 @@ html[data-promo="black-friday"] body:has([data-landing-nav])::before {
 /* Ask Kavo's colours. One set of names, two looks: paper (day) and ink (night).
    The theme lives on <html data-ask-theme>, so menus and dialogs follow it too. */
 :root {
-  --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-lift: 0 18px 50px -18px rgba(21, 21, 21, 0.28), 0 2px 8px -3px rgba(21, 21, 21, 0.1); --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #74766b;
+  --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-lift: 0 18px 50px -18px rgba(21, 21, 21, 0.28), 0 2px 8px -3px rgba(21, 21, 21, 0.1); --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #6b6d62;
   --kv-bg: #fbfaf3; --kv-side: #f3f1e6; --kv-card: #ffffff; --kv-pale: #fff3b0; --kv-pale2: #fff8d6;
   --kv-red: #b42318; --kv-red-bg: #fff1f0; --kv-green: #05603a; --kv-green-bg: #ecfdf3; --kv-amber: #b54708; --kv-amber-bg: #fffaeb; --kv-blue: #175cd3; --kv-blue-bg: #eff8ff;
 }
@@ -1250,6 +1250,40 @@ html[data-ask-theme="night"] {
 .ask-flash { animation: ask-flash 1.4s ease-out; }
 @keyframes ask-drawer { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 .ask-drawer { animation: ask-drawer 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* Numbered steps: the number sits in a small round chip. */
+.ask-steps { list-style: none; padding-left: 0; }
+.ask-steps > li { position: relative; padding-left: 36px; counter-increment: ask-step; }
+.ask-steps > li::before {
+  content: counter(ask-step);
+  position: absolute; left: 0; top: 2px;
+  display: grid; place-items: center;
+  width: 24px; height: 24px; border-radius: 999px;
+  background: color-mix(in srgb, var(--kv-ink) 8%, transparent);
+  color: var(--kv-ink); font-size: 12.5px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums;
+}
+
+/* Where the reading voice is in an answer. */
+.ask-range {
+  appearance: none; height: 20px; cursor: pointer; border-radius: 999px;
+  background: linear-gradient(to right, #ffd400 var(--at, 0%), color-mix(in srgb, var(--kv-ink) 16%, transparent) var(--at, 0%)) center / 100% 4px no-repeat;
+}
+.ask-range::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; border-radius: 999px; background: #ffd400; border: 2px solid var(--kv-solid); }
+.ask-range::-moz-range-thumb { width: 10px; height: 10px; border-radius: 999px; background: #ffd400; border: 2px solid var(--kv-solid); }
+.ask-range:focus-visible { outline: 2px solid var(--kv-ink); outline-offset: 2px; }
+
+/* A tick box in Kavo's own style. */
+.ask-tick {
+  appearance: none; flex: none; display: grid; place-items: center;
+  width: 19px; height: 19px; border-radius: 6px; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--kv-ink) 32%, transparent); background: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.ask-tick:hover:enabled { border-color: var(--kv-ink); }
+.ask-tick:disabled { cursor: default; }
+.ask-tick:checked { background: #12b76a; border-color: #12b76a; }
+.ask-tick:checked::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ask-tick:focus-visible { outline: 2px solid var(--kv-ink); outline-offset: 2px; }
 
 /* The last fix ticked: paper falls once over the list. */
 @keyframes ask-party { from { transform: translateY(-14px) rotate(0); opacity: 1; } to { transform: translateY(190px) rotate(300deg); opacity: 0; } }
@@ -1293,7 +1327,7 @@ html[data-ask-theme="night"] {
   /* A report is always printed on paper colours, whatever the screen shows. */
   html[data-ask-theme="night"][data-ask-print] {
     color-scheme: light;
-    --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #74766b;
+    --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #6b6d62;
     --kv-bg: #fbfaf3; --kv-side: #f3f1e6; --kv-card: #ffffff; --kv-pale: #fff3b0; --kv-pale2: #fff8d6;
     --kv-red: #b42318; --kv-red-bg: #fff1f0; --kv-green: #05603a; --kv-green-bg: #ecfdf3; --kv-amber: #b54708; --kv-amber-bg: #fffaeb; --kv-blue: #175cd3; --kv-blue-bg: #eff8ff;
   }

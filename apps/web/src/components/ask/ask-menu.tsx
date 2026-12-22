@@ -61,18 +61,23 @@ export function ActionsMenu({
 
   useEffect(() => {
     if (!open) return;
-    menu.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
+    menu.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus({ preventScroll: true });
     const onDown = (e: MouseEvent) => {
       if (!menu.current?.contains(e.target as Node) && !button.current?.contains(e.target as Node)) setPlace(null);
     };
     const onMove = () => setPlace(null);
+    // Scrolling closes it only when its button really moved away from it.
+    const from = button.current?.getBoundingClientRect().top ?? 0;
+    const onScroll = () => {
+      if (Math.abs((button.current?.getBoundingClientRect().top ?? 0) - from) > 8) setPlace(null);
+    };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("resize", onMove);
-    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       window.removeEventListener("resize", onMove);
-      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [open]);
 

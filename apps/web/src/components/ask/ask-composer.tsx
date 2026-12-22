@@ -1,15 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowUp, Check, ChevronDown, CornerDownLeft, Globe, Mic, Pencil, Plug, Plus, RotateCcw, Square, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CornerDownLeft, Flame, Globe, Mic, Pencil, Plug, Plus, RotateCcw, Snowflake, Sprout, Square, X, Zap } from "lucide-react";
+import dynamic from "next/dynamic";
 import { KavoPal } from "@/components/mascot/kavo-pal";
 import { Snowman } from "@/components/mascot/christmas";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { mainUrl } from "@/lib/ask/host";
 import { applySlashCommand, matchSlashCommands, type SlashCommand } from "@/lib/ask/ui-commands";
-import { ANSWER_STYLES, STYLE_LABELS, type AnswerStyle } from "@/lib/ask/answer-style";
+import { STYLE_LABELS, type AnswerStyle } from "@/lib/ask/answer-style";
 import { planBadge } from "@/lib/ask/ui-models";
 import { voiceErrorMessage, withTranscript } from "@/lib/ask/ui-voice";
+
+const StyleSlider = dynamic(() => import("@/components/ask/style-slider").then((m) => m.StyleSlider), {
+  ssr: false,
+  loading: () => <div className="h-[141px]" />,
+});
 
 /**
  * The Ask Kavo composer. The box holds only what you write, a plus menu, the
@@ -58,6 +64,7 @@ export function Composer({
   onConnections,
   queued = null,
   onCancelQueued,
+  onLatest,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -84,6 +91,8 @@ export function Composer({
   /** A message waiting for the current answer to finish. */
   queued?: string | null;
   onCancelQueued?: () => void;
+  /** Jumps to the end of the conversation; given only while the reader is further up. */
+  onLatest?: () => void;
 }) {
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -219,7 +228,7 @@ export function Composer({
           </button>
         </div>
       ) : null}
-      {!menuOpen || big ? <Company busy={busy} /> : null}
+      {!menuOpen || big ? <Company busy={busy} onLatest={onLatest} /> : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -335,7 +344,7 @@ export function Composer({
  * Kavo's character keeps you company on the edge of the box: with a snowman
  * at Christmas, in a party hat at New Year. Tap it and it hops.
  */
-function Company({ busy }: { busy: boolean }) {
+function Company({ busy, onLatest }: { busy: boolean; onLatest?: () => void }) {
   const [season, setSeason] = useState<string | undefined>();
   const [hops, setHops] = useState(0);
   useEffect(() => {
@@ -343,11 +352,24 @@ function Company({ busy }: { busy: boolean }) {
     return () => window.clearTimeout(timer);
   }, []);
   return (
-    <div aria-hidden className="pointer-events-none flex h-[30px] items-end justify-end gap-0.5 pr-7">
+    <div className="relative">
+    {onLatest ? (
+      <button
+        type="button"
+        onClick={onLatest}
+        aria-label="Jump to the latest"
+        title="Jump to the latest"
+        className="ask-pop ask-float absolute bottom-1.5 left-1/2 z-10 -ml-4 inline-flex size-8 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
+      >
+        <ArrowDown className="size-4" aria-hidden />
+      </button>
+    ) : null}
+    <div aria-hidden className="pointer-events-none flex h-[38px] items-end justify-end gap-0.5 pr-7">
       {season === "christmas" ? <Snowman scale={2} outlined className="-mb-[2px]" /> : null}
       <span key={hops} onClick={() => setHops((n) => n + 1)} className={`pointer-events-auto cursor-pointer ${hops ? "pal-hop" : ""}`}>
         <KavoPal scale={2} hat={season === "new-year" ? "party" : season === "christmas"} outlined busy={busy} className="-mb-[2px]" />
       </span>
+    </div>
     </div>
   );
 }
@@ -445,8 +467,10 @@ function useVoiceInput(value: string, onChange: (v: string) => void) {
 /**
  * Which model answers, and how it writes. Models the plan doesn't include are
  * simply greyed out. The menu opens towards whichever side has room, so it is
- * never cut off. Arrows move, Esc closes and returns focus.
+ * never cut off. Arrows and Tab move, Esc closes and returns focus.
  */
+const STYLE_ICONS = { simple: Sprout, balanced: Snowflake, technical: Flame } as const;
+
 function ModelPicker({
   models,
   model,
@@ -466,6 +490,7 @@ function ModelPicker({
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const current = models.all.find((m) => m.id === model) ?? models.all.find((m) => m.id === models.default);
+  const StyleIcon = STYLE_ICONS[style];
   const anyLocked = models.all.some((m) => !models.allowed.includes(m.id));
 
   function openMenu() {
@@ -475,7 +500,7 @@ function ModelPicker({
     const below = window.innerHeight - r.bottom - 16;
     const right = Math.max(12, window.innerWidth - r.right);
     setPlace(
-      below >= 330 || below > above
+      below >= 420 || below > above
         ? { top: r.bottom + 6, right, maxHeight: below }
         : { bottom: window.innerHeight - r.top + 6, right, maxHeight: above },
     );
@@ -518,7 +543,11 @@ function ModelPicker({
       setPlace(null);
       button.current?.focus();
     } else if (e.key === "Tab") {
-      setPlace(null);
+      // The model, the slider and the link, round and round, until Esc.
+      e.preventDefault();
+      const stops = Array.from(menu.current?.querySelectorAll<HTMLElement>("[data-model][aria-checked=true], [role=slider], a[data-item]") ?? []);
+      const on = stops.findIndex((el) => el === document.activeElement || (el.matches("[data-model]") && document.activeElement?.matches("[data-model]")));
+      stops[(on + (e.shiftKey ? -1 : 1) + stops.length) % stops.length]?.focus();
     }
   }
 
@@ -534,28 +563,31 @@ function ModelPicker({
             openMenu();
           }
         }}
-        aria-haspopup="menu"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         aria-label={`Model: ${current?.name ?? "default"}. Answers: ${STYLE_LABELS[style].name}. Change`}
         className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors hover:bg-kv-ink/6 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink ${open ? "bg-kv-ink/6" : ""}`}
       >
         <span className="font-medium text-kv-ink">{current?.name ?? "Model"}</span>
-        <span className="text-kv-faint">{STYLE_LABELS[style].name}</span>
+        <span className="inline-flex items-center gap-1 text-kv-mut">
+          <StyleIcon className="size-3.5" aria-hidden />
+          <span className="max-[380px]:sr-only">{STYLE_LABELS[style].name}</span>
+        </span>
         <ChevronDown className="size-3.5 text-kv-faint" aria-hidden />
       </button>
       {open ? (
         <div
           ref={menu}
           id={menuId}
-          role="menu"
+          role="dialog"
           aria-label="Model and answer style"
           onKeyDown={onMenuKey}
           style={place}
-          className="ask-pop ask-float fixed z-[60] w-[280px] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl p-1.5"
+          className="ask-pop ask-float fixed z-[60] w-[336px] max-w-[calc(100vw-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl p-1.5"
           data-lenis-prevent
         >
-          <p className="px-3 pb-1 pt-1.5 text-[12px] text-kv-faint">Model</p>
+          <div role="radiogroup" aria-label="Model" className="pt-0.5">
           {models.all.map((m) => {
             const allowed = models.allowed.includes(m.id);
             const selected = m.id === model;
@@ -564,7 +596,7 @@ function ModelPicker({
               <button
                 key={m.id}
                 type="button"
-                role="menuitemradio"
+                role="radio"
                 aria-checked={selected}
                 aria-label={allowed ? `${m.name}, ${m.blurb}` : `${m.name}, not on your plan. Comes with ${plan}`}
                 title={allowed ? undefined : `Comes with ${plan}`}
@@ -579,7 +611,7 @@ function ModelPicker({
                   setPlace(null);
                   button.current?.focus();
                 }}
-                className="mt-0.5 flex h-10 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] outline-none enabled:focus:bg-kv-ink/6 disabled:cursor-not-allowed disabled:opacity-35"
+                className="mt-0.5 flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] outline-none enabled:focus:bg-kv-ink/6 disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <span className="font-medium text-kv-ink">{m.name}</span>
                 <span className="min-w-0 flex-1 truncate text-[13px] text-kv-mut">{m.blurb}</span>
@@ -587,30 +619,14 @@ function ModelPicker({
               </button>
             );
           })}
-          <div className="mx-3 my-1.5 h-px bg-kv-ink/8" aria-hidden />
-          <p className="px-3 pb-1.5 pt-1 text-[12px] text-kv-faint">Answers</p>
-          <div className="mx-1.5 mb-1.5 grid grid-cols-3 rounded-xl bg-kv-ink/6 p-0.5" role="group" aria-label="Answer style">
-            {ANSWER_STYLES.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={style === id}
-                title={STYLE_LABELS[id].blurb}
-                data-item
-                tabIndex={-1}
-                onClick={() => onStyle(id)}
-                className={`h-8 rounded-[10px] text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-kv-ink ${style === id ? "bg-kv-card font-medium text-kv-ink shadow-sm" : "text-kv-mut hover:text-kv-ink"}`}
-              >
-                {STYLE_LABELS[id].name}
-              </button>
-            ))}
+          </div>
+          <div className="mx-1.5 mb-1 mt-2.5">
+            <StyleSlider style={style} onStyle={onStyle} />
           </div>
           {anyLocked ? (
             <a
               href={mainUrl("/pricing")}
               data-item
-              role="menuitem"
               tabIndex={-1}
               className="block rounded-xl px-3 py-2 text-[13px] text-kv-mut outline-none hover:text-kv-ink focus:bg-kv-ink/6 focus:text-kv-ink"
             >

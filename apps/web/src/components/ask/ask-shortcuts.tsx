@@ -65,6 +65,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     [["S"], "Open the SEO Engineer"],
     [["G"], "Open your Google keywords"],
     [["F"], "Open your fix board"],
+    [["P"], "Open or minimise your plan"],
     [["N"], "Day or night"],
     [["B"], "Hide or show the sidebar"],
     [["Enter"], "Send"],

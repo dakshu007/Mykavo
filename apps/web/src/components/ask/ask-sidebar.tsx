@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Download,
   Keyboard,
@@ -26,6 +26,7 @@ import { useModKey } from "@/components/ask/ask-shortcuts";
 import { mainUrl } from "@/lib/ask/host";
 import { creditNumber, resetLine, shareLeft, type CreditsView } from "@/lib/ask/ui-credits";
 import type { LocalConversation } from "@/lib/ask/local-store";
+import { clampSidebarWidth, loadSidebarWidth, saveSidebarWidth, SIDEBAR_WIDTH } from "@/lib/ask/ui-prefs";
 import { groupConversations, searchConversations, type SearchHit } from "@/lib/ask/ui-sidebar";
 
 /**
@@ -45,6 +46,66 @@ export function BetaPill() {
     <span className="rounded-md bg-kv-pale px-1.5 py-px text-[11px] font-medium text-kv-ink">
       Beta
     </span>
+  );
+}
+
+/**
+ * The sidebar's right edge: drag it to make the sidebar wider or narrower,
+ * all the way left to fold it away, double click to reset. Arrow keys work too.
+ */
+function ResizeHandle({ width, onWidth, onCollapse }: { width: number; onWidth: (w: number) => void; onCollapse: () => void }) {
+  const [dragging, setDragging] = useState(false);
+  const from = useRef({ x: 0, width: 0 });
+  const set = (w: number) => {
+    const next = clampSidebarWidth(w);
+    onWidth(next);
+    return next;
+  };
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Sidebar width"
+      aria-valuemin={SIDEBAR_WIDTH.min}
+      aria-valuemax={SIDEBAR_WIDTH.max}
+      aria-valuenow={width}
+      tabIndex={0}
+      title="Drag to resize, double click to reset"
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        from.current = { x: e.clientX, width };
+        setDragging(true);
+      }}
+      onPointerMove={(e) => {
+        if (dragging) set(from.current.width + e.clientX - from.current.x);
+      }}
+      onPointerUp={(e) => {
+        if (!dragging) return;
+        setDragging(false);
+        const wanted = from.current.width + e.clientX - from.current.x;
+        if (wanted < SIDEBAR_WIDTH.min - 80) {
+          onWidth(from.current.width);
+          onCollapse();
+        } else saveSidebarWidth(set(wanted));
+      }}
+      onPointerCancel={() => setDragging(false)}
+      onDoubleClick={() => saveSidebarWidth(set(SIDEBAR_WIDTH.start))}
+      onKeyDown={(e) => {
+        const step = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+        if (step) {
+          e.preventDefault();
+          saveSidebarWidth(set(width + step));
+        }
+      }}
+      className="group/edge absolute inset-y-0 -right-1.5 z-30 hidden w-3 cursor-col-resize touch-none outline-none md:block"
+    >
+      <span
+        aria-hidden
+        className={`absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 transition-colors duration-150 group-hover/edge:bg-[#FFD400] group-focus-visible/edge:bg-[#FFD400] ${dragging ? "bg-[#FFD400]" : ""}`}
+      />
+    </div>
   );
 }
 
@@ -105,13 +166,20 @@ export function AskSidebar({
   );
   const searching = query.trim() !== "";
   const modKey = useModKey();
+  const [width, setWidth] = useState<number>(SIDEBAR_WIDTH.start);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setWidth(loadSidebarWidth()), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   return (
     <aside
-      className={`${open ? "fixed inset-0 z-40 flex" : "hidden"} w-full flex-col bg-kv-side ${collapsed ? "md:hidden" : "md:static md:flex md:w-[264px] md:shrink-0"}`}
+      style={{ "--ask-side": `${width}px` } as React.CSSProperties}
+      className={`${open ? "fixed inset-0 z-40 flex" : "hidden"} w-full flex-col bg-kv-side ${collapsed ? "md:hidden" : "md:relative md:z-auto md:flex md:w-[var(--ask-side)] md:shrink-0 md:inset-auto"}`}
       aria-label="Ask Kavo"
       data-lenis-prevent={open ? true : undefined}
     >
+      <ResizeHandle width={width} onWidth={setWidth} onCollapse={onCollapse} />
       <div className="flex h-14 items-center justify-between pl-4 pr-2.5">
         <a href={mainUrl("/")} className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
           <KavoMark size={26} />
@@ -178,7 +246,7 @@ export function AskSidebar({
             }}
             placeholder="Search"
             autoComplete="off"
-            className="h-9 w-full rounded-lg bg-transparent pl-[34px] pr-8 text-[16px] outline-none transition-colors placeholder:text-kv-ink hover:bg-kv-ink/5 focus:bg-kv-card focus:placeholder:text-kv-faint md:text-[14px] [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-lg bg-transparent pl-9 pr-8 text-[16px] outline-none transition-colors placeholder:text-kv-ink hover:bg-kv-ink/5 focus:bg-kv-card focus:placeholder:text-kv-faint md:text-[14px] [&::-webkit-search-cancel-button]:hidden"
           />
           {query ? (
             <button

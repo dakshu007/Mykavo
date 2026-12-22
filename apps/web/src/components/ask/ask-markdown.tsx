@@ -3,7 +3,8 @@
 import { Children, createContext, isValidElement, memo, useContext, useState } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Check, CircleCheck, Copy, Lightbulb, ListChecks, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowRight, Check, Copy, PanelRight, Sparkles } from "lucide-react";
+import { PixelIcon } from "@/components/ask/pixel-icon";
 import { isCalloutKind, remarkCallouts, type CalloutKind } from "@/lib/ask/ui-callouts";
 import { settleMarkdown, splitSections } from "@/lib/ask/ui-stream";
 import { checklistKey, checklistProgress, isTicked, type AnswerTicks } from "@/lib/ask/ui-checklist";
@@ -14,9 +15,10 @@ import { checklistKey, checklistProgress, isTicked, type AnswerTicks } from "@/l
  * in a new tab without passing ranking credit; code blocks get a copy button,
  * since fixes are meant to be pasted.
  *
- * Two extras: `> [!CRITICAL]`, `> [!WARNING]`, `> [!TIP]` and `> [!OK]`
- * blockquotes become callout cards, and task lists (`- [ ] item`) become a
- * fix checklist the person can tick (kept on this device by the caller).
+ * Three extras: `> [!CRITICAL]`, `> [!WARNING]`, `> [!TIP]` and `> [!OK]`
+ * blockquotes become finding cards, task lists (`- [ ] item`) become a fix
+ * checklist the person can tick (kept on this device by the caller), and a
+ * "Do this first" section becomes the one step that stands out.
  */
 
 /** How a rendered answer's checklist reads and stores ticks. Without it, boxes are read-only. */
@@ -28,6 +30,10 @@ export interface ChecklistBinding {
 const ChecklistContext = createContext<ChecklistBinding | null>(null);
 /** Asks Kavo to re-check a finished list; only offered on the latest answer. */
 const VerifyContext = createContext<((question: string) => void) | null>(null);
+/** Asks Kavo to help with one finding or step; only offered on the latest answer. */
+const HelpContext = createContext<((question: string) => void) | null>(null);
+/** The fix list is open in the plan beside the chat, so it is not shown twice. */
+const DockedContext = createContext(false);
 const ItemContext = createContext<{ key: string; fromAnswer: boolean } | null>(null);
 
 type HastNode = NonNullable<ExtraProps["node"]>;
@@ -83,21 +89,30 @@ function TaskList({ items, children }: { items: { key: string; fromAnswer: boole
     setWasDone(all);
     setParty(all);
   }
+  const docked = useContext(DockedContext);
   return (
-    <div className={`relative my-4 overflow-hidden rounded-xl border bg-kv-card ${all ? "border-[#12B76A]/50" : "border-kv-ink/12"}`}>
-      <div className="flex items-center gap-2 border-b border-kv-ink/8 bg-kv-side px-3.5 py-2">
-        <ListChecks className="size-4 shrink-0 text-kv-ink" aria-hidden />
-        <p className="text-[12.5px] font-semibold text-kv-ink" aria-live="polite">
-          {all ? `All ${total} fixed` : `${done} of ${total} fixed`}
+    <>
+    {docked ? (
+      <p className="my-4 hidden items-center gap-2 text-[14px] text-kv-mut xl:flex">
+        <PanelRight className="size-4 shrink-0" aria-hidden />
+        Your fix list is open on the right: {done} of {total} done.
+      </p>
+    ) : null}
+    <div className={`relative my-5 overflow-hidden rounded-[20px] border border-kv-ink/10 bg-kv-card ${docked ? "xl:hidden" : ""}`}>
+      <div className="flex items-center gap-3 px-4 pb-2 pt-3.5">
+        <p className="text-[14px] font-semibold text-kv-ink" aria-live="polite">
+          {all ? "All fixed" : "Fix list"} <span className="font-normal tabular-nums text-kv-mut">{done} of {total}</span>
         </p>
-        <div className="ml-auto h-1.5 w-24 overflow-hidden rounded-full bg-kv-ink/10 sm:w-32" aria-hidden>
-          <div
-            className={`h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none ${all ? "bg-[#12B76A]" : "bg-kv-ink"}`}
-            style={{ width: `${total ? (done / total) * 100 : 0}%` }}
-          />
+        <div className="ml-auto flex gap-[3px]" aria-hidden>
+          {items.slice(0, 16).map((i) => (
+            <span
+              key={i.key}
+              className={`h-1.5 w-3 rounded-full transition-colors duration-300 motion-reduce:transition-none ${isTicked(binding?.ticks, i.key, i.fromAnswer) ? "bg-[#12B76A]" : "bg-kv-ink/12"}`}
+            />
+          ))}
         </div>
       </div>
-      <ul className="divide-y divide-kv-ink/6">{children}</ul>
+      <ul className="px-2 pb-2">{children}</ul>
       {all && onVerify ? (
         <div className="flex flex-wrap items-center gap-2 border-t border-kv-ink/8 bg-kv-green-bg px-3.5 py-2.5 text-[13px] text-kv-green">
           <span className="font-semibold">Nice work. Want proof?</span>
@@ -130,6 +145,7 @@ function TaskList({ items, children }: { items: { key: string; fromAnswer: boole
         </span>
       ) : null}
     </div>
+    </>
   );
 }
 
@@ -144,7 +160,7 @@ function TaskItem({ itemKey, fromAnswer, children }: { itemKey: string; fromAnsw
   return (
     <li className="[&>p]:my-0">
       <label
-        className={`flex cursor-pointer items-start gap-3 px-3.5 py-2.5 leading-6 transition hover:bg-kv-bg [&_p]:my-0 ${
+        className={`flex cursor-pointer items-start gap-3 rounded-xl px-2.5 py-2 leading-6 transition-colors hover:bg-kv-ink/4 [&_p]:my-0 ${
           ticked
             ? "text-kv-faint line-through decoration-kv-faint/70 [&_a]:text-kv-faint [&_code]:text-kv-faint [&_strong]:text-kv-faint"
             : ""
@@ -171,58 +187,101 @@ function TaskCheckbox() {
       checked={ticked}
       disabled={!binding}
       onChange={(e) => binding?.onToggle(item.key, e.target.checked)}
-      className="mt-1 size-4 shrink-0 cursor-pointer accent-kv-ink disabled:cursor-default"
+      className="ask-tick mt-[3px]"
     />
   );
 }
 
-const CALLOUTS: Record<CalloutKind, { label: string; icon: LucideIcon; box: string; icon_: string; title: string }> = {
-  critical: {
-    label: "Critical",
-    icon: OctagonAlert,
-    box: "bg-kv-red-bg before:bg-[#F04438]",
-    icon_: "text-kv-red",
-    title: "text-kv-red",
-  },
-  warning: {
-    label: "Warning",
-    icon: TriangleAlert,
-    box: "bg-kv-amber-bg before:bg-[#F79009]",
-    icon_: "text-kv-amber",
-    title: "text-kv-amber",
-  },
-  tip: {
-    label: "Tip",
-    icon: Lightbulb,
-    box: "bg-kv-blue-bg before:bg-[#2E90FA]",
-    icon_: "text-kv-blue",
-    title: "text-kv-blue",
-  },
-  ok: {
-    label: "Looks good",
-    icon: CircleCheck,
-    box: "bg-kv-green-bg before:bg-[#12B76A]",
-    icon_: "text-kv-green",
-    title: "text-kv-green",
-  },
+const CALLOUTS: Record<CalloutKind, { label: string; tone: string }> = {
+  critical: { label: "Critical", tone: "text-kv-red" },
+  warning: { label: "Needs a look", tone: "text-kv-amber" },
+  tip: { label: "Good to know", tone: "text-kv-mut" },
+  ok: { label: "Looks good", tone: "text-kv-green" },
 };
 
-function Callout({ kind, children }: { kind: CalloutKind; children: React.ReactNode }) {
+/** The bold line a finding opens with, when it stands on its own; null when it is part of a sentence. */
+function headlineOf(quote: HastNode | undefined): string | null {
+  const p = quote?.children.find((c) => c.type === "element");
+  if (!p || p.type !== "element" || p.tagName !== "p") return null;
+  const parts = p.children.filter((c) => !(c.type === "text" && c.value.trim() === ""));
+  const first = parts[0];
+  if (!first || first.type !== "element" || first.tagName !== "strong") return null;
+  const text = hastText(first).trim();
+  const after = p.children.slice(p.children.indexOf(first) + 1).map((c) => (c.type === "element" && c.tagName === "br" ? "\n" : hastText(c))).join("");
+  return text.length > 3 && (/[.!?:]$/.test(text) || after === "" || /^\s*\n/.test(after)) ? text : null;
+}
+
+/** One finding: what it is, how serious, and a way to act on it. */
+function Callout({ kind, headline, summary, children }: { kind: CalloutKind; headline: boolean; summary: string; children: React.ReactNode }) {
   const c = CALLOUTS[kind];
+  const onHelp = useContext(HelpContext);
+  const canFix = onHelp && (kind === "critical" || kind === "warning");
   return (
     <div
       role="note"
       data-finding={kind}
       aria-label={c.label}
-      className={`relative my-4 overflow-hidden rounded-2xl py-3.5 pl-5 pr-4 text-kv-text before:absolute before:inset-y-0 before:left-0 before:w-1 ${c.box} [&>*:first-of-type]:mt-1 [&>*:last-child]:mb-0 [&_p]:my-1.5 [&_p]:leading-6`}
+      className="my-4 flex gap-3.5 rounded-[20px] border border-kv-ink/10 bg-kv-card p-4 text-kv-text"
     >
-      <p className={`!mt-0 flex items-center gap-1.5 text-[13px] font-semibold ${c.title}`}>
-        <c.icon className={`size-4 ${c.icon_}`} aria-hidden />
-        {c.label}
-      </p>
-      {children}
+      <PixelIcon kind={kind} className="mt-0.5" />
+      <div className="min-w-0 flex-1">
+        <p className={`text-[12.5px] font-medium leading-5 ${c.tone}`}>{c.label}</p>
+        <div
+          className={`[&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_p]:my-2 [&_p]:leading-[25px] ${
+            headline ? "[&>p:first-child>strong:first-child]:mb-0.5 [&>p:first-child>strong:first-child]:block [&>p:first-child>strong:first-child]:text-[16px] [&>p:first-child>strong:first-child]:leading-6" : ""
+          }`}
+        >
+          {children}
+        </div>
+        {canFix ? (
+          <button
+            type="button"
+            onClick={() => onHelp(`Help me fix this now, step by step, with the exact code or setting to change: ${summary}`.slice(0, 3900))}
+            className="group/fix -ml-0.5 mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-kv-ink/14 px-3 text-[13px] font-medium text-kv-ink transition-colors hover:border-kv-ink/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
+          >
+            Fix this with me
+            <ArrowRight className="size-3.5 transition-transform group-hover/fix:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+          </button>
+        ) : null}
+      </div>
     </div>
   );
+}
+
+const FIRST_STEP = /^#{1,4}\s+do this first\s*\n/i;
+
+/** "Do this first": the one step that matters most, set apart from the rest. */
+function FirstStep({ text }: { text: string }) {
+  const onHelp = useContext(HelpContext);
+  const body = text.replace(FIRST_STEP, "").trim();
+  if (!body) return null;
+  return (
+    <section aria-label="Do this first" className="my-6 rounded-[22px] bg-kv-pale2 px-5 pb-5 pt-4">
+      <h2 className="font-sans text-[13px] font-medium leading-5 text-kv-mut">Do this first</h2>
+      <div className="[&>*:first-child]:mt-0.5 [&>*:last-child]:mb-0 [&>p:first-child]:text-[17px] [&>p:first-child]:leading-[26px] [&>p:first-child]:text-kv-ink">
+        <Rendered text={body} />
+      </div>
+      {onHelp ? (
+        <button
+          type="button"
+          onClick={() => onHelp(`Help me do the first step now, one small step at a time, with the exact code or setting to use: ${plain(body)}`.slice(0, 3900))}
+          className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FFD400] px-4 text-[13.5px] font-semibold text-[#151515] transition-transform active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
+        >
+          <Sparkles className="size-3.5" aria-hidden /> Do it with me
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+/** Markdown as one short line of plain words, for a question about it. */
+function plain(text: string): string {
+  return text
+    .replace(/```[\s\S]*?(```|$)/g, " ")
+    .replace(/[*_`>#]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 600);
 }
 
 function CodeBlock({ children }: { children: React.ReactNode }) {
@@ -251,7 +310,7 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
           {copied ? "Copied" : "Copy"}
         </button>
       </div>
-      <pre className="overflow-x-auto p-4 text-[13px] leading-6 text-[#E9EBDF]" data-lenis-prevent>
+      <pre tabIndex={0} className="overflow-x-auto rounded-b-xl p-4 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-[#FFD400] text-[13px] leading-6 text-[#E9EBDF]" data-lenis-prevent>
         {children}
       </pre>
     </div>
@@ -282,12 +341,7 @@ function extractText(node: React.ReactNode): string {
 
 const components: Components = {
   h1: ({ children }) => <h2 className="mb-3 mt-7 text-[21px] font-semibold leading-7 tracking-tight text-kv-ink first:mt-1">{children}</h2>,
-  h2: ({ children }) => (
-    <h2 className="mb-2 mt-9 flex items-baseline gap-2.5 text-[19px] font-semibold leading-7 tracking-tight text-kv-ink first:mt-1">
-      <span aria-hidden className="inline-block size-2 shrink-0 translate-y-[-2px] rounded-[2px] bg-[#FFD400]" />
-      <span className="min-w-0">{children}</span>
-    </h2>
-  ),
+  h2: ({ children }) => <h2 className="mb-2 mt-9 text-[20px] font-semibold leading-7 tracking-[-0.015em] text-kv-ink first:mt-1">{children}</h2>,
   h3: ({ children }) => <h3 className="mb-2 mt-6 text-[16px] font-semibold leading-6 text-kv-ink">{children}</h3>,
   h4: ({ children }) => <h4 className="mb-1.5 mt-5 text-[14.5px] font-semibold text-kv-ink">{children}</h4>,
   p: ({ children }) => <p className="my-3 leading-7">{children}</p>,
@@ -295,10 +349,10 @@ const components: Components = {
     if (node && typeof className === "string" && className.includes("contains-task-list")) {
       return <TaskList items={taskItems(node)}>{children}</TaskList>;
     }
-    return <ul className="my-3 list-disc space-y-1.5 pl-6 marker:text-[#B5B6AA]">{children}</ul>;
+    return <ul className="my-3 list-disc space-y-1.5 pl-5 marker:text-kv-faint">{children}</ul>;
   },
   ol: ({ children, start }) => (
-    <ol start={start} className="my-3 list-decimal space-y-2 pl-6 marker:font-semibold marker:text-kv-ink">
+    <ol start={start} className="ask-steps my-4 space-y-2.5" style={{ counterReset: `ask-step ${(start ?? 1) - 1}` }}>
       {children}
     </ol>
   ),
@@ -329,25 +383,32 @@ const components: Components = {
     className ? (
       <code className={className}>{children}</code>
     ) : (
-      <code className="rounded-md border border-kv-ink/8 bg-kv-ink/[0.05] px-1.5 py-0.5 font-mono text-[0.86em] text-kv-ink">
+      <code className="rounded-[6px] bg-kv-ink/[0.07] px-[5px] py-[2px] font-mono text-[0.86em] text-kv-ink">
         {children}
       </code>
     ),
   table: ({ children }) => (
-    <div className="my-4 overflow-x-auto rounded-xl border border-kv-ink/12 bg-kv-card" data-lenis-prevent>
-      <table className="w-full border-collapse text-left text-[13.5px] [&_tbody_tr:nth-child(even)]:bg-kv-bg">{children}</table>
+    <div className="my-5 overflow-x-auto" data-lenis-prevent>
+      <table className="w-full border-collapse text-left text-[14px] [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">{children}</table>
     </div>
   ),
   th: ({ children }) => (
-    <th className="whitespace-nowrap border-b border-kv-ink/12 bg-kv-side px-3 py-2 text-[12.5px] font-semibold text-kv-body">
+    <th className="whitespace-nowrap border-b border-kv-ink/20 px-3 pb-2 text-[12.5px] font-medium text-kv-mut">
       {children}
     </th>
   ),
-  td: ({ children }) => <td className="border-b border-kv-ink/6 px-3 py-2 align-top leading-6">{children}</td>,
+  td: ({ children }) => <td className="border-b border-kv-ink/8 px-3 py-2.5 align-top leading-6">{children}</td>,
   blockquote: ({ node, children }) => {
     const kind = node?.properties?.dataCallout;
-    if (isCalloutKind(kind)) return <Callout kind={kind}>{children}</Callout>;
-    return <blockquote className="my-4 rounded-r-lg border-l-4 border-[#FFD400] bg-kv-pale2 px-4 py-2 text-kv-body">{children}</blockquote>;
+    if (isCalloutKind(kind)) {
+      const headline = headlineOf(node);
+      return (
+        <Callout kind={kind} headline={headline !== null} summary={(node ? hastText(node) : "").replace(/\s+/g, " ").trim().slice(0, 600)}>
+          {children}
+        </Callout>
+      );
+    }
+    return <blockquote className="my-4 rounded-2xl bg-kv-ink/4 px-4 py-1 text-kv-body">{children}</blockquote>;
   },
   hr: () => <hr className="my-7 border-kv-ink/10" />,
 };
@@ -376,22 +437,30 @@ export function AskMarkdown({
   streaming = false,
   checklist,
   onVerify,
+  onHelp,
+  docked = false,
 }: {
   text: string;
   streaming?: boolean;
   checklist?: ChecklistBinding;
   onVerify?: (question: string) => void;
+  /** Offers "Fix this with me" and "Do it with me". */
+  onHelp?: (question: string) => void;
+  /** This answer's fix list is open in the plan beside the chat. */
+  docked?: boolean;
 }) {
   const sections = splitSections(streaming ? settleMarkdown(text) : text);
   return (
     <VerifyContext.Provider value={onVerify ?? null}>
-      <ChecklistContext.Provider value={checklist ?? null}>
-        <div className="ask-answer break-words text-[15px] text-kv-text">
-          {sections.map((section, i) => (
-            <Rendered key={i} text={section} />
-          ))}
-        </div>
-      </ChecklistContext.Provider>
+      <HelpContext.Provider value={onHelp ?? null}>
+        <DockedContext.Provider value={docked}>
+          <ChecklistContext.Provider value={checklist ?? null}>
+            <div className="ask-answer break-words text-[15px] text-kv-text">
+              {sections.map((section, i) => (FIRST_STEP.test(section) ? <FirstStep key={i} text={section} /> : <Rendered key={i} text={section} />))}
+            </div>
+          </ChecklistContext.Provider>
+        </DockedContext.Provider>
+      </HelpContext.Provider>
     </VerifyContext.Provider>
   );
 }
