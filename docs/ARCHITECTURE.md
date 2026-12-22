@@ -126,6 +126,8 @@ Workers scale horizontally, retry idempotently, tolerate partial failures, and s
 - **The plan beside the chat** (`plan-panel.tsx`, `ui-plan.ts`) is the newest fix list Kavo wrote in the conversation. Nothing extra is stored: ticks live with the conversation in the browser.
 - **Findings** (`> [!CRITICAL]` and friends) and a "Do this first" heading in the answer's markdown become cards (`ask-markdown.tsx`).
 - **Reading aloud** uses the device's own voices (`listen-player.tsx`, `ui-voices.ts`), so it costs nothing and no text leaves the browser.
+- **The site under the box** (`site-picker.tsx`, `chosen-site.ts`) is remembered in the browser and sent with each question as its own marked block, after the server checks the website is in the workspace. A website named in the question wins.
+- **Search Console** (`/console`, Connections) reuses the per-website Google sign-in at `/api/gsc/connect`; numbers come from the stored daily sync, never live.
 - **Per device choices** (sidebar width, plan minimised, answer style, voice) are in `ui-prefs.ts`.
 
 ## 8. False-Positive Defense (core feature, not polish)
@@ -135,6 +137,10 @@ Workers scale horizontally, retry idempotently, tolerate partial failures, and s
 - Screenshot determinism: fixed viewport/scale/browser/locale/timezone, masks, ignored selectors.
 - Configurable thresholds; visual diff % alone never sets final severity.
 - Grouped alerts ("17 internal links became broken"), consecutive-scan confirmation for flappy signals.
+- **From a difference to an alert** (`apps/worker/src/compare-scan.ts`): find differences (`packages/comparison-engine`), score them (`packages/severity-engine`; `null` means nobody can act on it, so it is dropped), look again at what may be a glitch (page errors, broken links; scripts and response times wait for a second scan), then `selectAlerts` (`comparison-engine/src/alerts.ts`) drops what is already open, joins the same change on several pages into one event, and applies what the website's own history says.
+- **Grouped changes** have no `monitoredPageId`; their pages are in `metadata.pages`. Read them with `@mykavo/shared/change-groups` (`groupedPages`, `changeLocation`), never by hand.
+- **Learning** is a fixed rule over the last 90 days of the same website (`learnFrom`), never AI and never CRITICAL. It lowers the severity below the alert level and records why in `metadata.learned`. "Alert me about this" sets `metadata.keepAlerting`, which wins from then on.
+- **Closing**: `closeWhatIsOver` marks an open change RESOLVED when the scan no longer finds it.
 
 ## 9. Security Posture
 

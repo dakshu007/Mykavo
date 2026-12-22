@@ -8,6 +8,7 @@
 
 import { toolActivityLabel } from "@/lib/ask/tool-labels";
 import { STYLE_OPEN } from "@/lib/ask/answer-style";
+import { SITE_OPEN } from "@/lib/ask/chosen-site";
 import { CARRY_ON } from "@/lib/ask/turns-text";
 import { EARLIER_OPEN } from "@/lib/ask/limits";
 
@@ -53,7 +54,8 @@ export function toChatMessages(rows: StoredMessage[]): ChatMessage[] {
             b.type === "text" &&
             typeof b.text === "string" &&
             !b.text.startsWith(EARLIER_OPEN) &&
-            !b.text.startsWith(STYLE_OPEN),
+            !b.text.startsWith(STYLE_OPEN) &&
+            !b.text.startsWith(SITE_OPEN),
         )
         .map((b) => b.text as string)
         .join("\n");

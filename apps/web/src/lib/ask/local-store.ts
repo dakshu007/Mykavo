@@ -160,6 +160,27 @@ export function saveRecentSites(storageKey: string, sites: readonly string[]): v
   }
 }
 
+/* The website picked under the box: where a new conversation starts. */
+
+const PICKED_PREFIX = "mykavo-ask-site:";
+
+export function loadPickedSite(storageKey: string): string | null {
+  try {
+    const host = window.localStorage.getItem(`${PICKED_PREFIX}${storageKey}`);
+    return host && host.length < 254 ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePickedSite(storageKey: string, host: string): void {
+  try {
+    window.localStorage.setItem(`${PICKED_PREFIX}${storageKey}`, host);
+  } catch {
+    // storage full or blocked: the pick still holds until the page closes
+  }
+}
+
 /* An unsent question, so a reload or a closed tab does not lose it. */
 
 const DRAFT_PREFIX = "mykavo-ask-draft:";

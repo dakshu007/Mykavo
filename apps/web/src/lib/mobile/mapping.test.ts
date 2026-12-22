@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { baselineTargets } from "@/lib/change-pages";
 import {
   canUpdateBaseline,
   hasDiffImage,
@@ -244,5 +245,25 @@ describe("canUpdateBaseline", () => {
         currentSnapshot: { errorCode: "NAVIGATION_TIMEOUT" },
       }),
     ).toBe(false);
+  });
+});
+
+describe("a change on several pages", () => {
+  const metadata = {
+    pages: [
+      { pageId: "p1", url: "https://a.com/", baseline: "b1", snapshot: "s1", severity: "HIGH", previous: "A", current: "B" },
+      { pageId: "p2", url: "https://a.com/two", baseline: "b2", snapshot: "s2", severity: "HIGH", previous: "A", current: "B" },
+    ],
+  };
+
+  it("can update the baseline of its pages, unlike a site-wide change", () => {
+    expect(canUpdateBaseline({ monitoredPageId: null, currentSnapshotId: null, currentSnapshot: null, metadata })).toBe(true);
+    expect(canUpdateBaseline({ monitoredPageId: null, currentSnapshotId: null, currentSnapshot: null, metadata: {} })).toBe(false);
+    expect(baselineTargets({ monitoredPageId: null, currentSnapshotId: null, metadata })).toEqual([
+      { monitoredPageId: "p1", pageSnapshotId: "s1" },
+      { monitoredPageId: "p2", pageSnapshotId: "s2" },
+    ]);
+    expect(baselineTargets({ monitoredPageId: "p1", currentSnapshotId: "s1", metadata: null })).toEqual([{ monitoredPageId: "p1", pageSnapshotId: "s1" }]);
+    expect(baselineTargets({ monitoredPageId: null, currentSnapshotId: null, metadata: null })).toEqual([]);
   });
 });

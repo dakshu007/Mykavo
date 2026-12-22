@@ -21,7 +21,9 @@ import {
   findConversation,
   loadConversations,
   loadDraft,
+  loadPickedSite,
   loadRecentSites,
+  savePickedSite,
   removeConversation as removeLocal,
   renameConversation,
   saveConversation,
@@ -32,7 +34,7 @@ import {
   type LocalConversation,
   type LocalMessage,
 } from "@/lib/ask/local-store";
-import { applySlashCommand, SLASH_COMMANDS } from "@/lib/ask/ui-commands";
+import { applySlashCommand, SLASH_COMMANDS, type SlashCommand } from "@/lib/ask/ui-commands";
 import { conversationToMarkdown, downloadTextFile, exportFileName } from "@/lib/ask/ui-export";
 import {
   loadChecklistState,
@@ -46,6 +48,8 @@ import { buildFixBoard, openFixCount, type FixItem } from "@/lib/ask/ui-fixboard
 import { planFrom, startStep } from "@/lib/ask/ui-plan";
 import { hideWatch, loadAnswerStyle, loadHiddenWatch, loadPlanHidden, loadSidebarHidden, markTourSeen, saveAnswerStyle, savePlanHidden, saveSidebarHidden, tourSeen } from "@/lib/ask/ui-prefs";
 import { extractDomains, mergeRecentSites, monitorHref } from "@/lib/ask/ui-sites";
+import { shownSite } from "@/lib/ask/chosen-site";
+import { SitePicker, type AskSite } from "@/components/ask/site-picker";
 import { dropLastTurn, lastUserIndex, questionFor, siteFor } from "@/lib/ask/ui-thread";
 import { applyTheme, preferredTheme, saveTheme } from "@/lib/ask/ui-theme";
 import { track } from "@/lib/analytics";
@@ -171,11 +175,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [busy, setBusy] = useState(false);
   const [quota, setQuota] = useState<QuotaView | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const [showConnections, setShowConnections] = useState(false);
+  // Open, and with a service already unfolded when it is named.
+  const [showConnections, setShowConnections] = useState<boolean | "search-console">(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [models, setModels] = useState<ModelInfo>(FALLBACK_MODELS);
   const [model, setModel] = useState<string>(FALLBACK_MODELS.default);
   const [recentSites, setRecentSites] = useState<string[]>([]);
+  // The workspace's websites (null while loading), and the one picked under the box.
+  const [sites, setSites] = useState<AskSite[] | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const target = useRef<{ host: string | null; sites: AskSite[] | null }>({ host: null, sites: null });
   const [editingLast, setEditingLast] = useState(false);
   const [report, setReport] = useState<PrintReport | null>(null);
   const [atBottom, setAtBottom] = useState(true);
@@ -340,6 +349,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       }
       if (!draftRestored.current) {
         draftRestored.current = true;
+        setPicked(loadPickedSite(data.storageKey));
         const draft = initialQuestion ? "" : loadDraft(data.storageKey);
         if (draft) setInputState((prev) => prev || draft);
       }
@@ -587,6 +597,21 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     setRecentSites(next);
   }, []);
 
+  const refreshSites = useCallback(async () => {
+    if (!signedIn) return;
+    try {
+      const res = await fetch("/api/ask/sites", { cache: "no-store" });
+      if (res.ok) setSites(((await res.json()) as { sites: AskSite[] }).sites);
+    } catch {
+      // offline: the picker keeps what it has
+    }
+  }, [signedIn]);
+
+  const pickSite = useCallback((host: string) => {
+    setPicked(host);
+    if (storageKey.current) savePickedSite(storageKey.current, host);
+  }, []);
+
   const stop = useCallback(() => {
     abortRef.current?.abort();
   }, []);
@@ -619,6 +644,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       setEditingLast(false);
       setMessages([...base, { role: "user", text: q }, { role: "assistant", text: "", checks: [], status: "Thinking" }]);
       rememberSites(q);
+      // A website named in the question is what it is about; otherwise it is the one under the box.
+      const named = extractDomains(q);
+      const about = named.length === 0 ? target.current.sites?.find((s) => s.host === target.current.host) : undefined;
+      if (named.length > 0) setPicked((now) => (now && !named.includes(now) ? null : now));
       track("ask_kavo_question", { first: threadId ? 0 : 1 });
       try {
         const res = await fetch("/api/ask/chat", {
@@ -629,6 +658,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
             question: q,
             ...(models.allowed.includes(model) ? { model } : {}),
             ...(style !== "balanced" ? { style } : {}),
+            ...(about ? { websiteId: about.id } : {}),
             ...(threadId
               ? {
                   conversationId: threadId,
@@ -725,6 +755,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       stick.current = true;
       setAtBottom(true);
       const local = storageKey.current ? findConversation(storageKey.current, id) : null;
+      // Back to the website that conversation is about.
+      setPicked(null);
       setConversationId(id);
       setMessages(local ? local.messages.map((m) => (m.role === "user" ? m : { ...m })) : []);
       const kept = local?.model ? currentModelId(local.model) : null;
@@ -767,6 +799,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     if (busy) return;
     setConversationId(null);
     setMessages([]);
+    if (storageKey.current) setPicked(loadPickedSite(storageKey.current));
     setDrawer(false);
     setEditingLast(false);
     stick.current = true;
@@ -900,7 +933,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     },
     [messages],
   );
-  const closeKeywords = useCallback(() => setKeywords(null), []);
+  const closeKeywords = useCallback(() => {
+    setKeywords(null);
+    void refreshSites();
+  }, [refreshSites]);
   const closeSeo = useCallback(() => setSeo(null), []);
   const closeReport = useCallback(() => setReport(null), []);
 
@@ -952,6 +988,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         void send(initialQuestion);
       } else if (initialQuestion) setInputState(initialQuestion);
       if (!c) void refreshSidebar();
+      void refreshSites();
     }, 0);
     return () => window.clearTimeout(timer);
     // Runs once on mount by design.
@@ -1049,10 +1086,19 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const lastUser = lastUserIndex(messages);
   const current = conversationId ? saved.find((c) => c.id === conversationId) : undefined;
   const threadTitle = current?.title ?? titleOf(messages);
-  // Filled into playbooks: the last site asked about, else the monitored one that needs it most.
-  const site = recentSites[0] ?? briefing?.sites[0]?.host ?? null;
   // The site this conversation is about: offered for monitoring under the latest answer.
   const threadSite = empty ? null : siteFor(messages, messages.length);
+  // Named under the box, filled into playbooks, and what a question that names no site is about.
+  const site = shownSite({
+    picked,
+    thread: threadSite,
+    recent: recentSites,
+    monitored: sites?.map((s) => s.host) ?? null,
+    fallback: briefing?.sites[0]?.host,
+  });
+  useEffect(() => {
+    target.current = { host: site, sites };
+  });
   const watchSite = signedIn && threadSite && !hiddenWatch.includes(threadSite) ? threadSite : null;
   const convTicks = conversationId ? ticksFor(checkState, conversationId) : {};
   const plan = empty ? null : planFrom(messages, convTicks);
@@ -1087,6 +1133,15 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     }
   }
 
+  /** Search Console details need Search Console: without it, open the place to connect it. */
+  const onCommand = (command: SlashCommand) => {
+    if (command.id !== "console" || !signedIn) return false;
+    const state = sites?.find((s) => s.host === site)?.search;
+    if (!state || state === "ready" || state === "syncing") return false;
+    setShowConnections("search-console");
+    return true;
+  };
+
   const composer = (big: boolean) => (
     <Composer
       value={input}
@@ -1104,7 +1159,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       onModel={onModel}
       style={style}
       onStyle={pickStyle}
-      site={big ? site : (threadSite ?? site)}
+      site={site}
+      sitePicker={signedIn ? <SitePicker sites={sites} shown={site} onPick={pickSite} onOpen={() => void refreshSites()} /> : undefined}
+      onCommand={onCommand}
       recentSites={recentSites}
       onAuditAgain={(s) => {
         setInput(
@@ -1122,7 +1179,17 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
 
   return (
     <div className="ask-app flex h-svh bg-kv-bg text-kv-ink">
-      {showConnections ? <ConnectionsPanel onClose={() => setShowConnections(false)} /> : null}
+      {showConnections ? (
+        <ConnectionsPanel
+          open={showConnections === "search-console" ? showConnections : null}
+          site={site}
+          onProperty={(websiteId) => {
+            setShowConnections(false);
+            setKeywords({ websiteId, problem: false });
+          }}
+          onClose={() => setShowConnections(false)}
+        />
+      ) : null}
       {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
       {showFixes ? (
         <FixBoard
@@ -1288,6 +1355,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 }}
                 onPlaybook={(playbook) => {
                   track("ask_kavo_playbook", { id: playbook.id });
+                  if (onCommand(playbook)) return;
                   setInput(applySlashCommand(playbook, site));
                   focusComposer();
                 }}

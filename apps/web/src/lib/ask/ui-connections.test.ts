@@ -14,7 +14,7 @@ const groups: Record<string, string> = { netlify: "Hosting", vercel: "Hosting", 
 
 describe("connections helpers", () => {
   it("describes every service the server offers", () => {
-    for (const p of ["netlify", "vercel", "render", "cloudflare", "github", "gitlab", "wordpress", "shopify", "webflow"]) {
+    for (const p of ["netlify", "vercel", "render", "cloudflare", "github", "gitlab", "wordpress", "shopify", "webflow", "search-console"]) {
       expect(abilityOf(p)?.reads).toBeTruthy();
     }
     expect(abilityOf("unknown")).toBeNull();
@@ -23,21 +23,19 @@ describe("connections helpers", () => {
   });
 
   it("summarises how many are connected", () => {
-    expect(connectedSummary(rows)).toBe("2 of 4 connected");
+    expect(connectedSummary(rows)).toBe("2 connected");
     expect(connectedSummary(rows.map((r) => ({ ...r, connection: null })))).toBe("None connected yet");
     expect(connectedSummary([])).toBe("");
   });
 
-  it("filters by state and search text", () => {
+  it("finds a service by name, group or what Kavo can do", () => {
     const names = (list: typeof rows) => list.map((r) => r.provider);
-    expect(names(filterConnections(rows, "", "all"))).toEqual(["netlify", "vercel", "github", "cloudflare"]);
-    expect(names(filterConnections(rows, "", "connected"))).toEqual(["netlify", "github"]);
-    expect(names(filterConnections(rows, "", "available"))).toEqual(["vercel", "cloudflare"]);
-    expect(names(filterConnections(rows, "git", "all"))).toEqual(["github"]);
-    expect(names(filterConnections(rows, "hosting", "all", (p) => groups[p]))).toEqual(["netlify", "vercel"]);
-    expect(names(filterConnections(rows, "dns", "all"))).toEqual(["cloudflare"]);
-    expect(names(filterConnections(rows, "purge cache", "available"))).toEqual(["cloudflare"]);
-    expect(names(filterConnections(rows, "zzz", "all"))).toEqual([]);
+    expect(names(filterConnections(rows, ""))).toEqual(["netlify", "vercel", "github", "cloudflare"]);
+    expect(names(filterConnections(rows, "git"))).toEqual(["github"]);
+    expect(names(filterConnections(rows, "hosting", (p) => groups[p]))).toEqual(["netlify", "vercel"]);
+    expect(names(filterConnections(rows, "dns"))).toEqual(["cloudflare"]);
+    expect(names(filterConnections(rows, "purge cache"))).toEqual(["cloudflare"]);
+    expect(names(filterConnections(rows, "zzz"))).toEqual([]);
   });
 });
 

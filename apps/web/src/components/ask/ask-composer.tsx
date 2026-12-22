@@ -59,6 +59,8 @@ export function Composer({
   style,
   onStyle,
   site,
+  sitePicker,
+  onCommand,
   recentSites = [],
   onAuditAgain,
   onConnections,
@@ -85,6 +87,10 @@ export function Composer({
   onStyle: (style: AnswerStyle) => void;
   /** The site this is about: shown under the box and filled into prompt templates. */
   site: string | null;
+  /** Lets the person change it; without one the site is only named. */
+  sitePicker?: React.ReactNode;
+  /** A playbook that needs something set up first returns true, and nothing is written in the box. */
+  onCommand?: (command: SlashCommand) => boolean;
   recentSites?: string[];
   onAuditAgain?: (site: string) => void;
   onConnections?: () => void;
@@ -110,6 +116,11 @@ export function Composer({
   }, [value, textareaRef]);
 
   function pick(command: SlashCommand) {
+    if (onCommand?.(command)) {
+      onChange("");
+      setActive(0);
+      return;
+    }
     onChange(applySlashCommand(command, site));
     setActive(0);
     const el = textareaRef.current;
@@ -326,6 +337,8 @@ export function Composer({
           <p className={`min-w-0 flex-1 truncate ${voice.error ? "text-kv-red" : ""}`} role="status" aria-live="polite">
             {voice.listening ? "Listening. Nothing is sent until you press Send." : voice.error}
           </p>
+        ) : sitePicker ? (
+          <div className="flex min-w-0 flex-1">{sitePicker}</div>
         ) : site ? (
           <p className="flex min-w-0 flex-1 items-center gap-1.5">
             <Globe className="size-3.5 shrink-0" aria-hidden />

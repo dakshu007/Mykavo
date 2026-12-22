@@ -1,7 +1,7 @@
 /**
  * The Connections screen's client-side helpers: what Kavo can do with each
  * service (one line it can read, one it can do once you approve), searching
- * the list, and the "3 of 9 connected" summary. Kept here, not in
+ * the list, and the "3 connected" summary. Kept here, not in
  * providers.ts, because that module is server-only.
  */
 
@@ -22,6 +22,7 @@ export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   gitlab: { reads: "Projects, recent commits, files and code search.", acts: "Open a merge request with the fix, and merge it." },
   wordpress: { reads: "Pages, posts, the SEO plugin, plugins and search visibility.", acts: null },
   shopify: { reads: "Store settings, the live theme's files, pages and redirects.", acts: null },
+  "search-console": { reads: "Clicks, searches, positions and the pages Google shows, for each website you connect.", acts: null },
   webflow: { reads: "Sites, pages with SEO titles and unpublished changes.", acts: "Publish the site." },
 };
 
@@ -29,27 +30,22 @@ export function abilityOf(provider: string): ProviderAbility | null {
   return PROVIDER_ABILITIES[provider] ?? null;
 }
 
-/** "3 of 9 connected", or "None connected yet". */
+/** "3 connected", or "None connected yet". Never out of how many: nobody needs them all. */
 export function connectedSummary(rows: readonly { connection: unknown }[]): string {
   const done = rows.filter((r) => r.connection).length;
   if (rows.length === 0) return "";
   if (done === 0) return "None connected yet";
-  return `${done} of ${rows.length} connected`;
+  return `${done} connected`;
 }
 
-export type ConnectionFilter = "all" | "connected" | "available";
-
-/** Rows matching the search text (name, group, or what Kavo can do) and the filter. */
+/** Rows matching the search text (name, group, or what Kavo can do). */
 export function filterConnections<T extends { provider: string; name: string; connection: unknown }>(
   rows: readonly T[],
   query: string,
-  filter: ConnectionFilter,
   groupOf: (provider: string) => string = () => "",
 ): T[] {
   const q = query.trim().toLowerCase();
   return rows.filter((r) => {
-    if (filter === "connected" && !r.connection) return false;
-    if (filter === "available" && r.connection) return false;
     if (!q) return true;
     const ability = abilityOf(r.provider);
     const hay = [r.name, r.provider, groupOf(r.provider), ability?.reads ?? "", ability?.acts ?? ""].join(" ").toLowerCase();

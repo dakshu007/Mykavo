@@ -365,6 +365,17 @@ export const DOC_SECTIONS: DocSection[] = [
               "Applies a noise threshold so sub-1% visual differences are ignored rather than reported.",
             ],
           },
+          { type: "h2", text: "What MyKavo checks before it alerts you" },
+          {
+            type: "ul",
+            items: [
+              "Looks twice: a page error or a broken link is opened again, and a missing script or a slow response has to show up in two scans in a row.",
+              "Groups: the same change on several pages is one alert with the pages listed inside it.",
+              "Closes what is over: when a later scan finds the problem gone, the change is marked resolved by itself.",
+              "Leaves out what nobody can act on: links added by a new post, new URLs in a sitemap, edits to llms.txt, code changes nobody can see.",
+              "Learns from each website: a kind of change you keep approving, have ignored, or that keeps coming and going on a page is still listed, but turned down so it does not alert you. The change says why, and one button turns its alerts back on. Critical changes are never turned down.",
+            ],
+          },
           { type: "h2", text: "What you can configure" },
           {
             type: "h3",

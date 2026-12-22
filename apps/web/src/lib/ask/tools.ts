@@ -143,11 +143,11 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "get_search_traffic",
     description:
-      "Read Google Search Console traffic for one of the user's monitored websites (when Search Console is connected): clicks, impressions, CTR and average position for the last N days against the N days before, the day-by-day clicks, and the pages that lost or gained the most clicks. Combine it with get_recent_changes to explain a traffic drop: line up the date traffic fell with the changes detected just before it.",
+      "Read Google Search Console traffic for one of the user's monitored websites (when Search Console is connected): clicks, impressions, CTR and average position for the last N days against the N days before, the day-by-day clicks, the pages that lost or gained the most clicks, and the top searches, pages, devices and countries of the last 28 days. Combine it with get_recent_changes to explain a traffic drop: line up the date traffic fell with the changes detected just before it.",
     input_schema: {
       type: "object",
       properties: {
-        website_id: { type: "string", description: "An id from list_my_websites." },
+        website_id: { type: "string", description: "An id from list_my_websites, or the site's domain." },
         days: { type: "integer", minimum: 7, maximum: 45, description: "Length of each period, default 28." },
       },
       required: ["website_id"],
@@ -456,9 +456,36 @@ function sumTraffic(rows: { clicks: number; impressions: number; position: numbe
   };
 }
 
+interface SearchRow {
+  dimension: string;
+  period: string;
+  key: string;
+  clicks: number;
+  impressions: number;
+  position: number;
+}
+
+/** The rows of one kind with the most clicks now, each with its clicks in the 28 days before. */
+export function topRows(rows: readonly SearchRow[], dimension: string, max: number) {
+  const mine = rows.filter((r) => r.dimension === dimension);
+  const before = new Map(mine.filter((r) => r.period === "PREVIOUS").map((r) => [r.key, r.clicks]));
+  return mine
+    .filter((r) => r.period === "CURRENT")
+    .slice(0, max)
+    .map((r) => ({
+      name: r.key,
+      clicks: r.clicks,
+      clicksBefore: before.get(r.key) ?? 0,
+      impressions: r.impressions,
+      position: Math.round(r.position * 10) / 10,
+    }));
+}
+
 async function getSearchTraffic(ctx: AskToolContext, websiteId: string, days: number): Promise<AskToolResult> {
+  const found = await findWebsite(ctx, websiteId);
+  if ("error" in found) return fail(found.error);
   const site = await prisma.website.findFirst({
-    where: { id: websiteId, workspaceId: ctx.workspaceId },
+    where: { id: found.site.id, workspaceId: ctx.workspaceId },
     select: { id: true, name: true, url: true, gscConnection: { select: { property: true, lastSyncAt: true } } },
   });
   if (!site) return fail("No monitored website with that id in this workspace.");
@@ -466,7 +493,7 @@ async function getSearchTraffic(ctx: AskToolContext, websiteId: string, days: nu
     return ok({
       website: { name: site.name, url: site.url },
       connected: false,
-      note: "Search Console is not connected for this website. The user can connect it in MyKavo: open the website, then Search Console.",
+      note: "Search Console is not connected for this website. The user can connect it right here: type /console, or open the plus menu, Connect your tools, Google Search Console (read-only, about a minute).",
     });
   }
   const latest = await prisma.gscDaily.findFirst({ where: { websiteId: site.id }, orderBy: { date: "desc" } });
@@ -506,6 +533,13 @@ async function getSearchTraffic(ctx: AskToolContext, websiteId: string, days: nu
     change: (now.get(page) ?? 0) - (before.get(page) ?? 0),
   }));
 
+  // The last 28 days against the 28 before, whatever period was asked for above.
+  const rows = await prisma.gscDimensionRow.findMany({
+    where: { websiteId: site.id, dimension: { in: ["QUERY", "PAGE", "DEVICE", "COUNTRY"] } },
+    orderBy: [{ clicks: "desc" }, { impressions: "desc" }],
+    select: { dimension: true, period: true, key: true, clicks: true, impressions: true, position: true },
+  });
+
   const day = (d: Date) => d.toISOString().slice(0, 10);
   return ok({
     website: { name: site.name, url: site.url, property: site.gscConnection.property },
@@ -516,6 +550,12 @@ async function getSearchTraffic(ctx: AskToolContext, websiteId: string, days: nu
     dailyClicks: current.map((d) => [day(d.date), d.clicks]),
     biggestLosses: deltas.filter((d) => d.change < 0).sort((a, b) => a.change - b.change).slice(0, 10),
     biggestGains: deltas.filter((d) => d.change > 0).sort((a, b) => b.change - a.change).slice(0, 5),
+    last28Days: {
+      topSearches: topRows(rows, "QUERY", 20),
+      topPages: topRows(rows, "PAGE", 10),
+      devices: topRows(rows, "DEVICE", 3),
+      countries: topRows(rows, "COUNTRY", 5),
+    },
     note: "Search Console data is usually 2 to 3 days behind.",
   });
 }

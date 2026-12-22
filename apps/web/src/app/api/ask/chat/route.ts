@@ -13,6 +13,7 @@ import {
   MAX_QUESTION_CHARS,
 } from "@/lib/ask/limits";
 import { ANSWER_STYLES } from "@/lib/ask/answer-style";
+import { hostOf } from "@/lib/ask/briefing";
 import { logger } from "@/lib/logger";
 import { closeOpenToolCalls, discardLastTurn } from "@/lib/ask/turns";
 import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
@@ -37,6 +38,8 @@ const bodySchema = z.object({
   replaceLastTurn: z.boolean().optional(),
   /** How the person wants the answer written. */
   style: z.enum(ANSWER_STYLES).optional(),
+  /** The website picked under the box. */
+  websiteId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
 });
 
 export async function POST(request: Request) {
@@ -104,12 +107,17 @@ export async function POST(request: Request) {
     });
   }
 
+  // Another workspace's website finds nothing, and the question goes without it.
+  const picked = input.websiteId
+    ? await prisma.website.findFirst({ where: { id: input.websiteId, workspaceId: viewer.workspaceId }, select: { id: true, url: true } })
+    : null;
   await addQuestion({
     conversationId: conversation.id,
     workspaceId: viewer.workspaceId,
     userId: viewer.userId,
     question: input.question,
     style: input.style,
+    site: picked ? { id: picked.id, host: hostOf(picked.url) } : null,
     earlier: restoring ? earlierTranscript(input.history) : null,
   });
   const conversationId = conversation.id;

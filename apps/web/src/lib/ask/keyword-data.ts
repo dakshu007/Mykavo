@@ -71,6 +71,17 @@ export async function loadKeywordGroups(
   return { groups, hidden, hasData: rows.length > 0 };
 }
 
+/** Every website in the workspace, oldest first, with where its Search Console connection stands. */
+export async function loadSearchSites(workspaceId: string) {
+  const websites = await prisma.website.findMany({
+    where: { workspaceId },
+    orderBy: { createdAt: "asc" },
+    take: 200,
+    select: { id: true, url: true, gscConnection: { select: { property: true, lastSyncAt: true, lastError: true } } },
+  });
+  return websites.map((w) => ({ id: w.id, url: w.url, host: hostOf(w.url), state: searchState(w.gscConnection), lastSyncAt: w.gscConnection?.lastSyncAt ?? null }));
+}
+
 export async function loadKeywordBoard(params: {
   workspaceId: string;
   planId: string;
@@ -78,13 +89,8 @@ export async function loadKeywordBoard(params: {
   /** The site to show; the first one with data otherwise. */
   websiteId: string | null;
 }): Promise<KeywordBoardData> {
-  const websites = await prisma.website.findMany({
-    where: { workspaceId: params.workspaceId },
-    orderBy: { createdAt: "asc" },
-    take: 200,
-    select: { id: true, url: true, gscConnection: { select: { property: true, lastSyncAt: true, lastError: true } } },
-  });
-  const sites = websites.map((w): KeywordSite => ({ id: w.id, host: hostOf(w.url), state: searchState(w.gscConnection) }));
+  const websites = await loadSearchSites(params.workspaceId);
+  const sites = websites.map((w): KeywordSite => ({ id: w.id, host: w.host, state: w.state }));
   // Sites with something to show come first in the picker.
   sites.sort((a, b) => Number(b.state === "ready") - Number(a.state === "ready"));
   const site = sites.find((s) => s.id === params.websiteId) ?? sites[0] ?? null;
@@ -96,11 +102,11 @@ export async function loadKeywordBoard(params: {
       ...base,
       groups: { close: [], unclicked: [], slipping: [] },
       hidden: { close: 0, unclicked: 0, slipping: 0 },
-      lastSyncAt: row?.gscConnection?.lastSyncAt?.toISOString() ?? null,
+      lastSyncAt: row?.lastSyncAt?.toISOString() ?? null,
     };
   }
   const { groups, hidden } = await loadKeywordGroups(row, freePlan);
-  return { ...base, groups, hidden, lastSyncAt: row.gscConnection?.lastSyncAt?.toISOString() ?? null };
+  return { ...base, groups, hidden, lastSyncAt: row.lastSyncAt?.toISOString() ?? null };
 }
 
 /** The first screen's teaser: the best searches to win on one site, or the offer to connect. */
