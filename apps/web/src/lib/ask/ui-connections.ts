@@ -12,7 +12,7 @@ export interface ProviderAbility {
   acts: string | null;
 }
 
-/** Mirrors the tools in provider-tools.ts, platform-tools.ts and more-services.ts. */
+/** Mirrors the tools in provider-tools.ts, platform-tools.ts more-services.ts and extra-services.ts. */
 export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   netlify: { reads: "Sites, domains, build settings and recent deploys with their errors.", acts: "Redeploy a site." },
   vercel: { reads: "Projects, deployments, domains and why a build failed.", acts: "Redeploy a project." },
@@ -36,6 +36,18 @@ export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   squarespace: { reads: "Site details, store pages and products with prices and SEO titles.", acts: null },
   ghost: { reads: "Published posts and pages, SEO titles and code added to the site.", acts: null },
   hubspot: { reads: "Website, landing and blog pages with SEO titles, and domains. Never contacts.", acts: null },
+  circleci: { reads: "CI/CD runs, with the job and tests that failed.", acts: null },
+  azuredevops: { reads: "Azure Pipelines builds (CI/CD), with the step that failed and its error.", acts: null },
+  linode: { reads: "Servers and whether they run, and DNS records.", acts: null },
+  vultr: { reads: "Servers and whether they run, and DNS records.", acts: null },
+  hetzner: { reads: "Cloud servers and whether they run, and DNS records.", acts: null },
+  kinsta: { reads: "WordPress sites, domains, WordPress and PHP versions, and DNS records.", acts: null },
+  wpengine: { reads: "WordPress sites, domains, redirects, certificates and versions.", acts: null },
+  bigcommerce: { reads: "Product prices, stock, visibility and SEO titles. Never orders or customers.", acts: null },
+  contentful: { reads: "Published content, to find a wrong price or title at its source.", acts: null },
+  sanity: { reads: "Published content, to find a wrong price or title at its source.", acts: null },
+  storyblok: { reads: "Published pages and their content, to find a wrong price or title at its source.", acts: null },
+  prismic: { reads: "Published content, to find a wrong price or title at its source.", acts: null },
 };
 
 export function abilityOf(provider: string): ProviderAbility | null {

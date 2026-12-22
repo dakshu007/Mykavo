@@ -135,7 +135,7 @@ const FAQS = [
   },
   {
     q: "Which services can I connect?",
-    a: `Hosting: Netlify, Vercel, Render, AWS, DigitalOcean, Railway, Fly.io and Heroku. DNS and CDN: Cloudflare, Bunny.net and Fastly. Code and builds: GitHub with GitHub Actions, and GitLab with its CI/CD pipelines. Sites and stores: WordPress, WooCommerce, Shopify, Webflow, Wix, Squarespace, Ghost and HubSpot. Google Search Console connects too. You only connect what you use, and each one has a short guide for making a key with the least access it needs.`,
+    a: `Hosting: Netlify, Vercel, Render, AWS, DigitalOcean, Railway, Fly.io, Heroku, Kinsta, WP Engine, Linode, Vultr and Hetzner. DNS and CDN: Cloudflare, Bunny.net and Fastly. Code and builds: GitHub with GitHub Actions, GitLab with its CI/CD pipelines, CircleCI and Azure DevOps. Sites and stores: WordPress, WooCommerce, Shopify, Webflow, Wix, Squarespace, BigCommerce, Ghost, HubSpot, Contentful, Sanity, Storyblok and Prismic. Google Search Console connects too. You only connect what you use, and each one has a short guide for making a key with the least access it needs.`,
   },
   {
     q: "Where are my conversations stored?",

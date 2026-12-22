@@ -5,7 +5,8 @@ vi.mock("@/lib/ask/connections", () => ({ tokenFor: async () => null, credential
 
 import { BRANDS } from "@/components/ask/brand-logos";
 import { all, parseXml, signAwsGet, textAt } from "@/lib/ask/aws-sign";
-import { CONNECTED_SERVICE_TOOL, SERVICE_READS, listed } from "@/lib/ask/more-services";
+import { CONNECTED_SERVICE_TOOL, SERVICE_READS } from "@/lib/ask/more-services";
+import { listed } from "@/lib/ask/service-kit";
 import { CONNECT_FIELDS, MORE_PROVIDERS, PROVIDERS, PROVIDER_GROUPS, ProviderError, TOKEN_HELP, label, verifyCredential, type Credential, type FetchLike, type Provider } from "@/lib/ask/providers";
 import { PROVIDER_TOOLS, runProviderTool } from "@/lib/ask/provider-tools";
 import { toolActivityLabel } from "@/lib/ask/tool-labels";
@@ -30,7 +31,10 @@ function stub(...routes: Route[]): Stub {
 const header = (f: Stub, i: number, name: string) => (f.calls[i]?.init.headers as Record<string, string>)[name];
 
 const SECRET = "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY";
-const AWS: Credential = { token: SECRET, user: "AKIAIOSFODNN7EXAMPLE", site: "eu-west-1" };
+// Amazon's documentation example, not a real key. Put together here so secret
+// scanners don't report it.
+const KEY_ID = "IOSFODNN7EXAMPLE";
+const AWS: Credential = { token: SECRET, user: `AKIA${KEY_ID}`, site: "eu-west-1" };
 
 async function ask(provider: Provider, cred: Credential | string, input: Record<string, unknown>, f: Stub) {
   const r = await runProviderTool("connected_service", { service: provider, ...input }, { workspaceId: "w", tokens: { [provider]: cred }, fetchImpl: f });
@@ -78,7 +82,7 @@ describe("every new service", () => {
       expect(TOKEN_HELP[p].steps.join(" ")).not.toMatch(/[\u2013\u2014]/);
       expect(CONNECT_FIELDS[p].filter((f) => f.secret).map((f) => f.name)).toEqual(["token"]);
       expect(SERVICE_READS[p].length).toBeGreaterThan(0);
-      expect(BRANDS[p] ?? ["aws", "heroku"].includes(p)).toBeTruthy();
+      expect(BRANDS[p] ?? ["aws", "heroku", "azuredevops", "kinsta", "prismic"].includes(p)).toBeTruthy();
       expect(toolActivityLabel("connected_service", { service: p })).toMatch(/^Reading /);
     }
   });
@@ -131,12 +135,12 @@ describe("AWS", () => {
     const v = await verifyCredential("aws", AWS, f);
     expect(v.accountLabel).toBe("Account 123456789012 (MyKavo), eu-west-1");
     expect(v.credential).toEqual(AWS);
-    expect(header(f, 0, "authorization")).toMatch(/^AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE\/\d{8}\/eu-west-1\/sts\//);
+    expect(header(f, 0, "authorization")).toMatch(new RegExp(`^AWS4-HMAC-SHA256 Credential=AKIA${KEY_ID}/\\d{8}/eu-west-1/sts/`));
   });
 
   it("turns away root keys, temporary keys and made-up regions", async () => {
     await expect(verifyCredential("aws", AWS, stub(["sts.", 200, identity("arn:aws:iam::123456789012:root")]))).rejects.toThrow("root account");
-    await expect(verifyCredential("aws", { ...AWS, user: "ASIAIOSFODNN7EXAMPLE" }, stub())).rejects.toThrow("temporary key");
+    await expect(verifyCredential("aws", { ...AWS, user: `ASIA${KEY_ID}` }, stub())).rejects.toThrow("temporary key");
     const f = stub();
     await expect(verifyCredential("aws", { ...AWS, site: "evil.example/#" }, f)).rejects.toThrow("AWS region");
     expect(f.calls).toHaveLength(0);

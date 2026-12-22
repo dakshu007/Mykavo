@@ -14,6 +14,8 @@ import {
   type MoreProvider,
   type VerifiedCredential,
 } from "@/lib/ask/providers";
+import { EXTRA_READERS, EXTRA_READS, EXTRA_VERIFY } from "@/lib/ask/extra-services";
+import { bearer, countLabel, enc, firstAllowed, isSame, listed, logTail, missing, refused, zoneFor, type Read, type What } from "@/lib/ask/service-kit";
 import { clipText, credentialOf, fail, hostOf, notConnected, ok, type ProviderToolResult, type ToolCtx } from "@/lib/ask/tool-kit";
 
 /**
@@ -24,53 +26,13 @@ import { clipText, credentialOf, fail, hostOf, notConnected, ok, type ProviderTo
  *   Sites and stores: WooCommerce, Wix, Squarespace, Ghost, HubSpot.
  *   Builds: GitHub Actions and GitLab CI/CD, with the connected GitHub and
  *           GitLab tokens.
+ * The second set of services is in extra-services.ts.
  *
  * Nothing here writes. Answers are built field by field, never passed
  * through whole: some of these APIs return keys, environment variables or
  * people's details next to what Kavo needs. Orders, customers and contacts
  * are never requested.
  */
-
-// ---------- Small helpers ----------
-
-const enc = encodeURIComponent;
-/** Lists stop at this size, so an answer is never cut in the middle of a row. */
-const MAX_LIST_CHARS = 10_500;
-const bareHost = (s: string) => hostOf(s).replace(/^www\./, "");
-
-/** Same name or same address, whole: never part of one. */
-function isSame(query: string, ...names: (string | null | undefined)[]): boolean {
-  const q = query.trim().toLowerCase();
-  const host = bareHost(query);
-  return names.some((n) => !!n && (n.toLowerCase() === q || bareHost(n) === host));
-}
-
-export function listed<T>(key: string, rows: T[], more = false): Record<string, unknown> {
-  let size = 0;
-  let shown = 0;
-  while (shown < rows.length && (size += JSON.stringify(rows[shown]).length + 1) <= MAX_LIST_CHARS) shown++;
-  const cut = shown < rows.length || more;
-  return { [key]: rows.slice(0, shown), ...(cut ? { total: more ? `at least ${rows.length}` : rows.length, note: `Only the first ${shown} are listed.` } : {}) };
-}
-
-const countLabel = (n: number, one: string, many: string, first?: string | null) =>
-  `${n} ${n === 1 ? one : many}${first ? ` (${first}${n > 1 ? ", ..." : ""})` : ""}`;
-
-/** "No app called x. Kavo can see: a, b." */
-function missing(service: string, noun: string, query: string, names: string[]): ProviderError["message"] {
-  const seen = names.slice(0, 15).map((n) => clipText(n, 100)).join(", ");
-  return `No ${service} ${noun} called "${query}". ${
-    names.length ? `The connected key can see: ${seen}${names.length > 15 ? ` and ${names.length - 15} more` : ""}.` : "The connected key can't see any."
-  } If the right one is missing, the key may belong to another account.`;
-}
-
-/** The end of a build log, without colour codes. */
-function logTail(text: string, max = 3_000): string {
-  const clean = text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/\r+/g, "\n").replace(/section_(start|end):\d+:[^\n]*\n?/g, "").trim();
-  return clean.length > max ? `...${clean.slice(-max)}` : clean;
-}
-
-const refused = (err: unknown): err is ProviderError & { status: 401 | 403 } => err instanceof ProviderError && (err.status === 401 || err.status === 403);
 
 /** What each service can be asked for. The keys are the tool's `what`. */
 export const SERVICE_READS = {
@@ -88,14 +50,8 @@ export const SERVICE_READS = {
   hubspot: ["pages", "posts", "domains"],
   github_actions: ["builds"],
   gitlab_ci: ["builds"],
-} as const satisfies Record<MoreProvider | "github_actions" | "gitlab_ci", readonly string[]>;
-
-type What = (typeof SERVICE_READS)[keyof typeof SERVICE_READS][number];
-interface Read {
-  what: What;
-  name?: string;
-  fetchImpl?: FetchLike;
-}
+  ...EXTRA_READS,
+} as const satisfies Record<MoreProvider | "github_actions" | "gitlab_ci", readonly What[]>;
 
 // ---------- AWS ----------
 
@@ -192,19 +148,7 @@ async function readAws(cred: Credential, { what, name, fetchImpl }: Read): Promi
   };
 }
 
-/** The closest zone a domain belongs to: shop.example.com is in example.com. */
-function zoneFor<T>(query: string, zones: T[], nameOf: (z: T) => string): T | null {
-  const host = bareHost(query);
-  return (
-    zones
-      .filter((z) => nameOf(z) && (host === nameOf(z).toLowerCase() || host.endsWith(`.${nameOf(z).toLowerCase()}`)))
-      .sort((a, b) => nameOf(b).length - nameOf(a).length)[0] ?? null
-  );
-}
-
 // ---------- DigitalOcean ----------
-
-const bearer = (cred: Credential) => ({ authorization: `Bearer ${cred.token}` });
 
 function doGet<T>(cred: Credential, path: string, fetchImpl?: FetchLike): Promise<T> {
   return serviceJson<T>("digitalocean", `https://api.digitalocean.com/v2${path}`, { headers: bearer(cred), secrets: [cred.token], fetchImpl });
@@ -678,20 +622,6 @@ async function gitlabCi(ctx: ToolCtx, repo?: string): Promise<ProviderToolResult
 const PRINTABLE = /^[\x21-\x7e]+( [\x21-\x7e]+)*$/;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-/** The first of these reads the key allows. A key made with only some permissions still connects. */
-async function firstAllowed<T>(reads: (() => Promise<T>)[]): Promise<T> {
-  let error: unknown;
-  for (const read of reads) {
-    try {
-      return await read();
-    } catch (err) {
-      if (!refused(err)) throw err;
-      error ??= err;
-    }
-  }
-  throw error;
-}
-
 /** Checks a key with its service before it is stored. Throws ProviderError with what to fix. */
 export async function verifyMore(provider: MoreProvider, input: Credential, fetchImpl?: FetchLike): Promise<VerifiedCredential> {
   const token = input.token.trim();
@@ -799,6 +729,8 @@ export async function verifyMore(provider: MoreProvider, input: Credential, fetc
       ]);
       return { accountLabel, credential: cred };
     }
+    default:
+      return EXTRA_VERIFY[provider](cred, input, fetchImpl);
   }
 }
 
@@ -817,6 +749,7 @@ const READERS: Record<MoreProvider, (cred: Credential, read: Read) => Promise<un
   squarespace: readSquarespace,
   ghost: readGhost,
   hubspot: readHubspot,
+  ...EXTRA_READERS,
 };
 
 /** What a connected service holds, for list_connected_services: the first thing it can be asked for. */
@@ -845,6 +778,10 @@ export const CONNECTED_SERVICE_TOOL: Anthropic.Beta.Messages.BetaTool = {
     "bunny: cdn (pull zones), dns. fastly: cdn (services, or one service's domains, origins and cache time).",
     "woocommerce: site (versions, cart and checkout pages, plugins), products (prices, stock, visibility).",
     "wix: site, posts, products. squarespace: site, products. ghost: site (SEO defaults, injected code), posts, pages. hubspot: pages, posts, domains.",
+    "circleci: builds (projects, or one project's runs with the failed jobs and tests). azuredevops: builds (projects, or one project's builds with the failed steps; project/pipeline for one pipeline).",
+    "linode, vultr, hetzner: servers (status, region, address), dns.",
+    "kinsta: site (WordPress sites, environments, versions, domains), dns. wpengine: site (WordPress and PHP versions), domains (needs name; redirects and certificates).",
+    "bigcommerce: site, products (prices, stock, visibility, SEO). contentful, sanity, storyblok, prismic: content (what was published last; with name, the published fields of the entries that match, to find a wrong price or SEO title at its source).",
     "github_actions and gitlab_ci: builds (needs name = the repository; recent runs and why the latest failure failed), through the connected GitHub or GitLab.",
     "Use it for failed builds, 'my change is not live', DNS, CDN and certificate questions, and wrong prices or SEO tags on these platforms.",
   ].join(" "),
@@ -872,6 +809,6 @@ export async function runConnectedService(input: unknown, ctx: ToolCtx): Promise
   if (!isMoreProvider(service)) return fail("Unknown service.");
   const cred = await credentialOf(ctx, service);
   if (!cred) return notConnected(service);
-  if (service === "heroku" && what === "domains" && !name) return fail("Give the Heroku app's name.");
+  if (what === "domains" && !name && (service === "heroku" || service === "wpengine")) return fail(`Give the ${label(service)} ${service === "heroku" ? "app" : "site"}'s name.`);
   return ok({ service: label(service), ...((await READERS[service](cred, { what, name, fetchImpl: ctx.fetchImpl })) as Record<string, unknown>) });
 }

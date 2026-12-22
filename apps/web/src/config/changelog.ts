@@ -44,6 +44,11 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "new",
+        text: "And twelve more: CircleCI, Azure DevOps, Kinsta, WP Engine, Linode, Vultr, Hetzner, BigCommerce, Contentful, Sanity, Storyblok and Prismic. Ask Kavo which build broke, whether a server is running, or where in your CMS a wrong price is written.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
         text: "Ask Kavo why a GitHub Actions run or a GitLab pipeline failed. It names the step and shows the error.",
         href: "/ask-kavo",
       },
