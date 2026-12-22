@@ -71,9 +71,9 @@ export function SeasonalSnow() {
           {FLAKES.map((f, i) => (
             <span
               key={i}
-              // Pale ice blue with a soft halo: readable on the cream pages
-              // and the dark sections alike (pure white vanishes on cream).
-              className="xmas-flake absolute top-0 rounded-full bg-[#E4F0FC] shadow-[0_0_3px_1px_rgb(46_144_250/0.35)]"
+              // Ice-blue pixels: they show on the cream pages as well as on
+              // gold and black (pure white vanishes on cream).
+              className="xmas-flake absolute top-0 bg-[#D3E2F0]"
               style={{
                 left: `${f.left}%`,
                 width: f.size,
@@ -93,7 +93,7 @@ export function SeasonalSnow() {
         aria-pressed={!off}
         className="xmas-snow-toggle fixed bottom-4 left-4 z-[46] hidden items-center gap-1.5 rounded-full border border-[#151515] bg-white/90 px-3 py-1.5 text-[12px] font-semibold text-[#151515] shadow-[2px_2px_0_#151515] backdrop-blur transition-transform hover:-translate-y-0.5 sm:inline-flex"
       >
-        <Snowflake className={`size-3.5 ${off ? "text-[#9C9E93]" : "text-[#2E90FA]"}`} aria-hidden />
+        <Snowflake className={`size-3.5 ${off ? "text-[#9C9E93]" : "text-[#151515]"}`} aria-hidden />
         {off ? "Let it snow" : "Snow off"}
       </button>
     </>

@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Copy, Gift } from "lucide-react";
+import { ArrowRight, Check, Copy } from "lucide-react";
 import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import { track } from "@/lib/analytics";
 import { campaignEndsLabel, campaignPlansLabel, campaignPrice, formatUsd } from "@/config/campaign";
 import { useLiveCampaign } from "@/lib/campaign-client";
+import { KavoPal } from "@/components/mascot/kavo-pal";
+import { SnowGround, Snowman } from "@/components/mascot/christmas";
 import { fontDisplay } from "@/components/landing/style";
 
 /**
@@ -64,18 +66,16 @@ export function ChristmasOffer({ variant, placement }: { variant: "banner" | "st
         onClick={onClick}
         className={`group inline-flex max-w-full items-center gap-2.5 rounded-full border py-1.5 pl-1.5 pr-4 text-left text-[13px] transition-colors ${
           light
-            ? "mb-2 border-[#F04438]/40 bg-[#FFF1F0] text-[#3D3D36] hover:bg-[#FFE4E1]"
-            : "mb-6 border-[#F04438]/50 bg-[#F04438]/10 text-[#E9EBDF] hover:bg-[#F04438]/20"
+            ? "mb-2 border-[#151515]/20 bg-[#FFF3B0] text-[#3D3D36] hover:bg-[#FFE98A]"
+            : "mb-6 border-[#FFD400]/50 bg-white/5 text-[#E9EBDF] hover:bg-white/10"
         }`}
       >
-        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#F04438]">
-          <Gift className="xmas-jingle size-4 text-white" aria-hidden />
-        </span>
+        <KavoPal scale={1.75} hat outlined={light} className="ml-1.5" />
         <span className="min-w-0">
           <span className={`font-semibold ${light ? "text-[#151515]" : "text-white"}`}>Christmas sale:</span>{" "}
           {christmas.percent}% off{" "}
           {campaignPlansLabel(christmas)} for {christmas.cycles} months, code{" "}
-          <span className={`font-mono font-semibold ${light ? "text-[#B42318]" : "text-[#FFD400]"}`}>{christmas.code}</span>
+          <span className={`font-mono font-semibold ${light ? "text-[#151515]" : "text-[#FFD400]"}`}>{christmas.code}</span>
           {endsLabel ? <span className={light ? "text-[#6B6B60]" : "text-[#9C9E93]"}> · {endsLabel}</span> : null}
         </span>
         <ArrowRight className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" aria-hidden />
@@ -86,19 +86,18 @@ export function ChristmasOffer({ variant, placement }: { variant: "banner" | "st
   return (
     <section
       aria-label="Christmas sale"
-      className="relative mx-auto mb-12 max-w-4xl overflow-hidden rounded-[28px] border border-[#151515] bg-[#151515] text-[#E9EBDF] shadow-[6px_6px_0_#F04438,6px_6px_0_1px_#151515]"
+      className="relative mx-auto mb-12 max-w-4xl overflow-hidden rounded-[28px] border border-[#151515] bg-[#151515] text-[#E9EBDF] shadow-[6px_6px_0_#FFD400,6px_6px_0_1px_#151515]"
     >
-      {/* A ribbon down the left, like a wrapped present. */}
-      <div aria-hidden className="xmas-ribbon absolute inset-y-0 left-0 w-3 sm:w-4" />
-      {/* A soft red glow from the top corner. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(70%_120%_at_100%_0%,rgb(240_68_56/0.22),transparent_60%)]"
-      />
-      <div className="relative grid gap-6 px-7 py-8 sm:px-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+      {/* Kavo and a snowman, out in the snow. */}
+      <SnowGround className="absolute inset-x-0 bottom-0" />
+      <div aria-hidden className="absolute bottom-[5px] right-8 flex items-end gap-1">
+        <KavoPal scale={4} hat />
+        <Snowman scale={3.5} />
+      </div>
+      <div className="relative grid gap-6 px-7 pb-24 pt-8 sm:px-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
         <div className="min-w-0">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FF8A80]">
-            {"// holiday edition //"}
+          <p className="font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#FFD400]">
+            Holiday edition
             {endsLabel ? <span className="text-[#9C9E93]"> · {endsLabel}</span> : null}
           </p>
           <h2 className={`${fontDisplay} mt-3 text-3xl leading-[1.08] text-white sm:text-4xl`}>
@@ -131,9 +130,8 @@ export function ChristmasOffer({ variant, placement }: { variant: "banner" | "st
             prefetch={false}
             href={christmas.page}
             onClick={onClick}
-            className="xmas-glow inline-flex items-center gap-2 rounded-full bg-[#F04438] px-5 py-2.5 text-[14px] font-semibold text-white transition-colors hover:bg-[#ff5f54]"
+            className="inline-flex items-center gap-2 rounded-full bg-[#FFD400] px-5 py-2.5 text-[14px] font-semibold text-[#151515] transition-colors hover:bg-white"
           >
-            <Gift className="xmas-jingle size-4" aria-hidden />
             See Christmas pricing
             <ArrowRight className="size-4" aria-hidden />
           </Link>

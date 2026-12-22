@@ -619,6 +619,10 @@
 html[data-promo] {
   --promo-h: 40px;
 }
+/* Christmas has a scene to fit in: Kavo, a snowman and Santa overhead. */
+html[data-promo][data-season="christmas"] {
+  --promo-h: 56px;
+}
 /* The bar's backdrop, painted with the page: until the bar itself mounts
    (after the page's scripts run), its reserved strip shows the bar's dark
    colour instead of an empty gap that turns black a moment later. The bar
@@ -689,14 +693,12 @@ html[data-promo] body:has([data-landing-nav])::before {
   50% { opacity: 1; }
 }
 .promo-glow,
-.bf-glow,
-.xmas-glow {
+.bf-glow {
   position: relative;
   isolation: isolate;
 }
 .promo-glow::after,
-.bf-glow::after,
-.xmas-glow::after {
+.bf-glow::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -710,12 +712,7 @@ html[data-promo] body:has([data-landing-nav])::before {
   box-shadow: 0 0 14px 2px rgb(255 122 26 / 0.55);
   animation: glow-pulse 2.8s ease-in-out infinite;
 }
-/* Christmas (promo-bar.tsx): a red glow on the button; snow reuses bf-spark. */
-.xmas-glow::after {
-  box-shadow: 0 0 14px 2px rgb(240 68 56 / 0.55);
-  animation: glow-pulse 2.8s ease-in-out infinite;
-}
-html[data-promo="christmas"] body:has([data-landing-nav])::before {
+html[data-promo][data-season="christmas"] body:has([data-landing-nav])::before {
   background: #151515;
 }
 
@@ -743,38 +740,51 @@ html[data-promo="christmas"] body:has([data-landing-nav])::before {
   .xmas-flake:nth-child(2n) { display: none; }
 }
 
-/* Fairy lights strung along the bottom of the Christmas offer bar. */
-@keyframes xmas-twinkle {
-  0%, 100% { opacity: 0.35; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.1); }
+/* The Christmas bar (components/promo/christmas-bar.tsx) and Kavo's character
+   (components/mascot): pixel art moves in steps, like an old game. */
+@keyframes xm-star { 50% { opacity: 0.2; } }
+.xm-star { animation: xm-star 3s steps(2) infinite; }
+/* The sky dims behind the offer (about 860px wide, in the middle), so Santa
+   and the snow are bright on both sides and never fight the words. */
+.xm-sky {
+  mask-image: linear-gradient(to right, #000 calc(50% - 500px), rgb(0 0 0 / 0.3) calc(50% - 440px), rgb(0 0 0 / 0.3) calc(50% + 440px), #000 calc(50% + 500px));
 }
-.xmas-bulb {
-  animation: xmas-twinkle 1.8s ease-in-out var(--d, 0s) infinite;
+/* Santa crosses the bar, bobbing, then rests out of sight. */
+@keyframes xm-sleigh {
+  0% { transform: translate3d(-110px, 8px, 0); }
+  11.5% { transform: translate3d(calc(25cqw - 80px), 0, 0); }
+  23% { transform: translate3d(calc(50cqw - 50px), 6px, 0); }
+  34.5% { transform: translate3d(calc(75cqw - 20px), 0, 0); }
+  46%, 100% { transform: translate3d(calc(100cqw + 10px), 7px, 0); }
 }
+.xm-sleigh { animation: xm-sleigh 18s linear 1.2s infinite both; }
+/* The presents he drops: they land, stay a while, and melt into the snow. */
+@keyframes xm-gift {
+  0% { transform: translateY(-40px); opacity: 0; }
+  1% { opacity: 1; }
+  5% { transform: translateY(0); }
+  6.5% { transform: translateY(-5px); }
+  8%, 60% { transform: translateY(0); opacity: 1; }
+  66%, 100% { transform: translateY(8px); opacity: 0; }
+}
+.xm-gift { animation: xm-gift 18s linear calc(1.2s + var(--at, 1.5s)) infinite both; }
 
-/* The gift badge gives a little shake every few seconds. */
-@keyframes xmas-jingle {
-  0%, 82%, 100% { transform: rotate(0); }
-  86% { transform: rotate(-12deg); }
-  90% { transform: rotate(10deg); }
-  94% { transform: rotate(-6deg); }
-}
-.xmas-jingle {
-  animation: xmas-jingle 3.2s ease-in-out infinite;
-  transform-origin: 50% 80%;
-}
+@keyframes pal-blink { 0%, 93%, 100% { transform: scaleY(1); } 94%, 97% { transform: scaleY(0.2); } }
+.pal-eyes { transform-box: fill-box; transform-origin: center; animation: pal-blink 4.6s step-end infinite; }
+@keyframes pal-look { 0%, 100% { transform: translateX(-1px); } 50% { transform: translateX(1px); } }
+.pal-busy .pal-eyes { animation: pal-look 1.6s steps(1) infinite; }
+@keyframes pal-idle { 0%, 88%, 94%, 100% { transform: translateY(0); } 90%, 92% { transform: translateY(-4px); } }
+.pal-idle { animation: pal-idle 7s step-end infinite; }
+@keyframes pal-hop { 0%, 100% { transform: translateY(0); } 35% { transform: translateY(-9px); } 70% { transform: translateY(0); } 85% { transform: translateY(-3px); } }
+.pal-hop { display: block; animation: pal-hop 0.5s ease-out; }
+@keyframes pal-step { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+.pal-step-a { animation: pal-step 0.36s step-end infinite; }
+.pal-step-b { animation: pal-step 0.36s step-end -0.18s infinite; }
 
 /* The blog's reading bar turns into a candy cane. */
 html[data-season="christmas"] .mk-read-progress {
-  background: repeating-linear-gradient(-45deg, #e5484d 0 8px, #ffffff 8px 16px);
+  background: repeating-linear-gradient(-45deg, #ffd400 0 8px, #ffffff 8px 16px);
   box-shadow: 0 1px 0 rgb(21 21 21 / 0.2);
-}
-
-/* Christmas offer card on the blog (components/seasonal/christmas-offer.tsx). */
-.xmas-ribbon {
-  background:
-    linear-gradient(90deg, transparent calc(50% - 7px), #ffd400 calc(50% - 7px), #ffd400 calc(50% + 7px), transparent calc(50% + 7px)),
-    linear-gradient(135deg, #b42318, #e5484d 55%, #b42318);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -782,8 +792,20 @@ html[data-season="christmas"] .mk-read-progress {
   .xmas-snow-toggle {
     display: none !important;
   }
-  .xmas-bulb,
-  .xmas-jingle {
+  .pal-step-b,
+  .xm-sky .bf-spark {
+    display: none !important;
+  }
+  /* Santa waits in the right-hand sky. */
+  .xm-sleigh {
+    animation: none !important;
+    transform: translateX(calc(100cqw - 190px));
+  }
+  .xm-star,
+  .xm-gift,
+  .pal-eyes,
+  .pal-idle,
+  .pal-step-a {
     animation: none !important;
   }
 }
@@ -900,7 +922,6 @@ html[data-season="christmas"] .mk-read-progress {
   .promo-bob,
   .promo-tick,
   .promo-glow::after,
-  .xmas-glow::after,
   .bf-spark,
   .bf-flicker,
   .bf-stamp,
