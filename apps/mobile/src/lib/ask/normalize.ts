@@ -13,6 +13,7 @@
  */
 
 import type {
+  AskCredits,
   AskMeta,
   AskQuota,
   ChecksSummary,
@@ -104,6 +105,12 @@ function normalizeQuota(raw: unknown): AskQuota {
   return { kind: q?.kind === "daily" ? "daily" : "lifetime", questions: num(q?.questions) };
 }
 
+function normalizeCredits(raw: unknown): AskCredits | null {
+  const c = obj(raw);
+  if (!c || typeof c.left !== "number" || !Number.isFinite(c.left)) return null;
+  return { kind: c.kind === "monthly" ? "monthly" : "lifetime", total: num(c.total), left: Math.max(0, c.left) };
+}
+
 /** GET /api/ask/conversations. Null when it is not a usable answer at all (no storage key). */
 export function normalizeMeta(raw: unknown): AskMeta | null {
   const m = obj(raw);
@@ -114,6 +121,7 @@ export function normalizeMeta(raw: unknown): AskMeta | null {
     plan: str(m.plan, "free"),
     quota: normalizeQuota(m.quota),
     questionsLeft: num(m.questionsLeft),
+    credits: normalizeCredits(m.credits),
     models: normalizeModels(m.models),
   };
 }

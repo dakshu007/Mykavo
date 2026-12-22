@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, ChevronDown, Loader2, RefreshCw, ScanSearch, X } from "lucide-react";
 import { KavoPal } from "@/components/mascot/kavo-pal";
+import { SiteSwitcher } from "@/components/ask/site-switcher";
 import { mainUrl } from "@/lib/ask/host";
 import { pagePath } from "@/lib/ask/ui-keywords";
 import {
@@ -67,6 +68,8 @@ export function SeoEngineer({
   const [wanted, setWanted] = useState(websiteId);
   const [data, setData] = useState<SeoBoardData | null>(null);
   const [failed, setFailed] = useState(false);
+  /** The site just picked, while its audit loads. */
+  const [switching, setSwitching] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const asked = useRef(0);
@@ -83,6 +86,8 @@ export function SeoEngineer({
       setFailed(false);
     } catch {
       if (turn === asked.current) setFailed(true);
+    } finally {
+      if (turn === asked.current) setSwitching(null);
     }
   }, []);
 
@@ -163,25 +168,13 @@ export function SeoEngineer({
         aria-labelledby="seo-engineer-title"
         className="ask-drawer flex h-full w-full max-w-[580px] flex-col border-l border-kv-ink bg-kv-bg text-kv-ink"
       >
-        <header className="flex items-center gap-3 px-5 pb-3 pt-4">
-          <ScanSearch className="size-5 shrink-0" aria-hidden />
+        <header className="flex items-start gap-3 px-5 pb-4 pt-5">
+          <ScanSearch className="mt-0.5 size-5 shrink-0" aria-hidden />
           <div className="min-w-0 flex-1">
             <h2 id="seo-engineer-title" className="text-[17px] font-semibold leading-6">
               SEO Engineer
             </h2>
-            {data && data.sites.length > 1 && site ? (
-              <SitePicker
-                sites={data.sites}
-                value={site.id}
-                onChange={(id) => {
-                  setProblem(null);
-                  setData(null);
-                  setWanted(id);
-                }}
-              />
-            ) : (
-              <p className="truncate text-[12.5px] leading-4 text-kv-mut">{site?.host ?? "What to fix first, and why"}</p>
-            )}
+            <p className="text-[13px] leading-5 text-kv-mut">Audits your whole site and lists what to fix, most important first.</p>
           </div>
           <button
             ref={closeButton}
@@ -193,6 +186,18 @@ export function SeoEngineer({
             <X className="size-5" aria-hidden />
           </button>
         </header>
+
+        {data && site ? (
+          <SiteSwitcher
+            sites={data.sites.map((s) => ({ id: s.id, host: s.host, note: siteNote(s) }))}
+            value={switching ?? site.id}
+            onChange={(id) => {
+              setProblem(null);
+              setSwitching(id);
+              setWanted(id);
+            }}
+          />
+        ) : null}
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-lenis-prevent>
           {problem ? (
@@ -207,7 +212,7 @@ export function SeoEngineer({
                 Try again
               </button>
             </Note>
-          ) : !data ? (
+          ) : !data || switching ? (
             <Note>
               <Loader2 className="mx-auto size-5 animate-spin motion-reduce:animate-none" aria-hidden />
               <p className="mt-2" role="status">
@@ -253,25 +258,9 @@ export function SeoEngineer({
   );
 }
 
-function SitePicker({ sites, value, onChange }: { sites: SeoSite[]; value: string; onChange: (id: string) => void }) {
-  return (
-    <label className="relative -ml-1 inline-flex max-w-full items-center rounded text-kv-mut hover:text-kv-ink">
-      <span className="sr-only">Website</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="field-sizing-content max-w-full cursor-pointer appearance-none truncate rounded bg-transparent py-0.5 pl-1 pr-5 text-[13px] focus-visible:outline-2 focus-visible:outline-kv-ink"
-      >
-        {sites.map((s) => (
-          <option key={s.id} value={s.id} className="bg-kv-bg text-kv-ink">
-            {s.host}
-            {s.score !== null ? ` (${s.score})` : s.audited ? "" : " (not audited)"}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-0.5 size-3.5" aria-hidden />
-    </label>
-  );
+/** A site's last score in words, for the website list. */
+function siteNote(s: SeoSite): string {
+  return s.score !== null ? `Score ${s.score}` : s.audited ? "Audited" : "Not audited yet";
 }
 
 function Note({ children }: { children: React.ReactNode }) {
@@ -292,7 +281,7 @@ function FirstAudit({ host, canRun, starting, onRun }: { host: string; canRun: b
             {starting ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden /> : null}
             Audit my site
           </button>
-          <p className="mt-3 text-[12.5px] text-kv-mut">Usually one to three minutes. It doesn&apos;t use a question.</p>
+          <p className="mt-3 text-[12.5px] text-kv-mut">Usually one to three minutes. It doesn&apos;t use AI credits.</p>
         </>
       ) : (
         <p className="mx-auto mt-5 max-w-[340px] rounded-lg bg-kv-ink/5 px-4 py-3 text-[13px] leading-5">You have read-only access. A teammate can start the audit.</p>
@@ -349,14 +338,14 @@ function Plan({
   const plan = data.plan!;
   const [area, setArea] = useState<SeoArea | null>(null);
   const [all, setAll] = useState(false);
-  const [open, setOpen] = useState<string | null>(plan.fixes[0]?.checkId ?? null);
+  const [open, setOpen] = useState<string | null>(null);
   const listed = area ? plan.fixes.filter((f) => f.hurts.includes(area)) : plan.fixes;
   const shown = all ? listed : listed.slice(0, FIRST_ROWS);
   const report = mainUrl(`/dashboard/site-audit/${audit.id}`);
 
   return (
     <>
-      <section aria-label="Health score" className="px-5 pb-5 pt-1">
+      <section aria-label="Health score" className="mx-5 mb-6 rounded-2xl bg-kv-card p-5">
         <div className="flex items-end gap-5">
           <div className="min-w-0 flex-1">
             <p className="flex items-baseline gap-1.5">
@@ -419,7 +408,11 @@ function Plan({
         </Note>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-1 px-4 pb-2" role="group" aria-label="Show issues that hurt">
+          <div className="px-5 pb-1">
+            <h3 className="text-[16px] font-semibold leading-6">What to fix, in order</h3>
+            <p className="text-[13px] leading-5 text-kv-mut">Open one to see the pages and the fix, or show only what hurts:</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 px-4 pb-3 pt-1" role="group" aria-label="Show issues that hurt">
             <AreaButton label="All" n={plan.fixes.length} on={area === null} onClick={() => setArea(null)} />
             {AREAS.filter((a) => plan.impact[a.id] > 0).map((a) => (
               <AreaButton key={a.id} label={a.label} n={plan.impact[a.id]} on={area === a.id} onClick={() => setArea(area === a.id ? null : a.id)} />
@@ -452,7 +445,7 @@ function Plan({
         {plan.fixes.length > 0 ? (
           <p>
             {data.usesTraffic ? (
-              "Ordered by how serious each issue is, how many pages it affects and the Google clicks those pages got in the last 28 days. Handing one to Kavo uses one question."
+              "Ordered by how serious each issue is, how many pages it affects and the Google clicks those pages got in the last 28 days. Handing one to Kavo uses AI credits."
             ) : (
               <>
                 Ordered by how serious each issue is and how many pages it affects.{" "}

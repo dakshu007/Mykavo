@@ -1,6 +1,6 @@
 import { AGENT_LIMITS } from "@mykavo/keyword-agent/pure";
 import { formatLimit, getPlan, type PlanId } from "@/config/plans";
-import { askQuotaFor } from "@/lib/ask/limits";
+import { canUseFixes, creditsLine } from "@/lib/ask/limits";
 
 /**
  * MyKavo's four engines, as the pricing page and Ask Kavo describe them. Every
@@ -45,10 +45,7 @@ export const ENGINES: readonly Engine[] = [
     does: "Ask Kavo what is wrong. It reads your site, code and hosting, finds the cause and prepares the fix.",
     href: "/ask-kavo",
     link: "Meet Ask Kavo",
-    included: (id) => {
-      const q = askQuotaFor(id);
-      return q.kind === "lifetime" ? `${q.questions} questions to start` : `${q.questions} questions a day, fixes as pull requests`;
-    },
+    included: (id) => `${creditsLine(id)}${canUseFixes(id) ? ", fixes as pull requests" : ""}`,
   },
   {
     id: "writer",

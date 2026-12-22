@@ -92,10 +92,10 @@ function engineRows(): Record<Engine["id"], Row[]> {
     ],
     site: [
       {
-        label: "Ask Kavo questions",
+        label: "Ask Kavo AI credits",
         value: (p) => {
           const q = askQuotaFor(p.id);
-          return q.kind === "lifetime" ? `${q.questions} to start` : `${q.questions} a day`;
+          return `${formatLimit(q.credits)} ${q.kind === "lifetime" ? "to start" : "a month"}`;
         },
       },
       { label: "AI models", value: (p) => allowedModels(p.id).map((id) => ASK_MODELS.find((m) => m.id === id)!.name.split(" ")[0]).join(", ") },
@@ -120,6 +120,10 @@ const pricingFaqs = [
   {
     q: "What are the four engines?",
     a: `${ENGINES.map((e) => `${e.name}: ${e.does}`).join(" ")} They work together: monitoring spots a change, the SEO Engineer ranks what to fix, and the Site Engineer prepares the fix for you to approve. All four are on every plan; bigger plans get more of each.`,
+  },
+  {
+    q: "How do Ask Kavo's AI credits work?",
+    a: "Each answer uses credits for the AI work it really did, so a short answer costs less than a long investigation, and if you stop Kavo early you only use what ran up to then. A quick Haiku answer usually takes less than 1 credit. A deep Opus investigation can take 10 or more. You see what every answer used and what is left. Paid credits start again on the 1st of each month and are shared by your workspace.",
   },
   {
     q: "Is AI included?",

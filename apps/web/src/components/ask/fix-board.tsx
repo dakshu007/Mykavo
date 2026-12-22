@@ -206,7 +206,7 @@ export function FixBoard({
           })}
         </div>
         <p className="border-t border-kv-ink/10 px-5 py-3 text-[12px] leading-4 text-kv-mut">
-          Collected from the conversations on this device. Checking on the live site uses one question.
+          Collected from the conversations on this device. Checking on the live site uses AI credits.
         </p>
       </div>
     </div>

@@ -25,6 +25,8 @@ export type LocalMessage =
       feedback?: AnswerFeedback;
       /** True when the person stopped the answer before it finished. */
       stopped?: boolean;
+      /** AI credits the answer used. */
+      credits?: number;
     };
 
 export interface LocalConversation {

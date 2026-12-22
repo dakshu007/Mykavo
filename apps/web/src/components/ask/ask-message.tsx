@@ -21,6 +21,7 @@ import type { ChecklistBinding } from "@/components/ask/ask-markdown";
 import { KavoLoader } from "@/components/ask/kavo-loader";
 import { useSmoothText } from "@/components/ask/use-smooth-text";
 import { mainUrl } from "@/lib/ask/host";
+import { creditsUsed } from "@/lib/ask/ui-credits";
 import type { ProposalView } from "@/lib/ask/proposals";
 import type { AnswerFeedback } from "@/lib/ask/local-store";
 import type { CalloutKind } from "@/lib/ask/ui-callouts";
@@ -59,6 +60,8 @@ export interface AssistantView {
   error?: AskErrorView | null;
   feedback?: AnswerFeedback;
   stopped?: boolean;
+  /** AI credits this answer used. */
+  credits?: number;
 }
 
 export function UserMessage({ text, onEdit }: { text: string; onEdit?: () => void }) {
@@ -356,6 +359,11 @@ function ActionRow({
             <RotateCcw className="size-4" aria-hidden />
           </button>
         ) : null}
+        {m.credits ? (
+          <span className="px-1.5 text-[12.5px] tabular-nums text-kv-mut" title="AI credits this answer used">
+            {creditsUsed(m.credits)}
+          </span>
+        ) : null}
         {isLast ? <span className="ml-auto pl-3 text-right text-[12px] leading-4 text-kv-faint">Kavo can make mistakes. Check before you apply.</span> : null}
       </div>
       {m.feedback === "down" && isLast ? (
@@ -435,7 +443,7 @@ export function ErrorCard({ error, onCarryOn }: { error: AskErrorView; onCarryOn
           >
             Carry on
           </button>
-          <span className="text-[13px] text-kv-mut">Doesn&apos;t use a question</span>
+          <span className="text-[13px] text-kv-mut">Uses credits only for what is left to do</span>
         </div>
       ) : null}
     </div>

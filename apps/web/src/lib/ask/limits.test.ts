@@ -11,19 +11,34 @@ import {
   earlierTranscript,
   MAX_HISTORY_CHARS,
   findSiteUrl,
+  creditsLeft,
+  creditsLine,
   startOfUtcDay,
+  startOfUtcMonth,
+  toCredits,
 } from "./limits";
 
 describe("askQuotaFor", () => {
-  it("gives Free a one-time taste and paid plans a daily allowance", () => {
-    expect(askQuotaFor("free")).toEqual({ kind: "lifetime", questions: 6 });
-    expect(askQuotaFor("starter")).toEqual({ kind: "daily", questions: 15 });
-    expect(askQuotaFor("pro")).toEqual({ kind: "daily", questions: 30 });
-    expect(askQuotaFor("agency")).toEqual({ kind: "daily", questions: 60 });
+  it("gives Free one-time credits and paid plans monthly ones", () => {
+    expect(askQuotaFor("free")).toEqual({ kind: "lifetime", credits: 20 });
+    expect(askQuotaFor("pro")).toEqual({ kind: "monthly", credits: 800 });
+    expect(askQuotaFor("agency")).toEqual({ kind: "monthly", credits: 3_000 });
+    expect(askQuotaFor("mystery")).toEqual(askQuotaFor("free"));
+    expect(creditsLine("free")).toBe("20 AI credits to start");
+    expect(creditsLine("agency")).toBe("3,000 AI credits a month");
   });
 
-  it("treats an unknown plan as Free", () => {
-    expect(askQuotaFor("mystery")).toEqual({ kind: "lifetime", questions: 6 });
+  it("turns real cost into credits and never goes below zero", () => {
+    expect(toCredits(3_891)).toBe(0.39);
+    expect(creditsLeft(askQuotaFor("free"), 0)).toBe(20);
+    expect(creditsLeft(askQuotaFor("free"), 143_390)).toBe(5.6);
+    expect(creditsLeft(askQuotaFor("free"), 900_000)).toBe(0);
+  });
+
+  it("starts months in UTC, across a year end", () => {
+    const now = new Date("2026-12-22T23:30:00-05:00");
+    expect(startOfUtcMonth(now).toISOString()).toBe("2026-12-01T00:00:00.000Z");
+    expect(startOfUtcMonth(now, 1).toISOString()).toBe("2027-01-01T00:00:00.000Z");
   });
 });
 

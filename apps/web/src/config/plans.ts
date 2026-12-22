@@ -30,7 +30,7 @@ import {
   type PlanTier,
 } from "@mykavo/shared";
 import { AGENT_LIMITS } from "@mykavo/keyword-agent/pure";
-import { askQuotaFor } from "@/lib/ask/limits";
+import { canUseFixes, creditsLine } from "@/lib/ask/limits";
 
 /** The SEO Engineer line on a plan card, from what the crawler and the quota allow. */
 function seoEngineerLine(id: PlanTier): string {
@@ -40,9 +40,7 @@ function seoEngineerLine(id: PlanTier): string {
 
 /** The Site Engineer (Ask Kavo) line on a plan card, from the limits it enforces. */
 function siteEngineerLine(id: PlanTier): string {
-  const quota = askQuotaFor(id);
-  if (quota.kind === "lifetime") return `Site Engineer - ${quota.questions} Ask Kavo questions to start`;
-  return `Site Engineer - ${quota.questions} Ask Kavo questions a day${id === "starter" ? "" : ", fixes as pull requests"}`;
+  return `Site Engineer - ${creditsLine(id)}${canUseFixes(id) ? ", fixes as pull requests" : ""}`;
 }
 
 const SITE_AUDITS_PER_DAY: Record<PlanTier, number> = { free: 1, starter: 3, pro: 10, agency: 25 };
