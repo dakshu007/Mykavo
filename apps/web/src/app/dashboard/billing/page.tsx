@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { BillingIntervalOffers } from "@/components/dashboard/billing-interval-offers";
 import { PlanBadge } from "@/components/brand/plan-badge";
 import { PlanOffer, badgePlan } from "@/components/dashboard/plan-offer";

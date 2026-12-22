@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { Plus } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 

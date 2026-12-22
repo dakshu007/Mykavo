@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { Bot } from "lucide-react";
 import { compareVersions, type AiCrawlerPurpose } from "@mykavo/shared";
 import { CardHeader } from "@/components/ui/card";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ChevronDown, Megaphone, Pencil, Repeat2, Search, Send } from "lucide-react";
 import type { DeliveryState, SendKind, SentGroup } from "@/app/dashboard/email-marketing/sent-log";
 import { cn } from "@/lib/utils";

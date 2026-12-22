@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CircleAlert, CircleCheck, CircleX, ExternalLink, Wrench } from "lucide-react";
 import { SiteFavicon } from "@/components/dashboard/site-favicon";

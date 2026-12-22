@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { Gauge, Sparkles } from "lucide-react";
 import { getPlan, PAID_PLAN_ID, formatLimit } from "@/config/plans";
 import { campaignCovers, campaignPrice, formatUsd, type Campaign } from "@/config/campaign";

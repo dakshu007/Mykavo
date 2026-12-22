@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { Check, Copy, KeyRound, Loader2, Plug, Sparkles, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ChatGptLogo, ClaudeLogo } from "@/components/brand/ai-assistant-logos";

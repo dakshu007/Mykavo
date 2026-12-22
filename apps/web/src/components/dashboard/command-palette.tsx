@@ -29,6 +29,7 @@ import {
   type PaletteEntry,
   type PaletteSection,
 } from "@/lib/command-palette";
+import { pathOpenedBy, startNavigation } from "@/lib/nav-pending";
 import { cn } from "@/lib/utils";
 
 /** Fired by the sidebar hint pill - the palette listens globally. */
@@ -190,6 +191,8 @@ function PaletteDialog({
   const go = useCallback(
     (entry: PaletteEntry) => {
       onClose();
+      const opening = pathOpenedBy(entry.href, window.location.pathname);
+      if (opening) startNavigation(opening);
       router.push(entry.href);
     },
     [onClose, router],

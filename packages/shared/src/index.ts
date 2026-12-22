@@ -11,6 +11,7 @@ export * from "./retention";
 export * from "./plan-tier";
 export * from "./stabilization";
 export * from "./health";
+export * from "./health-probe";
 export * from "./report";
 export * from "./performance";
 export * from "./gsc";

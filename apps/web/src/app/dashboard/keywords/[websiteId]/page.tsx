@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, Building2, ChevronRight, FileText, Lock, Sparkles, Target, Wand2 } from "lucide-react";
 import { isGscReauthMessage, type StrikingOpportunity } from "@mykavo/shared";

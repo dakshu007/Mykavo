@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { SiteFavicon } from "@/components/dashboard/site-favicon";
 import { notFound } from "next/navigation";
 import {

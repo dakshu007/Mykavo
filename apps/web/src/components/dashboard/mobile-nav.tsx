@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { usePathname, useRouter } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { authClient } from "@/lib/auth-client";
+import { usePendingPath } from "@/lib/nav-pending";
 import { cn } from "@/lib/utils";
 import { dashboardNav, flattenNav, isNavItemActive } from "@/lib/dashboard-nav";
 
@@ -31,7 +32,9 @@ export function DashboardMobileNav({
   isPlatformAdmin?: boolean;
   keywordAgent?: boolean;
 }) {
-  const pathname = usePathname();
+  // The clicked entry lights up at once, not when its page arrives.
+  const current = usePathname();
+  const pathname = usePendingPath() ?? current;
   const router = useRouter();
   const items = flattenNav(
     dashboardNav({ monitoringLive, appApproved, isBlogAdmin, isPlatformAdmin, keywordAgent }),

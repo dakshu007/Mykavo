@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { useEffect, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { Bell, CircleHelp, Layers, PanelLeft, Plus, Search, Sparkles } from "lucide-react";

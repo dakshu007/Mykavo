@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -38,6 +38,7 @@ import {
   type WorkspaceOption,
 } from "@/components/dashboard/workspace-switcher";
 import { authClient } from "@/lib/auth-client";
+import { usePendingPath } from "@/lib/nav-pending";
 import { cn } from "@/lib/utils";
 import { dashboardNav, isNavItemActive, type NavItemId } from "@/lib/dashboard-nav";
 
@@ -112,7 +113,9 @@ export function DashboardSidebar({
   workspaces?: WorkspaceOption[];
   currentWorkspaceId?: string;
 }) {
-  const pathname = usePathname();
+  // The clicked entry lights up at once, not when its page arrives.
+  const current = usePathname();
+  const pathname = usePendingPath() ?? current;
   const router = useRouter();
   const groups = dashboardNav({ monitoringLive, appApproved, isBlogAdmin, isPlatformAdmin, keywordAgent });
 

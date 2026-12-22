@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { requireSession, getCurrentMembership } from "@/lib/session";
 import { canManageMembers } from "@/lib/team";
 import { loadConnectedSites } from "@/lib/site-connections";

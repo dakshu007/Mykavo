@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { BarChart3 } from "lucide-react";
 import { prisma } from "@mykavo/database";
 import { isGscReauthMessage } from "@mykavo/shared";

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { prisma } from "@mykavo/database";
 import { Card, CardHeader } from "@/components/ui/card";
 import { requireSession, getCurrentWorkspace } from "@/lib/session";

@@ -32,17 +32,19 @@ import { findWeeklySummary } from "@/lib/ai/weekly-summary";
 export default async function DashboardOverviewPage() {
   const session = await requireSession();
   const { workspace, role } = await getCurrentMembership(session.user.id, session.user.name);
-  const appStatus = await getAppAccessStatus(session.user.email);
 
   // Workspaces that dismissed the earlier checklist card keep it dismissed.
   const cookieStore = await cookies();
   const setupDismissed = cookieStore.get(ONBOARDING_DISMISSED_COOKIE)?.value === workspace.id;
 
-  const data = await loadOverview({
-    workspace,
-    user: { id: session.user.id, email: session.user.email },
-    setupDismissed,
-  });
+  const [appStatus, data] = await Promise.all([
+    getAppAccessStatus(session.user.email),
+    loadOverview({
+      workspace,
+      user: { id: session.user.id, email: session.user.email },
+      setupDismissed,
+    }),
+  ]);
   const hasWebsites = data.websites.length > 0;
   // No website yet and allowed to add one: the add-a-website form IS the
   // page, straight after signing in (quick-start.tsx).

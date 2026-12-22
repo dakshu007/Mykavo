@@ -1,4 +1,5 @@
-import { getWorkspaceEntitlement, isAiPaused, prisma, Prisma } from "@mykavo/database";
+import { getEntitlement } from "@/lib/billing/subscription";
+import { isAiPaused, prisma, Prisma } from "@mykavo/database";
 import {
   AGENT_FEATURE,
   FREE_REGENERATIONS_PER_POST,
@@ -39,7 +40,7 @@ const PAYMENT_PROBLEM = new Set(["on_hold", "failed", "past_due", "unpaid"]);
 
 export async function loadAllowance(workspaceId: string, now: Date = new Date()): Promise<Allowance> {
   const [ent, workspace] = await Promise.all([
-    getWorkspaceEntitlement(prisma, workspaceId),
+    getEntitlement(workspaceId),
     prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: { createdAt: true } }),
   ]);
   const onTrial = ent?.billedBy === "trial";

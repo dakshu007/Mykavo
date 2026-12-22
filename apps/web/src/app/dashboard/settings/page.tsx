@@ -87,9 +87,12 @@ export default async function SettingsPage() {
     session.user.id,
     session.user.name,
   );
-  const plan = await getWorkspacePlan(workspace.id);
 
-  const [memberRows, inviteRows, account, branding] = await Promise.all([
+  const [plan, chromeConnections, memberRows, inviteRows, account, branding] = await Promise.all([
+    getWorkspacePlan(workspace.id),
+    // Each browser that pressed Connect holds a token for this workspace;
+    // listing them is the only way to see and revoke one.
+    loadConnectedSites(workspace.id, "chrome"),
     prisma.workspaceMember.findMany({
       where: { workspaceId: workspace.id },
       include: { user: { select: { id: true, name: true, email: true } } },
@@ -115,9 +118,6 @@ export default async function SettingsPage() {
   ]);
 
   const manager = canManageMembers(role);
-  // Each browser that pressed Connect holds a token for this workspace;
-  // listing them is the only way to see and revoke one.
-  const chromeConnections = await loadConnectedSites(workspace.id, "chrome");
   const members: TeamMemberView[] = memberRows.map((m) => ({
     id: m.id,
     userId: m.userId,

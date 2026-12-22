@@ -128,9 +128,13 @@ export async function getWorkspaceEntitlement(
   db: Db,
   workspaceId: string,
 ): Promise<Entitlement | null> {
-  const [sub, admin] = await Promise.all([
+  // All at once: this runs on every dashboard page, and one after another
+  // the four lookups were a noticeable part of the wait.
+  const [sub, admin, shopify, trial] = await Promise.all([
     db.subscription.findUnique({ where: { workspaceId } }),
     ownedByPlatformAdmin(db, workspaceId),
+    getShopifyPaidPlan(db, workspaceId),
+    getActiveTrial(db, workspaceId),
   ]);
   if (admin) {
     // A real subscription, if the admin ever bought one, keeps its billing
@@ -147,11 +151,9 @@ export async function getWorkspaceEntitlement(
       dodoSubscriptionId: sub?.dodoSubscriptionId ?? null,
     };
   }
-  const shopify = await getShopifyPaidPlan(db, workspaceId);
   const dodoPlan = planIdFromSubscription(sub);
   // Nothing paid: a running free trial grants its plan (see trial.ts).
   if (dodoPlan === "free" && !shopify) {
-    const trial = await getActiveTrial(db, workspaceId);
     if (trial) {
       return {
         planId: trial.planId,

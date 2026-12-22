@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ChevronDown, ExternalLink, PenLine, Search, X } from "lucide-react";
 import { PostStatusBadge } from "@/components/blog/status-badge";
 import { DeletePostButton } from "@/components/blog/delete-post-button";

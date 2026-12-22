@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ArrowRight, Loader2, Sparkles } from "lucide-react";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/utils";

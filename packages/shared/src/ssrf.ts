@@ -325,6 +325,13 @@ export async function assertSafeUrl(
 }
 
 export interface SafeFetchOptions {
+  /** HEAD asks for the status and headers only. Default GET. */
+  method?: "GET" | "HEAD";
+  /**
+   * The ETag of a copy already held. A server whose page is unchanged then
+   * answers 304 with no body, returned as status 304 with an empty body.
+   */
+  etag?: string;
   timeoutMs?: number;
   maxRedirects?: number;
   maxBytes?: number;
@@ -359,14 +366,15 @@ export interface SafeFetchResult {
   truncated?: boolean;
 }
 
-type ResolvedSafeFetchOptions = Required<Omit<SafeFetchOptions, "readBody">> &
-  Pick<SafeFetchOptions, "readBody">;
+type ResolvedSafeFetchOptions = Required<Omit<SafeFetchOptions, "readBody" | "etag">> &
+  Pick<SafeFetchOptions, "readBody" | "etag">;
 
-const DEFAULTS: Required<Omit<SafeFetchOptions, "readBody">> = {
+const DEFAULTS: Required<Omit<SafeFetchOptions, "readBody" | "etag">> = {
   timeoutMs: 10_000,
   maxRedirects: 5,
   maxBytes: 2 * 1024 * 1024,
   userAgent: "MyKavoBot/0.1 (+https://mykavo.app/bot; website change detection)",
+  method: "GET",
   followRedirects: true,
   truncate: false,
 };
@@ -412,7 +420,7 @@ function decodedBody(res: IncomingMessage): Readable {
 }
 
 /**
- * One GET over a socket pinned to the vetted addresses. The request still
+ * One GET (or HEAD) over a socket pinned to the vetted addresses. The request still
  * names the real hostname, so the Host header, TLS SNI and certificate
  * verification are exactly what a normal fetch would do; only DNS is
  * replaced (no second lookup, no rebinding window).
@@ -429,7 +437,7 @@ function pinnedGet(
     const req = send(
       url,
       {
-        method: "GET",
+        method: opts.method,
         agent: false,
         lookup: pinnedLookup(addresses),
         signal,
@@ -437,6 +445,7 @@ function pinnedGet(
           "user-agent": opts.userAgent,
           accept: "text/html,application/xhtml+xml,*/*;q=0.8",
           "accept-encoding": "gzip, deflate, br",
+          ...(opts.etag ? { "if-none-match": opts.etag } : {}),
         },
       },
       resolve,
@@ -569,6 +578,20 @@ export async function safeFetch(
 
       const status = response.statusCode ?? 0;
       const headers = toHeaders(response.headers);
+
+      // "Not modified" is an answer, not a redirect.
+      if (status === 304 && opts.etag) {
+        response.destroy();
+        return {
+          finalUrl: current.href,
+          status,
+          headers,
+          body: "",
+          bodyBytes: 0,
+          redirectChain,
+          responseTimeMs: Date.now() - startedAt,
+        };
+      }
 
       if (status >= 300 && status < 400 && opts.followRedirects) {
         response.destroy();

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { BellRing, Smartphone } from "lucide-react";
 import { WordPressGlyph } from "@/components/brand/integration-icons";
 import { Card, CardHeader } from "@/components/ui/card";

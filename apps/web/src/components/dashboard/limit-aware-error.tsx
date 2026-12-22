@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ArrowRight } from "lucide-react";
 
 /** Messages that are about the plan (limits and paid features), not a failure. */

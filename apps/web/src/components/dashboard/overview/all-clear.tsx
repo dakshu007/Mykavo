@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { CircleCheck, Clock, PauseCircle } from "lucide-react";
 import type { WebsiteHealthSummary } from "./attention";
 import { formatRelative, plural } from "./format";

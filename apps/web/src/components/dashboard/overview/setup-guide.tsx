@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ArrowRight, Check, ChevronRight } from "lucide-react";
 import type { SetupGuide as SetupGuideState, SetupStep } from "./setup-guide-steps";
 

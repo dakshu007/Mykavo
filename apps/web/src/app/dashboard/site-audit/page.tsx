@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { SearchCheck } from "lucide-react";
 import { prisma } from "@mykavo/database";
 import { Card } from "@/components/ui/card";
@@ -23,9 +23,9 @@ export const metadata: Metadata = { title: "Site Audit - MyKavo" };
 export default async function SiteAuditPage() {
   const session = await requireSession();
   const workspace = await getCurrentWorkspace(session.user.id, session.user.name);
-  const plan = await getWorkspacePlan(workspace.id);
-
-  const websites = await prisma.website.findMany({
+  const [plan, websites] = await Promise.all([
+    getWorkspacePlan(workspace.id),
+    prisma.website.findMany({
     where: { workspaceId: workspace.id },
     orderBy: { createdAt: "asc" },
     select: {
@@ -51,7 +51,8 @@ export default async function SiteAuditPage() {
         },
       },
     },
-  });
+    }),
+  ]);
 
   if (websites.length === 0) {
     return (
