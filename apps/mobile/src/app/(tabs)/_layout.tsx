@@ -1,23 +1,22 @@
 /**
- * Authenticated tab shell: the floating liquid-glass tab bar (auto-hides on
- * scroll, hold and sweep to switch), the app menu behind its round button,
- * and swipe left/right on a tab screen to move between the four bar tabs.
- * Guards the whole group: no session -> /login.
+ * Authenticated tab shell: the slide-out menu, the floating tab bar (hold and
+ * sweep to switch), and swipe left/right on a tab screen to move between the
+ * four bar tabs. Guards the whole group: no session -> /login.
  *
- * Bar tabs: Ask Kavo, Home (Overview), Changes, Websites. Scans, Settings
- * and the operator-only Command Center stay tab routes (so their URLs and
- * push links keep working) but are reached from the menu, not the bar.
+ * Bar tabs: Home, Ask Kavo, Changes, Websites. Scans is a tab route too,
+ * opened by the round button beside the bar. Settings, the admin hub and the
+ * operator tools are ordinary stack screens above the tabs.
  */
 
 import { Redirect, Tabs, usePathname, useRouter } from "expo-router";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, useWindowDimensions, View } from "react-native";
 import { Directions, Gesture, GestureDetector } from "react-native-gesture-handler";
 
-import { AppMenuProvider } from "@/components/app-menu";
+import { AppShellProvider } from "@/components/app-shell";
+import { DrawerFrame } from "@/components/drawer";
 import { FloatingTabBar, TabBarProvider } from "@/components/tab-bar";
-import { api, onUnauthorized } from "@/lib/api";
-import { useLive } from "@/lib/live";
+import { onUnauthorized } from "@/lib/api";
 import { TAB_EASING } from "@/lib/tab-motion";
 import { TAB_TRANSITION_MS, tabSceneStyle } from "@/lib/tab-transition";
 import { authClient, useSession } from "@/lib/auth";
@@ -30,7 +29,7 @@ import { useTheme } from "@/lib/theme-context";
  * BAR_TABS). Screens reached from the menu are not in it, so a swipe never
  * lands somewhere the bar cannot show.
  */
-const SWIPE_ROUTES = ["/ask", "/", "/changes", "/websites"] as const;
+const SWIPE_ROUTES = ["/", "/ask", "/changes", "/websites"] as const;
 
 export default function TabsLayout() {
   const { palette } = useTheme();
@@ -39,11 +38,9 @@ export default function TabsLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const { data: session, isPending } = useSession();
-  // Whether to show the operator-only Usage tab. Fetched once; while it is
-  // unknown the tab stays hidden, so it appears rather than disappears - a
-  // control that vanishes after a second reads as a glitch.
-  const { data: me } = useLive(api.me, [], { interval: 0, cache: "me" });
-  const showUsage = me?.admin?.usage === true;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openMenu = useCallback(() => setMenuOpen(true), []);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   // Session-expiry recovery: when the backend stops accepting our session
   // (expired/revoked cookie -> 401s), sign out locally and land on /login
@@ -73,6 +70,11 @@ export default function TabsLayout() {
 
   const swipeTo = (direction: 1 | -1) => {
     if (tabIndex === -1) return;
+    // Right from the first tab: the menu is what lies that way.
+    if (tabIndex === 0 && direction === -1) {
+      openMenu();
+      return;
+    }
     const next = routes[tabIndex + direction];
     if (next) router.navigate(next);
   };
@@ -116,14 +118,14 @@ export default function TabsLayout() {
   }
 
   return (
-    <AppMenuProvider showUsage={showUsage} showWriter={me?.aiWriter === true}>
+    <AppShellProvider openMenu={openMenu}>
       <TabBarProvider>
+        <DrawerFrame open={menuOpen} onClose={closeMenu}>
         <GestureDetector gesture={swipeGesture}>
           <View style={{ flex: 1 }}>
             <Tabs
-              // Ask Kavo is first in the bar, but the app still opens on Home,
-              // and Android back from any tab returns there first (then exits,
-              // see the Overview screen) rather than to the chat.
+              // Android back from any tab returns to Home first, then exits
+              // (see the Overview screen).
               initialRouteName="index"
               backBehavior="initialRoute"
               tabBar={(props) => <FloatingTabBar {...props} />}
@@ -150,24 +152,16 @@ export default function TabsLayout() {
                 },
               }}
             >
-              <Tabs.Screen name="ask" options={{ title: "Ask Kavo" }} />
               <Tabs.Screen name="index" options={{ title: "Overview" }} />
+              <Tabs.Screen name="ask" options={{ title: "Ask Kavo" }} />
               <Tabs.Screen name="changes" options={{ title: "Changes" }} />
               <Tabs.Screen name="websites" options={{ title: "Websites" }} />
               <Tabs.Screen name="scans" options={{ title: "Scans" }} />
-              {/* Never in the bar (the bar draws BAR_TABS only) and reached
-                  from the menu for admins. A non-admin who deep-links to
-                  /usage still gets the screen's own 404 from the API rather
-                  than a router crash. */}
-              <Tabs.Screen
-                name="usage"
-                options={{ title: "Command Center", href: showUsage ? undefined : null }}
-              />
-              <Tabs.Screen name="settings" options={{ title: "Settings" }} />
             </Tabs>
           </View>
         </GestureDetector>
+        </DrawerFrame>
       </TabBarProvider>
-    </AppMenuProvider>
+    </AppShellProvider>
   );
 }

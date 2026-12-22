@@ -32,7 +32,7 @@ appId: app.mykavo.mobile
 - tapOn: "Close"
 - waitForAnimationToEnd:
     timeout: 3000
-- tapOn: "Paste your website, or ask anything"
+- tapOn: "Ask, or paste a website"
 - inputText: "Audit acme-plumbing.example and fix the noindex"
 - tapOn: "Send"
 - takeScreenshot: 32-streaming

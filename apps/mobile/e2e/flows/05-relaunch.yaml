@@ -4,7 +4,7 @@ appId: app.mykavo.mobile
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Smoke Agency|The app .*|Something went wrong"
+    visible: "Hey, .*|The app .*|Something went wrong"
     timeout: 60000
 - takeScreenshot: 40-relaunch
 - assertNotVisible: "The app .*"
@@ -28,5 +28,5 @@ appId: app.mykavo.mobile
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: "Smoke Agency"
+    visible: "Hey, .*"
     timeout: 20000

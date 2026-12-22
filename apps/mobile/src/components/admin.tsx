@@ -5,13 +5,38 @@
  * customer-facing screen uses them.
  */
 
+import {
+  CreditCard,
+  LifeBuoy,
+  Send,
+  ServerCrash,
+  Smartphone,
+  Sparkles,
+  UserPlus,
+  Zap,
+  type LucideIcon,
+} from "lucide-react-native";
 import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 
 import { Small } from "@/components/ui";
 import type { FxPalette } from "@/lib/theme";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
-import type { ChannelStatus, TrackingChannel } from "@/lib/types";
+import type { ChannelStatus, PulseFeedItem, TrackingChannel } from "@/lib/types";
+
+/** The icon for each kind of thing in the live feed. */
+export const FEED_ICON: Record<PulseFeedItem["kind"], LucideIcon> = {
+  signup: UserPlus,
+  payment: CreditCard,
+  scan_failed: ServerCrash,
+  change: Zap,
+  ai_post: Sparkles,
+  wp_draft: Send,
+  app_request: Smartphone,
+  service: LifeBuoy,
+  support: LifeBuoy,
+};
 
 /** One colour per channel, the same family the web Tracking page uses. */
 export function channelColor(palette: FxPalette, channel: TrackingChannel | "account"): string {
@@ -53,7 +78,7 @@ export function channelTone(palette: FxPalette, status: ChannelStatus): { fg: st
 export function Chip({ label, fg, bg }: { label: string; fg: string; bg: string }) {
   return (
     <View style={{ backgroundColor: bg, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-      <Small color={fg} style={{ fontSize: 11.5, fontWeight: "600" }}>
+      <Small color={fg} style={{ fontSize: 11.5, fontFamily: fonts.bodySemiBold }}>
         {label}
       </Small>
     </View>
@@ -84,7 +109,7 @@ export function KeyRow({
         ) : null}
       </View>
       {typeof value === "string" || typeof value === "number" ? (
-        <Small color={palette.ink} style={{ fontWeight: "600" }}>
+        <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }}>
           {value}
         </Small>
       ) : (

@@ -19,20 +19,22 @@ import { Stack } from "expo-router";
 import { CircleCheck, CircleDashed } from "lucide-react-native";
 import { View } from "react-native";
 
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
 import {
   Card,
-  CardTitle,
   Divider,
   EmptyState,
   ErrorState,
   LoadingState,
   Mono,
   Small,
+  Section,
 } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { SignupRow } from "@/lib/types";
 
@@ -59,7 +61,7 @@ function UserRow({ row }: { row: SignupRow }) {
         strokeWidth={2.2}
       />
       <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-        <Small color={palette.ink} style={{ fontWeight: "600" }} numberOfLines={1}>
+        <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold }} numberOfLines={1}>
           {row.name}
         </Small>
         {/* Monospaced so an address you are about to type into a mail client
@@ -121,6 +123,7 @@ export default function UsersScreen() {
       refreshing={refreshing}
       onRefresh={refresh}
     >
+      <AdminNav current="users" />
       {header}
 
       {data.error ? (
@@ -135,13 +138,8 @@ export default function UsersScreen() {
         />
       ) : (
         <>
-          <Card>
-            <CardTitle style={{ marginBottom: 2 }}>Recent signups</CardTitle>
-            <Small color={palette.inkSecondary}>
-              {activated} of the {data.rows.length} most recent{" "}
-              {data.rows.length === 1 ? "has" : "have"} added a website.
-            </Small>
-            <Divider />
+          <Section title={`Recent signups · ${activated} of ${data.rows.length} added a website`}>
+          <Card list>
             {data.rows.map((row, index) => (
               <View key={row.id}>
                 {index > 0 ? <Divider /> : null}
@@ -149,10 +147,10 @@ export default function UsersScreen() {
               </View>
             ))}
           </Card>
+          </Section>
 
-          <Small color={palette.inkSecondary} style={{ marginTop: 14 }}>
-            A filled circle means the account has added at least one website - the
-            line between a signup and a user. Pull down to re-read.
+          <Small color={palette.inkSecondary} style={{ paddingHorizontal: 6 }}>
+            A green tick means the account has added at least one website.
           </Small>
         </>
       )}

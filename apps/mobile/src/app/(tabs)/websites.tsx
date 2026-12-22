@@ -6,19 +6,18 @@
  */
 
 import { useRouter, type ErrorBoundaryProps } from "expo-router";
-import { ChevronRight, Plus } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { RouteError } from "@/components/error-boundary";
-import { WebsiteStatusBadge } from "@/components/badges";
 import { Screen } from "@/components/screen";
-import { Button, Card, EmptyState, ErrorState, Fab, ListRow, LoadingState, Thumb } from "@/components/ui";
+import { Button, Card, EmptyState, ErrorState, Fab, Group, ListRow, LoadingState, Small, Thumb } from "@/components/ui";
 import { api } from "@/lib/api";
 import { hostOf, isInFuture } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { BAR_HEIGHT } from "@/lib/tab-geometry";
-import { fonts, radius } from "@/lib/theme";
+import { fonts, radius, websiteStatusColors } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 /** How many tag chips a row shows before collapsing into "+N" (web parity). */
@@ -67,30 +66,38 @@ export default function WebsitesScreen() {
             />
           </Card>
         ) : (
-          <View style={{ gap: 4 }}>
+          <Group inset={72}>
             {websites.map((website) => {
               const tags = website.tags ?? [];
               const muted = isInFuture(website.muteAlertsUntil);
               const pageCount = website._count.monitoredPages;
+              const status = websiteStatusColors(palette, website.status);
               const tone =
                 website.status === "ERROR" ? "critical" : website.status === "ACTIVE" ? "success" : website.status === "PAUSED" ? "neutral" : "gold";
               return (
                 <ListRow
                   key={website.id}
                   onPress={() => router.push(`/website/${website.id}`)}
-                  accessibilityLabel={`${website.name}, ${hostOf(website.url)}`}
+                  accessibilityLabel={`${website.name}, ${status.label}, ${hostOf(website.url)}`}
                   thumb={
-                    <Thumb tone={tone}>
-                      <Text style={{ fontFamily: fonts.headingSemiBold, fontSize: 22, color: palette.ink }}>
+                    <Thumb tone={tone} size={42}>
+                      <Text style={{ fontFamily: fonts.headingSemiBold, fontSize: 17, color: palette.ink }}>
                         {(website.name.trim()[0] ?? "?").toUpperCase()}
                       </Text>
                     </Thumb>
                   }
                   title={website.name}
-                  meta={`${hostOf(website.url)} · ${pageCount} ${pageCount === 1 ? "page" : "pages"}`}
+                  meta={
+                    <Text numberOfLines={1} style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 19, color: palette.inkSecondary }}>
+                      {website.status === "ACTIVE" ? null : (
+                        <Text style={{ fontFamily: fonts.bodyMedium, color: status.text }}>{`${status.label}  `}</Text>
+                      )}
+                      {hostOf(website.url)}
+                    </Text>
+                  }
                   below={
+                    muted || tags.length > 0 ? (
                     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 4 }}>
-                      <WebsiteStatusBadge status={website.status} />
                       {muted ? (
                         <View style={{ borderRadius: radius.pill, backgroundColor: palette.infoSoft, paddingHorizontal: 8, paddingVertical: 2 }}>
                           <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 11, color: palette.info }}>Muted</Text>
@@ -107,12 +114,13 @@ export default function WebsitesScreen() {
                         </Text>
                       ) : null}
                     </View>
+                    ) : undefined
                   }
-                  trailing={<ChevronRight size={18} color={palette.inkFaint} />}
+                  trailing={<Small color={palette.inkFaint}>{`${pageCount} ${pageCount === 1 ? "page" : "pages"}`}</Small>}
                 />
               );
             })}
-          </View>
+          </Group>
         )}
       </Screen>
       <Fab onPress={() => router.push("/website/new")} label="Add a website" bottom={insets.bottom + 12 + BAR_HEIGHT + 18}>

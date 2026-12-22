@@ -5,9 +5,7 @@
  * Where the OS offers real liquid glass (iOS 26+), expo-glass-effect's
  * GlassView draws it. Everywhere else - Android, older iOS, the web preview -
  * GlassView is a plain View (see its non-iOS build), so this draws its own
- * glass instead: a translucent tint, a hairline edge and a soft highlight
- * along the top that fades out, which together read as a pane of frosted
- * glass catching the light. No blur view: on Android a live blur needs a
+ * pane instead: a near-solid tint and a hairline edge over a soft shadow. No blur view: on Android a live blur needs a
  * blur-target wrapper around the whole screen and costs a full-screen pass
  * every frame, which is the opposite of "runs without stuttering".
  *
@@ -17,10 +15,10 @@
  */
 
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
-import { LinearGradient } from "expo-linear-gradient";
 import { type ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
+import { floatShadow } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 /** Read once: availability cannot change while the app runs. */
@@ -41,8 +39,7 @@ function hasLiquidGlass(): boolean {
 
 /** The soft outset shadow under floating glass, per theme. */
 export function glassShadow(theme: "light" | "dark", strong = false): string {
-  if (theme === "dark") return strong ? "0px 12px 32px rgba(0,0,0,0.55)" : "0px 8px 22px rgba(0,0,0,0.45)";
-  return strong ? "0px 12px 32px rgba(42,36,16,0.16)" : "0px 8px 22px rgba(42,36,16,0.12)";
+  return floatShadow(theme, strong);
 }
 
 export function GlassSurface({
@@ -85,17 +82,6 @@ export function GlassSurface({
         style,
       ]}
     >
-      <View
-        pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: "hidden" }]}
-      >
-        <LinearGradient
-          colors={[palette.glassSheen, "rgba(255,255,255,0)"]}
-          start={{ x: 0.5, y: 0 }}
-          end={{ x: 0.5, y: 0.6 }}
-          style={StyleSheet.absoluteFill}
-        />
-      </View>
       {children}
     </View>
   );

@@ -26,7 +26,7 @@ import {
 import { memo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Platform, Pressable, Share, Text, View } from "react-native";
 
-import { KavoLoader, KavoMark } from "@/components/ask/kavo-loader";
+import { KavoPal } from "@/components/kavo-pal";
 import { MarkdownView, type ChecklistBinding } from "@/components/ask/markdown-view";
 import { ProposalCard } from "@/components/ask/proposal-card";
 import { Boundary, InlineError } from "@/components/error-boundary";
@@ -105,12 +105,6 @@ function CheckTimeline({ checks, status }: { checks: string[]; status: string })
       accessibilityLiveRegion="polite"
       style={{ borderRadius: radius.tile, backgroundColor: palette.card, padding: 14, gap: 8 }}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <KavoLoader size={24} />
-        <Text style={{ fontFamily: fonts.monoMedium, fontSize: 11, letterSpacing: 1.4, color: palette.inkSecondary, textTransform: "uppercase" }}>
-          {checks.length > 0 ? "Kavo is checking..." : "Kavo is on it..."}
-        </Text>
-      </View>
       {checks.map((c) => row(c, c, c === status))}
       {!statusIsCheck ? row(`status:${status}`, status, true) : null}
     </View>
@@ -361,7 +355,7 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <FadeIn duration={240} style={{ backgroundColor: palette.bubble, borderRadius: 26, padding: 16, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        {thinking ? <KavoLoader size={30} /> : <KavoMark size={30} />}
+        <KavoPal size={32} busy={thinking || working} still={!thinking && !working} />
         <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 15, color: palette.ink }}>Kavo</Text>
       </View>
 
@@ -387,7 +381,7 @@ export const AssistantMessage = memo(function AssistantMessage({
 
       {working && m.text ? (
         <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <KavoLoader size={20} />
+          <ActivityIndicator size="small" color={palette.ink} />
           <Text style={{ fontFamily: fonts.body, fontSize: 14, color: palette.inkSecondary }}>{m.status}...</Text>
         </View>
       ) : null}

@@ -3,19 +3,20 @@
  * as mykavo.app/ask, against the same endpoints and session, so a
  * conversation, a proposal or an approval here is the one on the web.
  *
- * Layout after the reference: floating round buttons either side of a
- * centred title (chats on the left, new chat on the right), the thread in a
- * bottom-anchored list, and the composer pill floating above the tab bar,
- * lifted with the keyboard on the UI thread.
+ * Layout: the menu on the left, Kavo in the middle (looking around while it
+ * works), chats and new chat in a pill on the right, the thread running
+ * under them in a bottom-anchored list, and the composer above the tab bar,
+ * lifted with the keyboard.
  *
  * Entry points: the tab, mykavo://ask and https://mykavo.app/ask links
- * (?q= prefills a question, ?c= opens a conversation kept on this phone),
+ * (?q= prefills a question, ?c= opens a conversation kept on this phone,
+ * ?focus=1 opens the keyboard),
  * and "Ask Kavo about this" on a change.
  */
 
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter, type ErrorBoundaryProps } from "expo-router";
-import { ArrowDown, Menu, SquarePen } from "lucide-react-native";
+import { ArrowDown, History, Search, SquarePen, Tags, TrendingDown, Activity, type LucideIcon } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -33,12 +34,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Composer } from "@/components/ask/composer";
-import { KavoMark } from "@/components/ask/kavo-loader";
 import { AssistantMessage, UserMessage } from "@/components/ask/message";
 import { ChatsSheet, ModelSheet } from "@/components/ask/sheets";
 import { Boundary, InlineError, RouteError } from "@/components/error-boundary";
 import { FadeIn } from "@/components/fade-in";
-import { HeaderButton, ScreenHeader } from "@/components/screen";
+import { CHROME_HEIGHT, HeaderPill, HeaderPillItem, TopChrome } from "@/components/screen";
+import { Group, Row as ListItem, Small } from "@/components/ui";
 import { ticksFor } from "@/lib/ask/checklist";
 import { lastUserIndex, allowanceLabel, siteFor, STARTERS } from "@/lib/ask/thread";
 import type { AnswerFeedback, ChatMessage, ProposalView } from "@/lib/ask/types";
@@ -46,7 +47,7 @@ import { useAsk } from "@/lib/ask/use-ask";
 import { composerInset } from "@/lib/keyboard-inset";
 import { BAR_HEIGHT } from "@/lib/tab-geometry";
 import { useKeyboardHeight } from "@/lib/use-keyboard-height";
-import { fonts, radius, type } from "@/lib/theme";
+import { floatShadow, fonts, radius, type } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 
 interface Row {
@@ -71,46 +72,31 @@ function BetaPill() {
   );
 }
 
-function EmptyChat({ onStarter }: { onStarter: (question: string) => void }) {
+/** In the order of STARTERS. */
+const STARTER_ICONS: readonly LucideIcon[] = [Search, TrendingDown, Tags, Activity];
+
+function EmptyChat({ top, note, onStarter }: { top: number; note?: string; onStarter: (question: string) => void }) {
   const { palette } = useTheme();
   return (
     <ScrollView
-      contentContainerStyle={{ flexGrow: 1, justifyContent: "center", paddingHorizontal: 22, paddingVertical: 24, gap: 22 }}
+      contentContainerStyle={{ flexGrow: 1, justifyContent: "flex-end", paddingTop: top, paddingHorizontal: 16, paddingBottom: 14, gap: 22 }}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode={KEYBOARD_DISMISS}
     >
-      <FadeIn duration={320} style={{ alignItems: "center", gap: 16 }}>
-        <KavoMark size={64} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={{ fontFamily: fonts.mono, fontSize: 12, letterSpacing: 2, color: palette.inkSecondary, textTransform: "uppercase" }}>
-            Your AI website engineer
-          </Text>
-          <BetaPill />
-        </View>
-        <Text style={[type.display, { color: palette.ink, textAlign: "center" }]}>What should Kavo check?</Text>
+      <FadeIn duration={320} style={{ flexGrow: 1, alignItems: "center", justifyContent: "center", gap: 10, paddingHorizontal: 10 }}>
+        <BetaPill />
+        <Text style={[type.h1, { color: palette.ink, textAlign: "center" }]}>What should Kavo check?</Text>
         <Text style={{ fontFamily: fonts.body, fontSize: 16, lineHeight: 24, color: palette.inkSecondary, textAlign: "center" }}>
           Paste your website and Kavo audits it live: SEO tags, indexing, redirects, tracking and scripts. Then ask anything.
         </Text>
       </FadeIn>
       <View style={{ gap: 10 }}>
-        {STARTERS.map((s) => (
-          <Pressable
-            key={s.label}
-            onPress={() => onStarter(s.question)}
-            accessibilityRole="button"
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              borderRadius: 22,
-              backgroundColor: pressed ? palette.surface : palette.card,
-              borderWidth: 1,
-              borderColor: palette.line,
-              paddingHorizontal: 18,
-              paddingVertical: 15,
-            })}
-          >
-            <Text style={{ flex: 1, fontFamily: fonts.bodyMedium, fontSize: 16, color: palette.ink }}>{s.label}</Text>
-          </Pressable>
-        ))}
+        <Group>
+          {STARTERS.map((s, i) => (
+            <ListItem key={s.label} icon={STARTER_ICONS[i] ?? Search} title={s.label} onPress={() => onStarter(s.question)} />
+          ))}
+        </Group>
+        {note ? <Small style={{ textAlign: "center", fontSize: 13 }}>{note}</Small> : null}
       </View>
     </ScrollView>
   );
@@ -120,7 +106,7 @@ export default function AskScreen() {
   const { palette, theme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const params = useLocalSearchParams<{ q?: string; c?: string }>();
+  const params = useLocalSearchParams<{ q?: string; c?: string; focus?: string }>();
   const ask = useAsk();
   const {
     meta,
@@ -156,6 +142,15 @@ export default function AskScreen() {
     const timer = setTimeout(() => inputRef.current?.focus(), 350);
     return () => clearTimeout(timer);
   }, [q, newChat, setInput, router]);
+
+  // ?focus=1 : straight to typing (the "Message Kavo" pill on other screens).
+  const focus = params.focus === "1";
+  useEffect(() => {
+    if (!focus) return;
+    router.setParams({ focus: undefined });
+    const timer = setTimeout(() => inputRef.current?.focus(), 350);
+    return () => clearTimeout(timer);
+  }, [focus, router]);
 
   // ?c= : open a conversation, once the per-person storage key is known.
   const c = typeof params.c === "string" ? params.c : undefined;
@@ -263,43 +258,15 @@ export default function AskScreen() {
 
   const modelName = ask.models.all.find((m) => m.id === ask.model)?.name ?? "Model";
   const empty = messages.length === 0;
-  const current = ask.conversationId ? ask.index.find((x) => x.id === ask.conversationId) : undefined;
-  const subtitle = empty
-    ? meta
-      ? allowanceLabel(meta)
-      : "Beta"
-    : busy
-      ? "Kavo is working"
-      : (current?.title ?? watchSite ?? "Beta");
+  const top = insets.top + CHROME_HEIGHT;
 
   return (
     <View style={{ flex: 1, backgroundColor: palette.canvas }} onLayout={onScreenLayout}>
-      <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 18, paddingBottom: 8 }}>
-        <ScreenHeader
-          title="Ask Kavo"
-          subtitle={subtitle}
-          left={
-            <HeaderButton onPress={() => setChatsOpen(true)} label="Chats">
-              <Menu size={22} color={palette.ink} strokeWidth={2} />
-            </HeaderButton>
-          }
-          right={
-            <HeaderButton
-              onPress={() => {
-                newChat();
-                inputRef.current?.focus();
-              }}
-              label="New chat"
-            >
-              <SquarePen size={21} color={palette.ink} strokeWidth={2} />
-            </HeaderButton>
-          }
-        />
-      </View>
-
       <View style={{ flex: 1 }}>
         {empty ? (
           <EmptyChat
+            top={top}
+            note={meta ? allowanceLabel(meta) : undefined}
             onStarter={(question) => {
               setInput(question);
               inputRef.current?.focus();
@@ -316,7 +283,8 @@ export default function AskScreen() {
             scrollEventThrottle={64}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode={KEYBOARD_DISMISS}
-            contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 16 }}
+            // Inverted, so the bottom padding is the space under the header.
+            contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: top }}
             ItemSeparatorComponent={() => <View style={{ height: 18 }} />}
             ListHeaderComponent={
               <Text style={{ fontFamily: fonts.body, fontSize: 12.5, color: palette.inkFaint, textAlign: "center", marginTop: 14 }}>
@@ -342,7 +310,7 @@ export default function AskScreen() {
                 backgroundColor: palette.chrome,
                 paddingHorizontal: 14,
                 paddingVertical: 9,
-                boxShadow: theme === "dark" ? "0px 6px 18px rgba(0,0,0,0.5)" : "0px 6px 18px rgba(42,36,16,0.14)",
+                boxShadow: floatShadow(theme),
               }}
             >
               <ArrowDown size={15} color={palette.ink} />
@@ -354,7 +322,7 @@ export default function AskScreen() {
         ) : null}
       </View>
 
-      <View style={{ paddingHorizontal: 14, paddingTop: 6, paddingBottom: composerBottom }}>
+      <View style={{ paddingHorizontal: 16, paddingTop: 6, paddingBottom: composerBottom }}>
         <Composer
           ref={inputRef}
           value={ask.input}
@@ -366,9 +334,30 @@ export default function AskScreen() {
           onCancelEdit={ask.cancelEdit}
           modelName={modelName}
           onModel={() => setModelOpen(true)}
-          placeholder={empty ? "Paste your website, or ask anything" : "Ask a follow-up"}
+          placeholder={empty ? "Ask, or paste a website" : "Ask a follow-up"}
         />
       </View>
+
+      <TopChrome
+        kavo
+        busy={busy}
+        right={
+          <HeaderPill>
+            <HeaderPillItem onPress={() => setChatsOpen(true)} label="Chats">
+              <History size={21} color={palette.ink} strokeWidth={1.9} />
+            </HeaderPillItem>
+            <HeaderPillItem
+              onPress={() => {
+                newChat();
+                inputRef.current?.focus();
+              }}
+              label="New chat"
+            >
+              <SquarePen size={20} color={palette.ink} strokeWidth={1.9} />
+            </HeaderPillItem>
+          </HeaderPill>
+        }
+      />
 
       <ChatsSheet
         visible={chatsOpen}

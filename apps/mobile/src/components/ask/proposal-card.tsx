@@ -244,7 +244,7 @@ function ReadinessPanel({ readiness, base }: { readiness: ReadinessSummary; base
           <Text style={{ flex: 1, fontFamily: fonts.body, fontSize: 13, lineHeight: 19, color: palette.warningStrong }}>{caution}</Text>
         </View>
       ))}
-      <Text style={{ fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.4, color: palette.inkSecondary, textTransform: "uppercase", marginTop: 4 }}>
+      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, lineHeight: 18, color: palette.inkSecondary, marginTop: 4 }}>
         What happens when you approve
       </Text>
       {steps.map((step, i) => (
@@ -491,7 +491,7 @@ export const ProposalCard = memo(function ProposalCard({
           {isPr ? <GitPullRequest size={19} color={gold.gold} /> : <Zap size={19} color={gold.gold} />}
         </View>
         <View style={{ flex: 1, gap: 3 }}>
-          <Text style={{ fontFamily: fonts.monoMedium, fontSize: 10.5, letterSpacing: 1.2, color: palette.inkSecondary, textTransform: "uppercase" }}>
+          <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, lineHeight: 18, color: palette.inkSecondary }}>
             {[heading, view.target, statusText].filter(Boolean).join(" · ")}
           </Text>
           <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 16, lineHeight: 22, color: palette.ink }}>{view.title}</Text>

@@ -6,11 +6,12 @@
  */
 
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { CalendarClock, ChevronLeft, ChevronRight, Layers } from "lucide-react-native";
+import { CalendarClock, Layers } from "lucide-react-native";
 import { Fragment, useState, type ReactNode } from "react";
 import { Alert, Linking, Pressable, Text, View } from "react-native";
 
-import { HealthDot, ScanStatusBadge, WebsiteStatusBadge } from "@/components/badges";
+import { HealthDot, WebsiteStatusBadge } from "@/components/badges";
+import { ScanRow } from "@/components/scan-row";
 import { Screen } from "@/components/screen";
 import {
   Body,
@@ -20,11 +21,12 @@ import {
   Divider,
   MicroLabel,
   ErrorState,
-  Heading,
+  Group,
   LoadingState,
   Mono,
   Small,
   StatTile,
+  Section,
 } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import {
@@ -172,7 +174,7 @@ function DomainExpiryCard({ domain }: { domain: DomainRegistrationInfo | undefin
             label="Expiry date"
             value={
               <Mono color={palette.ink}>
-                {domain.expiresAt ? formatDateTime(domain.expiresAt).split(",")[0] : "\u2014"}
+                {domain.expiresAt ? formatDateTime(domain.expiresAt).split(",")[0] : "-"}
               </Mono>
             }
           />
@@ -315,12 +317,6 @@ function DetectedStackCard({ stack }: { stack: StackInfo }) {
   );
 }
 
-const TRIGGER_LABELS: Record<"BASELINE" | "SCHEDULED" | "MANUAL", string> = {
-  BASELINE: "Baseline",
-  SCHEDULED: "Scheduled",
-  MANUAL: "Manual",
-};
-
 export default function WebsiteDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
@@ -335,14 +331,6 @@ export default function WebsiteDetailScreen() {
     [id],
     { cache: "website", interval: (d) => activeInterval(Boolean(d?.scanInProgress), 20000) },
   );
-
-  function goBack() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/(tabs)/websites");
-    }
-  }
 
   async function runScan() {
     setScanBusy(true);
@@ -385,30 +373,9 @@ export default function WebsiteDetailScreen() {
     await reload();
   }
 
-  const backRow = (
-    <Pressable
-      onPress={goBack}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        alignSelf: "flex-start",
-        paddingVertical: 4,
-        marginBottom: 8,
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <ChevronLeft size={18} color={palette.inkSecondary} />
-      <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: palette.inkSecondary }}>
-        Websites
-      </Text>
-    </Pressable>
-  );
-
   if (!data) {
     return (
-      <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
-        {backRow}
+      <Screen title="Website" refreshing={refreshing} onRefresh={() => void refresh()}>
         {loading ? (
           <LoadingState />
         ) : (
@@ -429,14 +396,11 @@ export default function WebsiteDetailScreen() {
   const overLimitPause = website.autoPause === "OVER_LIMIT";
 
   return (
-    <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
-      {backRow}
-
+    <Screen title={website.name} refreshing={refreshing} onRefresh={() => void refresh()}>
       {/* Header */}
-      <View style={{ gap: 6 }}>
-        <Heading>{website.name}</Heading>
-        <Mono>{hostOf(website.url)}</Mono>
-        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+      <View style={{ gap: 4, alignItems: "center" }}>
+        <Small>{hostOf(website.url)}</Small>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", flexWrap: "wrap", gap: 12 }}>
           <WebsiteStatusBadge status={website.status} />
           {mutedUntil ? (
             <Small color={palette.inkFaint}>Muted until {formatDateTime(mutedUntil)}</Small>
@@ -521,7 +485,6 @@ export default function WebsiteDetailScreen() {
           <StatTile
             label="Open changes"
             value={stats.openChanges}
-            gradient={stats.openChanges > 0 ? palette.gradientCoral : undefined}
           />
           <StatTile label="Last scan" value={timeAgo(website.lastScanAt)} />
         </View>
@@ -578,8 +541,8 @@ export default function WebsiteDetailScreen() {
 
       {/* Incidents */}
       {incidents.length > 0 ? (
-        <Card>
-          <CardTitle style={{ marginBottom: 4 }}>Incidents</CardTitle>
+        <Section title="Incidents">
+        <Card list>
           {incidents.map((incident, index) => (
             <Fragment key={incident.id}>
               {index > 0 ? <Divider /> : null}
@@ -609,45 +572,27 @@ export default function WebsiteDetailScreen() {
             </Fragment>
           ))}
         </Card>
+        </Section>
       ) : null}
 
       {/* Recent scans */}
-      <Card>
-        <CardTitle style={{ marginBottom: 4 }}>Recent scans</CardTitle>
+      <Section title="Recent scans">
         {recentScans.length === 0 ? (
-          <Small style={{ paddingVertical: 12 }}>No scans yet.</Small>
+          <Card>
+            <Small>No scans yet.</Small>
+          </Card>
         ) : (
-          recentScans.map((scan, index) => (
-            <Fragment key={scan.id}>
-              {index > 0 ? <Divider /> : null}
-              <Pressable
-                onPress={() => router.push(`/scan/${scan.id}`)}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  paddingVertical: 12,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <ScanStatusBadge status={scan.status} />
-                <Small style={{ flex: 1 }} numberOfLines={1}>
-                  {TRIGGER_LABELS[scan.triggerType]}
-                </Small>
-                <Small color={palette.inkSecondary}>
-                  {scan.pagesScanned}/{scan.pagesRequested} pages
-                </Small>
-                <Small color={palette.inkFaint}>{timeAgo(scan.createdAt)}</Small>
-                <ChevronRight size={16} color={palette.inkFaint} />
-              </Pressable>
-            </Fragment>
-          ))
+          <Group>
+            {recentScans.map((scan) => (
+              <ScanRow key={scan.id} scan={scan} onPress={() => router.push(`/scan/${scan.id}`)} />
+            ))}
+          </Group>
         )}
-      </Card>
+      </Section>
 
       {/* Monitored pages */}
-      <Card>
-        <CardTitle style={{ marginBottom: 4 }}>Monitored pages</CardTitle>
+      <Section title="Monitored pages">
+      <Card list>
         {pages.length === 0 ? (
           <Small style={{ paddingVertical: 12 }}>No pages monitored yet.</Small>
         ) : (
@@ -687,12 +632,13 @@ export default function WebsiteDetailScreen() {
           ))
         )}
       </Card>
+      </Section>
 
       {data.stack ? <DetectedStackCard stack={data.stack} /> : null}
 
       {/* Alerts */}
+      <Section title="Alerts">
       <Card>
-        <CardTitle style={{ marginBottom: 12 }}>Alerts</CardTitle>
         {mutedUntil ? (
           <Button
             title="Unmute alerts"
@@ -729,10 +675,11 @@ export default function WebsiteDetailScreen() {
           </View>
         )}
       </Card>
+      </Section>
 
       {/* Danger zone */}
+      <Section title="Danger zone">
       <Card>
-        <CardTitle style={{ marginBottom: 12 }}>Danger zone</CardTitle>
         {website.status === "PAUSED" ? (
           <Button
             title="Resume monitoring"
@@ -749,6 +696,7 @@ export default function WebsiteDetailScreen() {
           />
         )}
       </Card>
+      </Section>
     </Screen>
   );
 }

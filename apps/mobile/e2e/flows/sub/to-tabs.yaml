@@ -1,24 +1,17 @@
-# Get back to a tab with the floating bar showing: scroll up (a scrolled-down
-# screen hides the bar), else press back; at most 4 rounds. Then make sure
-# the app is in front.
+# Get back to a tab: press back until the menu button shows, at most 5 times.
+# Then make sure the app is in front.
 appId: app.mykavo.mobile
 ---
 - repeat:
-    times: 4
+    times: 5
     while:
-      notVisible: "More: scans, settings and the rest of MyKavo"
+      notVisible: "Open the menu"
     commands:
-      - swipe:
-          direction: DOWN
-      - runFlow:
-          when:
-            notVisible: "More: scans, settings and the rest of MyKavo"
-          commands:
-            - back
-            - waitForAnimationToEnd:
-                timeout: 2000
+      - back
+      - waitForAnimationToEnd:
+          timeout: 2000
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: "More: scans, settings and the rest of MyKavo"
+    visible: "Open the menu"
     timeout: 20000

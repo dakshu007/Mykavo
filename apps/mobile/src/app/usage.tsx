@@ -4,45 +4,36 @@
  * push, plus a live feed of what just happened. Refreshes every 20 seconds
  * while open and paints the last reading instantly from cache.
  *
- * Operator-only. The tab (route name kept as "usage" so links and tests stay
- * stable) is hidden for everyone else, and /api/mobile/admin/pulse answers
- * 404 independently, so hiding it is convenience, not the boundary.
+ * Operator-only, opened from the admin hub (route name kept as "usage" so links
+ * stay stable). /api/mobile/admin/pulse answers 404 to everyone else, so hiding
+ * it is convenience, not the boundary.
  */
 
 import * as Haptics from "expo-haptics";
-import { useRouter, type Href, type ErrorBoundaryProps } from "expo-router";
+import { type ErrorBoundaryProps } from "expo-router";
 import {
   Activity,
-  ChevronRight,
   CircleCheck,
   CreditCard,
   Gauge,
   Globe,
   Info,
-  LifeBuoy,
-  MailQuestion,
-  Megaphone,
   OctagonAlert,
   PenLine,
-  Search,
   Send,
-  ServerCrash,
-  Smartphone,
   Sparkles,
   TriangleAlert,
-  UserPlus,
   Users,
-  Workflow,
-  Zap,
   type LucideIcon,
 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Alert, Pressable, Switch, Text, View } from "react-native";
+import { Alert, Text, View } from "react-native";
 
 import { RouteError } from "@/components/error-boundary";
-import { Bar, Chip } from "@/components/admin";
+import { Bar, Chip, FEED_ICON } from "@/components/admin";
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
-import { Card, CardTitle, Divider, ErrorState, LoadingState, MicroLabel, Small, StatTile } from "@/components/ui";
+import { Card, CardTitle, Divider, ErrorState, LoadingState, MicroLabel, Small, StatTile, Toggle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
@@ -57,18 +48,6 @@ function levelTone(p: FxPalette, level: PulseAlertLevel): { fg: string; bg: stri
   if (level === "warning") return { fg: p.warningStrong, bg: p.warningSoft, Icon: TriangleAlert };
   return { fg: p.info, bg: p.infoSoft, Icon: Info };
 }
-
-const FEED_ICON: Record<PulseFeedItem["kind"], LucideIcon> = {
-  signup: UserPlus,
-  payment: CreditCard,
-  scan_failed: ServerCrash,
-  change: Zap,
-  ai_post: Sparkles,
-  wp_draft: Send,
-  app_request: Smartphone,
-  service: LifeBuoy,
-  support: LifeBuoy,
-};
 
 /** "Live" dot + seconds since the last reading, ticking without refetching. */
 function LiveBadge({ at, stale }: { at: string; stale: boolean }) {
@@ -141,7 +120,7 @@ function Spark({ values }: { values: number[] }) {
             flex: 1,
             height: Math.max(3, (v / max) * 54),
             borderRadius: 3,
-            backgroundColor: i === values.length - 1 ? palette.primary : v > 0 ? palette.chartGold : palette.surface,
+            backgroundColor: i === values.length - 1 ? palette.primary : v > 0 ? palette.bar : palette.surface,
           }}
         />
       ))}
@@ -231,12 +210,10 @@ function AiCard({ pulse, onToggled }: { pulse: AdminPulse; onToggled: () => void
               <Small color={ai.paused ? palette.warningStrong : palette.successStrong} style={{ fontFamily: fonts.bodySemiBold }}>
                 {ai.paused ? "Paused" : "Running"}
               </Small>
-              <Switch
+              <Toggle
                 value={!ai.paused}
                 disabled={saving}
                 onValueChange={toggle}
-                trackColor={{ false: palette.line, true: palette.success }}
-                thumbColor="#ffffff"
                 accessibilityLabel="AI running"
               />
             </View>
@@ -333,33 +310,6 @@ function Feed({ items }: { items: PulseFeedItem[] }) {
   );
 }
 
-function Shortcut({ icon: Icon, title, badge, href }: { icon: LucideIcon; title: string; badge?: number; href: Href }) {
-  const { palette } = useTheme();
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => router.push(href)}
-      style={({ pressed }) => ({
-        width: "48%",
-        flexGrow: 1,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        padding: 14,
-        borderRadius: radius.tile,
-        backgroundColor: palette.card,
-        opacity: pressed ? 0.75 : 1,
-      })}
-    >
-      <Icon size={18} color={palette.ink} strokeWidth={2} />
-      <Small color={palette.ink} style={{ flex: 1, fontFamily: fonts.bodyMedium }} numberOfLines={1}>
-        {title}
-      </Small>
-      {badge ? <Chip label={String(badge)} fg={palette.primaryContrast} bg={palette.primary} /> : <ChevronRight size={16} color={palette.inkFaint} />}
-    </Pressable>
-  );
-}
-
 /** A render error here stays on this screen: the bar, the menu and the other tabs keep working. */
 export function ErrorBoundary(props: ErrorBoundaryProps) {
   return <RouteError {...props} />;
@@ -399,16 +349,16 @@ export default function CommandCenterScreen() {
   return (
     <Screen
       title="Command Center"
-      subtitle="All of MyKavo, live"
       headerRight={<LiveBadge at={p.generatedAt} stale={Boolean(error)} />}
       refreshing={refreshing}
       onRefresh={refresh}
     >
+      <AdminNav current="command" />
       <Alerts pulse={p} />
 
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <StatTile label="MRR" value={money(p.revenue.mrrUsd)} gradient={palette.gradientMint} caption={<Small>{p.revenue.paying} paying</Small>} />
-        <StatTile label="Online now" value={p.users.online} gradient={palette.gradientCoral} caption={<Small>{p.users.activeToday} active today</Small>} />
+        <StatTile label="MRR" value={money(p.revenue.mrrUsd)} caption={<Small>{p.revenue.paying} paying</Small>} />
+        <StatTile label="Online now" value={p.users.online} caption={<Small>{p.users.activeToday} active today</Small>} />
       </View>
 
       <Card>
@@ -534,20 +484,6 @@ export default function CommandCenterScreen() {
       </Card>
 
       <Feed items={p.feed} />
-
-      <View style={{ gap: 8 }}>
-        <MicroLabel>Go to</MicroLabel>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-          <Shortcut icon={Users} title="Users" href="/users" />
-          <Shortcut icon={Activity} title="Tracking" href="/tracking" />
-          <Shortcut icon={MailQuestion} title="App requests" href="/app-requests" badge={p.inbox.appRequestsPending} />
-          <Shortcut icon={Workflow} title="Automations" href="/automations" />
-          <Shortcut icon={Megaphone} title="Email marketing" href="/email-marketing" />
-          <Shortcut icon={PenLine} title="Blog" href="/blog" />
-          <Shortcut icon={Search} title="Search Console" href="/search-console" />
-          <Shortcut icon={Gauge} title="Infrastructure" href="/infrastructure" />
-        </View>
-      </View>
 
       <Small color={palette.inkFaint} style={{ textAlign: "center", fontSize: 11.5 }}>
         {p.inbox.serviceRequests7d} help requests this week · {p.inbox.support24h} support questions today

@@ -21,6 +21,7 @@ import { ExternalLink } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Alert, Linking, Pressable, View } from "react-native";
 
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
 import {
   Card,
@@ -35,6 +36,7 @@ import { api, ApiError } from "@/lib/api";
 import { API_BASE } from "@/lib/auth";
 import { timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { BlogPostListItem } from "@/lib/types";
 
@@ -52,7 +54,7 @@ function StatusPill({ status }: { status: BlogPostListItem["status"] }) {
     >
       <Small
         color={published ? palette.successStrong : palette.inkSecondary}
-        style={{ fontWeight: "600", fontSize: 11 }}
+        style={{ fontFamily: fonts.bodySemiBold, fontSize: 11 }}
       >
         {published ? "Published" : "Draft"}
       </Small>
@@ -110,7 +112,7 @@ function PostRow({
           ) : (
             <Small
               color={published ? palette.inkSecondary : palette.successStrong}
-              style={{ fontWeight: "600" }}
+              style={{ fontFamily: fonts.bodySemiBold }}
             >
               {published ? "Unpublish" : "Publish"}
             </Small>
@@ -132,7 +134,7 @@ function PostRow({
           })}
         >
           <ExternalLink size={14} color={palette.inkSecondary} />
-          <Small color={palette.inkSecondary} style={{ fontWeight: "600" }}>
+          <Small color={palette.inkSecondary} style={{ fontFamily: fonts.bodySemiBold }}>
             Edit
           </Small>
         </Pressable>
@@ -215,10 +217,11 @@ export default function BlogScreen() {
   return (
     <Screen
       title="Blog"
-      subtitle="Publish and unpublish from anywhere"
+      subtitle={`${data.posts.length} ${data.posts.length === 1 ? "post" : "posts"}`}
       refreshing={refreshing}
       onRefresh={refresh}
     >
+      <AdminNav current="blog" />
       {header}
       {data.posts.length === 0 ? (
         <EmptyState
@@ -226,7 +229,7 @@ export default function BlogScreen() {
           message="Write your first post in the web editor at mykavo.app, then publish it from here."
         />
       ) : (
-        <Card>
+        <Card list>
           {data.posts.map((post, index) => (
             <View key={post.id}>
               {index > 0 ? <Divider /> : null}
@@ -241,9 +244,9 @@ export default function BlogScreen() {
         </Card>
       )}
 
-      <Small color={palette.inkSecondary} style={{ marginTop: 14 }}>
-        Writing and editing stay in the web editor - a touch keyboard is the wrong
-        tool for markdown. &ldquo;Edit&rdquo; opens the post there.
+      <Small color={palette.inkSecondary} style={{ paddingHorizontal: 6 }}>
+        Writing stays in the web editor, where a full keyboard makes it easier.
+        &ldquo;Edit&rdquo; opens the post there.
       </Small>
     </Screen>
   );

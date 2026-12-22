@@ -116,18 +116,18 @@ const CALLOUT_ICONS: Record<CalloutKind, LucideIcon> = {
 };
 
 /** Callout colours per theme: card, left bar and label. Labels clear 4.5:1 on their card. */
-function calloutColors(kind: CalloutKind, palette: FxPalette, dark: boolean): { bg: string; bar: string; label: string } {
+function calloutColors(kind: CalloutKind, palette: FxPalette, dark: boolean): { bg: string; label: string } {
   switch (kind) {
     case "critical":
-      return { bg: palette.criticalSoft, bar: palette.critical, label: palette.criticalStrong };
+      return { bg: palette.criticalSoft, label: palette.criticalStrong };
     case "warning":
-      return { bg: palette.warningSoft, bar: palette.warning, label: palette.warningStrong };
+      return { bg: palette.warningSoft, label: palette.warningStrong };
     case "tip":
       return dark
-        ? { bg: "#102236", bar: "#53a6fb", label: "#84c1ff" }
-        : { bg: "#eaf4ff", bar: "#2e90fa", label: "#175cd3" };
+        ? { bg: "#102236", label: "#84c1ff" }
+        : { bg: "#eaf4ff", label: "#175cd3" };
     case "ok":
-      return { bg: palette.successSoft, bar: palette.success, label: palette.successStrong };
+      return { bg: palette.successSoft, label: palette.successStrong };
   }
 }
 
@@ -143,16 +143,13 @@ function Callout({ kind, blocks, depth }: { kind: CalloutKind; blocks: Block[]; 
         backgroundColor: c.bg,
         borderRadius: radius.tile,
         paddingVertical: 12,
-        paddingLeft: 18,
-        paddingRight: 14,
-        overflow: "hidden",
+        paddingHorizontal: 14,
         gap: 6,
       }}
     >
-      <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 4, backgroundColor: c.bar }} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Icon size={16} color={c.label} />
-        <Text style={{ fontFamily: fonts.monoMedium, fontSize: 11, letterSpacing: 1.4, color: c.label, textTransform: "uppercase" }}>
+        <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 13, lineHeight: 18, color: c.label }}>
           {CALLOUT_LABELS[kind]}
         </Text>
       </View>
@@ -175,7 +172,7 @@ function CodeBlock({ lang, text }: { lang: string | null; text: string }) {
           borderBottomColor: "rgba(255,255,255,0.1)",
         }}
       >
-        <Text style={{ flex: 1, fontFamily: fonts.mono, fontSize: 11, letterSpacing: 1.2, color: gold.dimOnDark, textTransform: "uppercase" }}>
+        <Text style={{ flex: 1, fontFamily: fonts.bodySemiBold, fontSize: 13, lineHeight: 18, color: gold.dimOnDark }}>
           {lang ?? "code"}
         </Text>
         <Pressable
@@ -227,7 +224,7 @@ function Table({ header, rows }: { header: Inline[][]; rows: Inline[][][] }) {
                 <Text
                   style={
                     r === 0
-                      ? { fontFamily: fonts.monoMedium, fontSize: 11, letterSpacing: 0.8, color: palette.inkSecondary, textTransform: "uppercase" }
+                      ? { fontFamily: fonts.bodySemiBold, fontSize: 13, lineHeight: 18, color: palette.inkSecondary }
                       : { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: palette.ink }
                   }
                 >
@@ -402,7 +399,7 @@ function BlockView({ block, depth, struck }: { block: Block; depth: number; stru
       return <Callout kind={block.kind} blocks={block.blocks} depth={depth} />;
     case "quote":
       return (
-        <View style={{ borderLeftWidth: 4, borderLeftColor: palette.primary, backgroundColor: palette.primarySoft, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 }}>
+        <View style={{ backgroundColor: palette.primarySoft, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 }}>
           <Blocks blocks={block.blocks} depth={depth + 1} />
         </View>
       );

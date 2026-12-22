@@ -1,12 +1,14 @@
-# The More menu and every item in it, then Settings: appearance and the admin screens.
+# The menu and every item in it, Kavo's screen, Settings, and every admin tool.
 appId: app.mykavo.mobile
 ---
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: "More: scans, settings and the rest of MyKavo"
+    visible: "Open the menu"
     timeout: 30000
-- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "Open the menu"
+- waitForAnimationToEnd:
+    timeout: 3000
 - extendedWaitUntil:
     visible: "Scan history"
     timeout: 10000
@@ -16,7 +18,9 @@ appId: app.mykavo.mobile
     visible: "Last .*"
     timeout: 20000
 - takeScreenshot: 11-scans
-- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "Open the menu"
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "Add a website"
 - extendedWaitUntil:
     visible: "Find pages"
@@ -29,7 +33,9 @@ appId: app.mykavo.mobile
     timeout: 5000
 - takeScreenshot: 12-add-website
 - runFlow: sub/to-tabs.yaml
-- tapOn: "More: scans, settings and the rest of MyKavo"
+- tapOn: "Open the menu"
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "AI Writer"
 - waitForAnimationToEnd:
     timeout: 5000
@@ -40,103 +46,211 @@ appId: app.mykavo.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - runFlow: sub/to-tabs.yaml
-- tapOn: "More: scans, settings and the rest of MyKavo"
-- tapOn: "Command Center"
+- tapOn: "Open the menu"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Search Console"
 - waitForAnimationToEnd:
     timeout: 5000
+- takeScreenshot: 14-search-console
 - scroll
-- scroll
-- takeScreenshot: 14-command-center
-# Scrolling down hides the floating bar; scrolling back up brings it back.
-- swipe:
-    direction: DOWN
-- swipe:
-    direction: DOWN
-- swipe:
-    direction: DOWN
-- tapOn: "More: scans, settings and the rest of MyKavo"
-- tapOn: "Settings"
+- runFlow: sub/to-tabs.yaml
+- tapOn:
+    point: ${TAB_HOME}
 - extendedWaitUntil:
-    visible: "Sign out|Account|Workspace|Smoke Tester|smoke@mykavo.test"
+    visible: "Kavo: everything at a glance"
     timeout: 20000
-- scrollUntilVisible:
-    element: "Appearance"
-    direction: DOWN
-- scrollUntilVisible:
-    element: "Dark"
-    direction: DOWN
+- tapOn: "Kavo: everything at a glance"
+- extendedWaitUntil:
+    visible: "Everything"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 15-kavo
+- scroll
+- runFlow: sub/to-tabs.yaml
+- tapOn: "Settings and account"
+- extendedWaitUntil:
+    visible: "Appearance"
+    timeout: 20000
+- takeScreenshot: 16-settings
 - tapOn: "Dark"
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 15-settings-dark
+- takeScreenshot: 17-settings-dark
 - tapOn: "Light"
 - waitForAnimationToEnd:
     timeout: 3000
 - tapOn: "System"
-- scrollUntilVisible:
-    element: "Search Console analytics"
-    direction: DOWN
-- tapOn: "Search Console analytics"
+- scroll
+- scroll
+- takeScreenshot: 18-settings-end
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Open the menu"
+    timeout: 20000
+- tapOn: "Open the menu"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Admin.*"
+- extendedWaitUntil:
+    visible: "Command Center"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
-- takeScreenshot: 16-search-console
-- back
+- takeScreenshot: 19-admin
+- scrollUntilVisible:
+    element: "Command Center"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Command Center"
+- extendedWaitUntil:
+    visible: "Command Center, current"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 19-command-center
+- scroll
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "Infrastructure"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Infrastructure"
+- extendedWaitUntil:
+    visible: "Infrastructure, current"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 19-infrastructure
+- scroll
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
 - scrollUntilVisible:
     element: "Users"
     direction: DOWN
+    centerElement: true
 - tapOn: "Users"
+- extendedWaitUntil:
+    visible: "Users, current"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
-- back
+- takeScreenshot: 19-users
+- scroll
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
 - scrollUntilVisible:
     element: "Tracking"
     direction: DOWN
+    centerElement: true
 - tapOn: "Tracking"
+- extendedWaitUntil:
+    visible: "Tracking, current"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
-- takeScreenshot: 17-tracking
+- takeScreenshot: 19-tracking
 - tapOn:
     text: "Person 1"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
-- runFlow: sub/to-tabs.yaml
+- takeScreenshot: 19-person
+- runFlow:
+    when:
+      notVisible: "Tracking, current"
+    commands:
+      - back
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
 - scrollUntilVisible:
     element: "App requests"
     direction: DOWN
+    centerElement: true
 - tapOn: "App requests"
+- extendedWaitUntil:
+    visible: "App requests, current"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
-- back
-- scrollUntilVisible:
-    element: "Automations"
-    direction: DOWN
-- tapOn: "Automations"
+- takeScreenshot: 19-app-requests
+- scroll
+- tapOn: "Back"
 - waitForAnimationToEnd:
-    timeout: 5000
-- back
+    timeout: 3000
 - scrollUntilVisible:
     element: "Email marketing"
     direction: DOWN
+    centerElement: true
 - tapOn: "Email marketing"
+- extendedWaitUntil:
+    visible: "Email marketing, current"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
-- back
+- takeScreenshot: 19-email-marketing
+- scroll
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "Automations"
+    direction: DOWN
+    centerElement: true
+- tapOn: "Automations"
+- extendedWaitUntil:
+    visible: "Automations, current"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 19-automations
+- scroll
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
 - scrollUntilVisible:
     element: "Blog"
     direction: DOWN
+    centerElement: true
 - tapOn: "Blog"
+- extendedWaitUntil:
+    visible: "Blog, current"
+    timeout: 20000
 - waitForAnimationToEnd:
     timeout: 5000
-- back
+- takeScreenshot: 19-blog
+- scroll
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
 - scrollUntilVisible:
-    element: "Licen.*|Open source.*|Third.party.*"
-    direction: DOWN
-    optional: true
-- scrollUntilVisible:
-    element: "More: scans, settings and the rest of MyKavo"
+    element: "Command Center"
     direction: UP
-- tapOn: "More: scans, settings and the rest of MyKavo"
+    centerElement: true
+- tapOn: "Command Center"
+- extendedWaitUntil:
+    visible: "Go to Infrastructure"
+    timeout: 20000
+- tapOn: "Go to Infrastructure"
+- extendedWaitUntil:
+    visible: "Infrastructure, current"
+    timeout: 20000
+- tapOn: "Back"
+- waitForAnimationToEnd:
+    timeout: 3000
+- extendedWaitUntil:
+    visible: "Find a tool.*"
+    timeout: 20000
+- runFlow: sub/to-tabs.yaml
+- tapOn: "Open the menu"
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "Open mykavo.app"
 - waitForAnimationToEnd:
     timeout: 5000
@@ -144,6 +258,4 @@ appId: app.mykavo.mobile
 - back
 - launchApp:
     stopApp: false
-- extendedWaitUntil:
-    visible: "More: scans, settings and the rest of MyKavo"
-    timeout: 20000
+- runFlow: sub/to-tabs.yaml

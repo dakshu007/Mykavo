@@ -4,7 +4,7 @@ MyKavo for Android bundles the open-source packages listed below. Their
 licences require that these notices travel with the app, so this file is
 generated from the real dependency tree by `npm run notices` and checked in.
 
-Scope: the **production** dependency closure - 214 packages that ship
+Scope: the **production** dependency closure - 213 packages that ship
 inside the APK. Build-only tooling (Metro, ESLint, the Expo CLI) is not
 redistributed and is therefore not listed.
 
@@ -16,7 +16,7 @@ redistributed and is therefore not listed.
 | ISC | 9 |
 | Apache-2.0 | 4 |
 | BlueOak-1.0.0 | 4 |
-| MIT AND OFL-1.1 | 3 |
+| MIT AND OFL-1.1 | 2 |
 | 0BSD | 1 |
 | BSD-2-Clause | 1 |
 
@@ -255,7 +255,6 @@ Each contributor licenses you to do everything with this
 
 - **@expo-google-fonts/dm-sans** 0.4.2 - Copyright (c) 2020 Expo
 - **@expo-google-fonts/geist-mono** 0.4.3 - Copyright (c) 2020 Expo
-- **@expo-google-fonts/poppins** 0.4.1 - Copyright (c) 2020 Expo
 
 ### 0BSD
 
@@ -481,13 +480,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 9. @expo-google-fonts/dm-sans@0.4.2 and 2 other package(s)
+### 9. @expo-google-fonts/dm-sans@0.4.2 and 1 other package(s)
 
 <details><summary>Packages under this text</summary>
 
 - @expo-google-fonts/dm-sans@0.4.2
 - @expo-google-fonts/geist-mono@0.4.3
-- @expo-google-fonts/poppins@0.4.1
 
 </details>
 

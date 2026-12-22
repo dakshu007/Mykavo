@@ -127,7 +127,7 @@ if [ -z "$BAR_Y" ]; then
   PILL_RIGHT=$(awk "BEGIN{printf \"%d\", ${PILL_LEFT} + ${avail}*${scale}}")
   item=$(awk "BEGIN{print (${avail}-12)/4*${scale}}")
   pt() { awk "BEGIN{printf \"%d,%d\", ${PILL_LEFT} + 6*${scale} + ($1+0.5)*${item}, ${BAR_Y}}"; }
-  TAB_ASK=$(pt 0) TAB_HOME=$(pt 1) TAB_CHANGES=$(pt 2) TAB_WEBSITES=$(pt 3)
+  TAB_HOME=$(pt 0) TAB_ASK=$(pt 1) TAB_CHANGES=$(pt 2) TAB_WEBSITES=$(pt 3)
 fi
 note "bar: y=${BAR_Y} ask=${TAB_ASK} home=${TAB_HOME} changes=${TAB_CHANGES} websites=${TAB_WEBSITES}"
 MAESTRO_ENV=(-e "TAB_ASK=${TAB_ASK}" -e "TAB_HOME=${TAB_HOME}" -e "TAB_CHANGES=${TAB_CHANGES}" -e "TAB_WEBSITES=${TAB_WEBSITES}")
@@ -185,7 +185,10 @@ adb shell input swipe $(( WIDTH * 8 / 10 )) "$MID" $(( WIDTH * 2 / 10 )) "$MID" 
 adb shell input swipe $(( WIDTH * 2 / 10 )) "$MID" $(( WIDTH * 8 / 10 )) "$MID" 120; sleep 1.5
 adb shell input swipe $(( WIDTH * 2 / 10 )) "$MID" $(( WIDTH * 8 / 10 )) "$MID" 120; sleep 1.5
 adb shell input swipe $(( WIDTH * 2 / 10 )) "$MID" $(( WIDTH * 8 / 10 )) "$MID" 120; sleep 1.5
-# Scroll Home down and up (the bar hides and returns).
+# A right swipe on Home, the first tab, opens the menu: Back closes it.
+adb shell input keyevent KEYCODE_BACK; sleep 1.5
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1; sleep 2
+# Scroll Home down and up.
 adb shell input tap "$HX" "$BAR_Y"; sleep 1.5
 adb shell input swipe $(( WIDTH / 2 )) $(( HEIGHT * 7 / 10 )) $(( WIDTH / 2 )) $(( HEIGHT * 3 / 10 )) 300; sleep 1
 adb shell input swipe $(( WIDTH / 2 )) $(( HEIGHT * 3 / 10 )) $(( WIDTH / 2 )) $(( HEIGHT * 7 / 10 )) 300; sleep 1

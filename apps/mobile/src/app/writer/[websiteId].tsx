@@ -14,7 +14,7 @@ import { Alert, Linking, Pressable, View } from "react-native";
 import { Chip } from "@/components/admin";
 import { KavoRunner } from "@/components/kavo-runner";
 import { Screen } from "@/components/screen";
-import { Button, Card, CardTitle, Divider, EmptyState, ErrorState, LoadingState, MicroLabel, Small } from "@/components/ui";
+import { Button, Card, CardTitle, Divider, EmptyState, ErrorState, LoadingState, MicroLabel, Small, Section } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { API_BASE } from "@/lib/auth";
 import { hostOf, timeAgo } from "@/lib/format";
@@ -236,8 +236,8 @@ export default function WriterSiteScreen() {
         </Card>
       ) : null}
 
+      <Section title="Posts">
       <Card>
-        <CardTitle style={{ marginBottom: 4 }}>Posts</CardTitle>
         {data.posts.length === 0 ? (
           <Small color={palette.inkSecondary}>Posts you write appear here.</Small>
         ) : (
@@ -270,6 +270,7 @@ export default function WriterSiteScreen() {
           })
         )}
       </Card>
+      </Section>
 
       {data.wordpress ? (
         <Button

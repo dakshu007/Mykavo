@@ -66,3 +66,5 @@ appId: app.mykavo.mobile
     direction: UP
     timeout: 30000
 - takeScreenshot: 27-ask-fix-list
+# Asking about a change closes back to the one set of tabs: nothing is stacked above.
+- assertNotVisible: "Back"

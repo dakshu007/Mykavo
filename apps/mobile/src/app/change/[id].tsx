@@ -6,26 +6,26 @@
  */
 
 import { Image } from "expo-image";
-import { useLocalSearchParams, useRouter, type ErrorBoundaryProps } from "expo-router";
-import { ArrowRight, ChevronLeft } from "lucide-react-native";
+import { useLocalSearchParams, type ErrorBoundaryProps } from "expo-router";
+import { ArrowRight } from "lucide-react-native";
 import { useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
 import { RouteError } from "@/components/error-boundary";
 import { CategoryChip, ChangeStatusBadge, SeverityBadge } from "@/components/badges";
-import { KavoMark } from "@/components/ask/kavo-loader";
+import { KavoPal } from "@/components/kavo-pal";
 import { Screen } from "@/components/screen";
 import {
   Body,
   Button,
   Card,
-  CardTitle,
   Divider,
   ErrorState,
   LoadingState,
   MicroLabel,
   Mono,
   Small,
+  Section,
 } from "@/components/ui";
 import { api, authedImageSource, diffPath, screenshotPath } from "@/lib/api";
 import { changeQuestion } from "@/lib/ask/thread";
@@ -33,6 +33,7 @@ import { formatDateTime, pathOf, timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
 import { categoryLabels, fonts, gold, radius, severityColors, type } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
+import { useGoToTab } from "@/lib/use-go-to-tab";
 import type { ChangeDetail } from "@/lib/types";
 
 /**
@@ -40,7 +41,7 @@ import type { ChangeDetail } from "@/lib/types";
  * change prefilled in the web's exact wording, ready to send.
  */
 function AskKavoStrip({ change }: { change: ChangeDetail }) {
-  const router = useRouter();
+  const goToTab = useGoToTab();
   const question = changeQuestion({
     id: change.id,
     title: change.title,
@@ -49,7 +50,7 @@ function AskKavoStrip({ change }: { change: ChangeDetail }) {
   });
   return (
     <Pressable
-      onPress={() => router.navigate({ pathname: "/ask", params: { q: question } })}
+      onPress={() => goToTab({ pathname: "/ask", params: { q: question } })}
       accessibilityRole="button"
       accessibilityLabel="Ask Kavo about this change"
       style={({ pressed }) => ({
@@ -62,7 +63,7 @@ function AskKavoStrip({ change }: { change: ChangeDetail }) {
         opacity: pressed ? 0.9 : 1,
       })}
     >
-      <KavoMark size={36} />
+      <KavoPal size={42} still outlined={false} />
       <Text style={{ flex: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: "#ffffff" }}>
         Not sure what this means or how to fix it? Kavo can explain the cause and write the fix.
       </Text>
@@ -128,6 +129,13 @@ function DetailRow({ label, value, mono }: { label: string; value: string; mono?
   );
 }
 
+/** The quieter choices, side by side. "Reviewed" only while the change is new. */
+const SECONDARY_ACTIONS = [
+  { key: "review", title: "Reviewed" },
+  { key: "resolve", title: "Resolved" },
+  { key: "ignore", title: "Ignore" },
+] as const;
+
 function ActionsCard({
   change,
   reload,
@@ -153,9 +161,9 @@ function ActionsCard({
     change.status === "APPROVED" || change.status === "RESOLVED" || change.status === "IGNORED";
 
   return (
+    <Section title="Actions">
     <Card>
-      <CardTitle>Actions</CardTitle>
-      <View style={{ gap: 10, marginTop: 14 }}>
+      <View style={{ gap: 10, marginTop: 0 }}>
         {isOpen ? (
           <Button
             title="Approve change"
@@ -174,32 +182,21 @@ function ActionsCard({
             onPress={() => void run("baseline", () => api.updateBaselineFromChange(change.id))}
           />
         ) : null}
-        {change.status === "NEW" ? (
-          <Button
-            title="Mark reviewed"
-            variant="secondary"
-            loading={busy === "review"}
-            disabled={busy !== null}
-            onPress={() => void run("review", () => api.triageChange(change.id, "review"))}
-          />
-        ) : null}
         {isOpen ? (
-          <Button
-            title="Resolve"
-            variant="secondary"
-            loading={busy === "resolve"}
-            disabled={busy !== null}
-            onPress={() => void run("resolve", () => api.triageChange(change.id, "resolve"))}
-          />
-        ) : null}
-        {isOpen ? (
-          <Button
-            title="Ignore"
-            variant="ghost"
-            loading={busy === "ignore"}
-            disabled={busy !== null}
-            onPress={() => void run("ignore", () => api.triageChange(change.id, "ignore"))}
-          />
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {(change.status === "NEW" ? SECONDARY_ACTIONS : SECONDARY_ACTIONS.slice(1)).map((a) => (
+                <Button
+                  key={a.key}
+                  title={a.title}
+                  variant="secondary"
+                  size="sm"
+                  loading={busy === a.key}
+                  disabled={busy !== null}
+                  onPress={() => void run(a.key, () => api.triageChange(change.id, a.key))}
+                  style={{ flex: 1 }}
+                />
+              ))}
+          </View>
         ) : null}
         {isClosed ? (
           <Button
@@ -212,6 +209,7 @@ function ActionsCard({
         ) : null}
       </View>
     </Card>
+    </Section>
   );
 }
 
@@ -222,7 +220,6 @@ export function ErrorBoundary(props: ErrorBoundaryProps) {
 
 export default function ChangeDetailScreen() {
   const { palette } = useTheme();
-  const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const { data, error, loading, refreshing, refresh, reload } = useLive(
@@ -233,27 +230,9 @@ export default function ChangeDetailScreen() {
 
   const change = data?.change ?? null;
 
-  const backRow = (
-    <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/changes"))}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 4,
-        alignSelf: "flex-start",
-        paddingVertical: 4,
-        opacity: pressed ? 0.7 : 1,
-      })}
-    >
-      <ChevronLeft size={18} color={palette.inkSecondary} />
-      <Small style={{ fontFamily: fonts.bodyMedium }}>Changes</Small>
-    </Pressable>
-  );
-
   if (!change) {
     return (
-      <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
-        {backRow}
+      <Screen title="Change" refreshing={refreshing} onRefresh={() => void refresh()}>
         {error && !loading ? (
           <ErrorState message={error.message} onRetry={() => void reload()} />
         ) : (
@@ -268,9 +247,7 @@ export default function ChangeDetailScreen() {
   const hasShots = change.previousSnapshotId !== null || change.currentSnapshotId !== null;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
-      {backRow}
-
+    <Screen title="Change" refreshing={refreshing} onRefresh={() => void refresh()}>
       {/* Header */}
       <View style={{ gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
@@ -291,9 +268,9 @@ export default function ChangeDetailScreen() {
 
       {/* Before / after values */}
       {hasValues ? (
+        <Section title="Before and after">
         <Card>
-          <CardTitle>Before / after</CardTitle>
-          <View style={{ gap: 12, marginTop: 14 }}>
+          <View style={{ gap: 12, marginTop: 0 }}>
             <View style={{ gap: 6 }}>
               <MicroLabel>Baseline</MicroLabel>
               <View
@@ -324,13 +301,14 @@ export default function ChangeDetailScreen() {
             </View>
           </View>
         </Card>
+        </Section>
       ) : null}
 
       {/* Screenshots */}
       {hasShots ? (
+        <Section title="Screenshots">
         <Card>
-          <CardTitle>Screenshots</CardTitle>
-          <View style={{ gap: 14, marginTop: 14 }}>
+          <View style={{ gap: 14, marginTop: 0 }}>
             {change.previousSnapshotId ? (
               <View style={{ gap: 6 }}>
                 <MicroLabel>Before</MicroLabel>
@@ -351,13 +329,14 @@ export default function ChangeDetailScreen() {
             ) : null}
           </View>
         </Card>
+        </Section>
       ) : null}
 
       {/* Broken links */}
       {change.brokenLinks.length > 0 ? (
+        <Section title={`Broken links (${change.brokenLinks.length})`}>
         <Card>
-          <CardTitle>Broken links ({change.brokenLinks.length})</CardTitle>
-          <View style={{ marginTop: 8 }}>
+          <View style={{ marginTop: 0 }}>
             {change.brokenLinks.map((link, index) => (
               <View key={link.url}>
                 {index > 0 ? <Divider /> : null}
@@ -398,13 +377,14 @@ export default function ChangeDetailScreen() {
             ))}
           </View>
         </Card>
+        </Section>
       ) : null}
 
       {/* Notes (read-only in the app) */}
       {change.notes.length > 0 ? (
+        <Section title="Notes">
         <Card>
-          <CardTitle>Notes</CardTitle>
-          <View style={{ marginTop: 8 }}>
+          <View style={{ marginTop: 0 }}>
             {change.notes.map((note, index) => (
               <View key={note.id}>
                 {index > 0 ? <Divider /> : null}
@@ -421,15 +401,16 @@ export default function ChangeDetailScreen() {
             ))}
           </View>
         </Card>
+        </Section>
       ) : null}
 
       {/* Triage actions */}
       <ActionsCard change={change} reload={reload} />
 
       {/* Technical details */}
-      <Card>
-        <CardTitle>Details</CardTitle>
-        <View style={{ marginTop: 8 }}>
+      <Section title="Details">
+      <Card list>
+        <View>
           <DetailRow label="Type" value={change.changeType} mono />
           <Divider />
           <DetailRow label="Category" value={categoryLabels[change.category]} />
@@ -441,6 +422,7 @@ export default function ChangeDetailScreen() {
           <DetailRow label="Detected" value={formatDateTime(change.detectedAt)} />
         </View>
       </Card>
+      </Section>
     </Screen>
   );
 }

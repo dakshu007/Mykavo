@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Alert, View } from "react-native";
 
 import { Chip, KeyRow, share } from "@/components/admin";
+import { AdminNav } from "@/components/admin-nav";
 import { Screen } from "@/components/screen";
 import {
   Button,
@@ -26,6 +27,7 @@ import {
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import { useLive } from "@/lib/live";
+import { fonts } from "@/lib/theme";
 import { useTheme } from "@/lib/theme-context";
 import type { MarketingResponse } from "@/lib/types";
 
@@ -92,10 +94,11 @@ export default function EmailMarketingScreen() {
       refreshing={refreshing}
       onRefresh={refresh}
     >
+      <AdminNav current="email-marketing" />
       {header}
 
       {errors.length > 0 ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <CardTitle color={palette.criticalStrong} style={{ marginBottom: 4 }}>
             Brevo did not answer everything
           </CardTitle>
@@ -107,7 +110,7 @@ export default function EmailMarketingScreen() {
         </Card>
       ) : null}
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 2 }}>Setup</CardTitle>
         <Small color={palette.inkSecondary}>
           Sender: {data.sender.name} &lt;{data.sender.email}&gt;
@@ -133,15 +136,15 @@ export default function EmailMarketingScreen() {
 
       {r ? (
         <>
-          <View style={{ flexDirection: "row", gap: 10, marginBottom: 10 }}>
+          <View style={{ flexDirection: "row", gap: 10, marginBottom: -10 }}>
             <StatTile label="Sent, 30 days" value={r.requests} />
             <StatTile label="Delivered" value={share(r.delivered, r.requests)} />
           </View>
-          <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
+          <View style={{ flexDirection: "row", gap: 10 }}>
             <StatTile label="Opened" value={share(r.uniqueOpens, r.delivered)} />
             <StatTile label="Clicked" value={share(r.uniqueClicks, r.delivered)} />
           </View>
-          <Card style={{ marginBottom: 14 }}>
+          <Card>
             <KeyRow label="Unsubscribed" value={r.unsubscribed} />
             <Divider />
             <KeyRow label="Spam reports" value={r.spamReports} />
@@ -154,7 +157,7 @@ export default function EmailMarketingScreen() {
       ) : null}
 
       {data.audiences && data.audiences.length > 0 ? (
-        <Card style={{ marginBottom: 14 }}>
+        <Card>
           <CardTitle style={{ marginBottom: 4 }}>Audiences</CardTitle>
           {data.audiences.map((a, i) => (
             <View key={a.key}>
@@ -165,7 +168,7 @@ export default function EmailMarketingScreen() {
         </Card>
       ) : null}
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 4 }}>Campaigns</CardTitle>
         {data.campaigns.length === 0 ? (
           <Small color={palette.inkSecondary}>No campaigns in the last 30 days.</Small>
@@ -175,7 +178,7 @@ export default function EmailMarketingScreen() {
               {i > 0 ? <Divider /> : null}
               <View style={{ paddingVertical: 10, gap: 2 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Small color={palette.ink} style={{ fontWeight: "600", flexShrink: 1 }} numberOfLines={1}>
+                  <Small color={palette.ink} style={{ fontFamily: fonts.bodySemiBold, flexShrink: 1 }} numberOfLines={1}>
                     {c.name}
                   </Small>
                   <Chip
@@ -202,7 +205,7 @@ export default function EmailMarketingScreen() {
         )}
       </Card>
 
-      <Card style={{ marginBottom: 14 }}>
+      <Card>
         <CardTitle style={{ marginBottom: 4 }}>Contact sync</CardTitle>
         {data.syncs.length === 0 ? (
           <Small color={palette.inkSecondary}>No syncs yet.</Small>

@@ -8,7 +8,7 @@
 
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react-native";
+import { ChevronRight, ImageOff } from "lucide-react-native";
 import { Fragment, useState } from "react";
 import { Alert, Pressable, Text, View } from "react-native";
 
@@ -26,6 +26,7 @@ import {
   Mono,
   Small,
   StatTile,
+  Section,
 } from "@/components/ui";
 import { api, authedImageSource, screenshotPath } from "@/lib/api";
 import { formatBytes, formatDateTime, formatDuration, formatMs, hostOf, pathOf } from "@/lib/format";
@@ -131,14 +132,6 @@ export default function ScanDetailScreen() {
     },
   );
 
-  function goBack() {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.replace("/(tabs)/scans");
-    }
-  }
-
   async function approve() {
     setApproving(true);
     try {
@@ -162,29 +155,9 @@ export default function ScanDetailScreen() {
     );
   }
 
-  const backRow = (
-    <Pressable
-      onPress={goBack}
-      style={({ pressed }) => ({
-        flexDirection: "row" as const,
-        alignItems: "center" as const,
-        gap: 6,
-        alignSelf: "flex-start" as const,
-        paddingVertical: 4,
-        opacity: pressed ? 0.6 : 1,
-      })}
-    >
-      <ChevronLeft size={18} color={palette.inkSecondary} />
-      <Small color={palette.inkSecondary} style={{ fontFamily: fonts.bodyMedium }}>
-        Back
-      </Small>
-    </Pressable>
-  );
-
   if (!data) {
     return (
-      <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
-        {backRow}
+      <Screen title="Scan" refreshing={refreshing} onRefresh={() => void refresh()}>
         {loading ? (
           <LoadingState />
         ) : (
@@ -203,13 +176,10 @@ export default function ScanDetailScreen() {
     (scan.status === "COMPLETED" || scan.status === "PARTIAL") && openChangeCount > 0;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={() => void refresh()}>
-      {backRow}
-
+    <Screen title={scan.triggerType === "BASELINE" ? "Baseline scan" : "Scan"} refreshing={refreshing} onRefresh={() => void refresh()}>
       <View style={{ gap: 6 }}>
-        <Heading>{scan.triggerType === "BASELINE" ? "Baseline scan" : "Scan"}</Heading>
+        <Heading>{scan.websiteName}</Heading>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-          <Small color={palette.ink}>{scan.websiteName}</Small>
           <Mono color={palette.inkFaint} style={{ fontSize: 12, lineHeight: 16 }}>
             {hostOf(scan.websiteUrl)}
           </Mono>
@@ -308,8 +278,8 @@ export default function ScanDetailScreen() {
         </Card>
       ) : null}
 
+      <Section title="Pages">
       <Card>
-        <CardTitle style={{ marginBottom: 4 }}>Pages</CardTitle>
         {pages.length === 0 ? (
           <Small style={{ paddingVertical: 12 }}>
             {inFlight ? "Waiting for the first page result..." : "No page results yet"}
@@ -323,6 +293,7 @@ export default function ScanDetailScreen() {
           ))
         )}
       </Card>
+      </Section>
     </Screen>
   );
 }
