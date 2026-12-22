@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, Globe, History, Laptop, LayoutList, Megaphone, Smartphone } from "lucide-react";
+import { ArrowLeft, CalendarDays, Globe, History, Laptop, LayoutList, Megaphone, Smartphone, Trash2 } from "lucide-react";
 import { requireSession } from "@/lib/session";
 import { isPlatformAdmin } from "@/lib/platform-admin";
 import { Card, CardHeader } from "@/components/ui/card";
 import { CHANNEL_LABEL } from "@/lib/activity/core";
 import { loadUserTracking } from "@/lib/admin/tracking";
 import { ago, hostOf, planDisplay } from "@/lib/admin/tracking-core";
+import { loadDeletionSummary } from "@/lib/account-deletion/server";
+import { DeleteAccount } from "@/components/dashboard/delete-account";
 import { CHANNEL_DOT, CHANNEL_ICON, ChannelCard } from "@/components/dashboard/tracking";
 import { CHANNELS } from "@/lib/activity/core";
 import { cn } from "@/lib/utils";
@@ -29,7 +31,7 @@ export default async function UserTrackingPage({ params }: { params: Promise<{ u
   const session = await requireSession();
   if (!isPlatformAdmin(session.user)) notFound();
   const { userId } = await params;
-  const data = await loadUserTracking(userId);
+  const [data, deletion] = await Promise.all([loadUserTracking(userId), loadDeletionSummary(userId)]);
   if (!data) notFound();
   const { row, heat, timeline, pages, devices, websites, workspaces, source } = data;
 
@@ -253,6 +255,13 @@ export default async function UserTrackingPage({ params }: { params: Promise<{ u
           </Card>
         </div>
       </div>
+
+      {deletion && !row.internal && (
+        <Card>
+          <CardHeader icon={Trash2} title="Delete account" />
+          <DeleteAccount summary={deletion} person={{ id: row.id, name: row.name || row.email, email: row.email }} />
+        </Card>
+      )}
     </div>
   );
 }

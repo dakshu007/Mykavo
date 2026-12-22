@@ -2473,3 +2473,22 @@ model MobileCrashReport {
   @@index([createdAt])
   @@map("mobile_crash_report")
 }
+
+/// Why an account was deleted, kept after the account is gone (Admin >
+/// Tracking). Deliberately says nothing about who it was: no name, email or
+/// id, only the reason, their words and what kind of account it was.
+model AccountDeletion {
+  id             String   @id @default(cuid())
+  /// "self" (Settings) | "admin" (Tracking)
+  source         String
+  /// A DELETION_REASONS id (apps/web/src/lib/account-deletion/core.ts).
+  reason         String?
+  feedback       String?
+  plan           String
+  websites       Int      @default(0)
+  accountAgeDays Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@map("account_deletion")
+}

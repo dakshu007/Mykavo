@@ -20,6 +20,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export * from "@prisma/client";
+export { deleteAccountRows, planAccountDeletion, type AccountDeletionPlan } from "./account-deletion";
 export {
   AI_PAUSED_KEY,
   AGENT_ROLLOUT_KEY,

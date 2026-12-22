@@ -180,6 +180,15 @@ export async function brevoBlocklist(email: string): Promise<void> {
   await brevo("/contacts", { method: "POST", body: { email, emailBlacklisted: true, updateEnabled: true } });
 }
 
+/** Remove a contact from Brevo altogether. Fine when it was never there. */
+export async function brevoDeleteContact(email: string): Promise<void> {
+  try {
+    await brevo(`/contacts/${encodeURIComponent(email)}`, { method: "DELETE" });
+  } catch (err) {
+    if (!(err instanceof BrevoError) || err.status !== 404) throw err;
+  }
+}
+
 export interface BrevoContactPage {
   contacts: { email?: string; emailBlacklisted: boolean; modifiedAt: string; listIds: number[] }[];
   count: number;

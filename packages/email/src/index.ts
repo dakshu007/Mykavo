@@ -131,6 +131,7 @@ export {
   brevo,
   brevoAccount,
   brevoBlocklist,
+  brevoDeleteContact,
   brevoCampaigns,
   brevoCampaign,
   brevoContactCampaignStats,
@@ -183,3 +184,4 @@ export {
   verificationCodeEmail,
   type VerificationCodeData,
 } from "./verify-email";
+export { accountDeletedEmail, type AccountDeletedData } from "./account-deleted-email";

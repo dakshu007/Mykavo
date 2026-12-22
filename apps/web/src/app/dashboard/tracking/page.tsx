@@ -16,6 +16,8 @@ import {
   ChannelChip,
   ChannelLegend,
 } from "@/components/dashboard/tracking";
+import { deletionReasonLabel } from "@/lib/account-deletion/core";
+import { loadDeletions } from "@/lib/admin/deletions";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -135,7 +137,10 @@ export default async function TrackingPage({
   const show: Show = (SHOWS.find((s) => s.id === sp.show)?.id ?? "all") as Show;
   const includeInternal = sp.internal === "1";
 
-  const { rows, kpis, daily, recording, extension, auditLeads } = await loadTrackingOverview(includeInternal);
+  const [{ rows, kpis, daily, recording, extension, auditLeads }, deletions] = await Promise.all([
+    loadTrackingOverview(includeInternal),
+    loadDeletions(),
+  ]);
   const visible = visibleRows(rows, show);
   const maxDaily = Math.max(1, ...daily.map((d) => CHANNELS.reduce((n, ch) => n + d[ch], 0)));
   const pct = (n: number) => (kpis.users ? Math.round((n / kpis.users) * 100) : 0);
@@ -509,6 +514,34 @@ export default async function TrackingPage({
           <ChannelLegend />
         </div>
       </section>
+
+      <Panel
+        eyebrow="Deleted accounts"
+        title="Why people left"
+        note={deletions.total > 0 ? `${deletions.total} deleted · no names kept` : "No names kept"}
+      >
+        {deletions.rows.length === 0 ? (
+          <p className="text-[13px] text-ink-secondary">
+            Nobody has deleted their account yet. To delete one for someone who asked, open that person above and go to the
+            bottom of their page.
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {deletions.rows.map((d) => (
+              <li key={d.id} className="py-3 first:pt-0 last:pb-0">
+                <p className="text-[14px] font-medium text-ink">{deletionReasonLabel(d.reason)}</p>
+                {d.feedback && (
+                  <p className="mt-1 whitespace-pre-line break-words text-[13.5px] leading-6 text-ink-secondary">{d.feedback}</p>
+                )}
+                <p className="mt-1 text-[12px] text-ink-faint">
+                  {ago(d.createdAt)} · {planDisplay(d.plan)} · {d.websites} website{d.websites === 1 ? "" : "s"} · with us{" "}
+                  {d.accountAgeDays} day{d.accountAgeDays === 1 ? "" : "s"} · {d.source === "admin" ? "deleted by admin" : "deleted it themselves"}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
     </div>
   );
 }

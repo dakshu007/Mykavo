@@ -28,6 +28,31 @@ export async function cancelSubscriptionAtPeriodEnd(subscriptionId: string): Pro
   }
 }
 
+const ENDED_STATUSES = new Set(["cancelled", "expired", "failed"]);
+
+/**
+ * End a subscription now, not at the end of the period: used when the
+ * account it pays for is being deleted. Resolves when Dodo says it is over,
+ * including when it already was; throws while it could still charge.
+ */
+export async function cancelSubscriptionNow(subscriptionId: string): Promise<void> {
+  const url = `${dodoApiBase()}/subscriptions/${encodeURIComponent(subscriptionId)}`;
+  const res = await fetch(url, {
+    method: "PATCH",
+    headers: authHeaders(),
+    body: JSON.stringify({ status: "cancelled", cancel_reason: "cancelled_by_customer" }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (res.ok) return;
+  const detail = await res.text().catch(() => "");
+  const current = await fetch(url, { headers: authHeaders(), signal: AbortSignal.timeout(15_000) });
+  if (current.ok) {
+    const { status } = (await current.json()) as { status?: string };
+    if (status && ENDED_STATUSES.has(status)) return;
+  }
+  throw new Error(`Dodo cancel failed ${res.status}: ${detail.slice(0, 200)}`);
+}
+
 /** Create a customer-portal session and return its link. */
 export async function createCustomerPortalSession(customerId: string): Promise<string> {
   const res = await fetch(

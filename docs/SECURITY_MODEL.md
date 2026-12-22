@@ -59,6 +59,13 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 - Every API route resolves session → workspace membership → role server-side. Frontend checks are UX only.
 - Workspace-scoped queries always filter by `workspaceId` derived from the session, never from client input alone.
 
+### Account deletion
+
+- People delete their own account in Settings (`POST /api/account/delete`, session only, no id in the request). Platform admins delete on request from Tracking (`POST /api/admin/users/:id/delete`). Both need the typed word "delete", checked on the server. Admin accounts are refused.
+- Subscriptions are cancelled first; if that fails, nothing is deleted.
+- `packages/database/src/account-deletion.ts` removes the rows. Tables without a foreign key are cleared by hand there, and `account-deletion.test.ts` fails when a new table with personal data is not covered.
+- `account_deletion` keeps the reason and feedback only, with no name, email or id. Database backups expire on their own schedule.
+
 ## 4. Billing Security (Phase 8)
 
 - Stripe webhook signatures verified; events processed idempotently via `ProcessedStripeEvent`.
