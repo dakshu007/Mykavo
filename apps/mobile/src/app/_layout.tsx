@@ -55,6 +55,7 @@ void SplashScreen.preventAutoHideAsync().catch(() => {
 function GoldButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
+      accessibilityRole="button"
       onPress={onPress}
       style={{
         height: 46,
@@ -142,7 +143,7 @@ function RecoveryShell({
         </ScrollView>
       ) : null}
       <GoldButton label="Continue" onPress={onContinue} />
-      <Pressable onPress={onReset} style={{ padding: 8 }}>
+      <Pressable accessibilityRole="button" onPress={onReset} style={{ padding: 8 }}>
         <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: gold.dim }}>
           Reset app data and continue
         </Text>

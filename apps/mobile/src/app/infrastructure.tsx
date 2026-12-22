@@ -249,6 +249,7 @@ export default function UsageScreen() {
       {data.stats.length > 0 ? (
         <Card style={{ marginTop: 14 }}>
           <Pressable
+            accessibilityRole="button"
             onPress={() => setShowVolume((v) => !v)}
             style={({ pressed }) => ({
               flexDirection: "row",

@@ -45,7 +45,7 @@ function UserRow({ row, onPress }: { row: TrackingRow; onPress: () => void }) {
   const using = TRACKING_CHANNELS.filter((ch) => row.channels[ch].status !== "none");
   return (
     <Pressable
-      onPress={onPress}
+      onPress={onPress} accessibilityRole="button"
       style={({ pressed }) => ({
         flexDirection: "row",
         alignItems: "center",

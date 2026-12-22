@@ -230,6 +230,7 @@ export default function ScanDetailScreen() {
             <Fragment key={change.id}>
               {index > 0 ? <Divider /> : null}
               <Pressable
+                accessibilityRole="button"
                 onPress={() => router.push(`/change/${change.id}`)}
                 style={({ pressed }) => ({
                   flexDirection: "row" as const,

@@ -85,6 +85,7 @@ export default function WriterHomeScreen() {
             <View key={w.id}>
               {i > 0 ? <Divider /> : null}
               <Pressable
+                accessibilityRole="button"
                 onPress={() => router.push(`/writer/${w.id}`)}
                 style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}
               >

@@ -155,26 +155,31 @@ appId: app.mykavo.mobile
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 19-tracking
-- tapOn:
-    text: "Person 1.*"
+# People are listed below the numbers.
+- scrollUntilVisible:
+    element: "Person 1.*"
+    centerElement: true
+    timeout: 60000
+- tapOn: "Person 1.*"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 19-person
-# The delete screen: open it, type the word, but leave without deleting.
+# The delete screen: open it, then leave without deleting.
 - scrollUntilVisible:
     element: "Delete this account.*"
-    timeout: 30000
+    timeout: 60000
 - tapOn: "Delete this account.*"
 - extendedWaitUntil:
     visible: "This can't be undone.*"
     timeout: 15000
 - takeScreenshot: 19-delete-account
+# Delete screen, person, list, hub: the list keeps its scroll position.
 - back
-- runFlow:
-    when:
-      notVisible: "Tracking, current"
-    commands:
-      - back
+- waitForAnimationToEnd:
+    timeout: 3000
+- back
+- waitForAnimationToEnd:
+    timeout: 3000
 - tapOn: "Back"
 - waitForAnimationToEnd:
     timeout: 3000

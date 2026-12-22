@@ -431,6 +431,7 @@ export default function LoginScreen() {
               />
               <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => {
                     setStep(step === "totp" ? "backup" : "totp");
                     setCode("");
@@ -442,6 +443,7 @@ export default function LoginScreen() {
                   </Text>
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => {
                     setStep("credentials");
                     setCode("");
@@ -458,7 +460,7 @@ export default function LoginScreen() {
         </FormCard>
 
         {step === "credentials" ? (
-          <Pressable onPress={() => void Linking.openURL("https://mykavo.app/signup")}>
+          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL("https://mykavo.app/signup")}>
             <Text
               style={{
                 fontFamily: fonts.body,

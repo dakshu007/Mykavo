@@ -247,6 +247,7 @@ export default function WriterSiteScreen() {
               <View key={post.id}>
                 {i > 0 ? <Divider /> : null}
                 <Pressable
+                  accessibilityRole="button"
                   onPress={() => router.push(`/writer/post/${post.id}`)}
                   style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, opacity: pressed ? 0.7 : 1 })}
                 >

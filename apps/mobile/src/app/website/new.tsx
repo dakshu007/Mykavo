@@ -284,6 +284,7 @@ export default function NewWebsiteScreen() {
           >
             <MicroLabel>{grouped.length} pages found</MicroLabel>
             <Pressable
+              accessibilityRole="button"
               onPress={() =>
                 setSelected(
                   selected.size > 0

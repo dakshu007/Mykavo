@@ -93,6 +93,7 @@ function PostRow({
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <Pressable
+          accessibilityRole="button"
           onPress={onToggle}
           disabled={busy}
           style={({ pressed }) => ({
@@ -120,6 +121,7 @@ function PostRow({
         </Pressable>
 
         <Pressable
+          accessibilityRole="button"
           onPress={onOpen}
           accessibilityLabel={`Edit ${post.title} in the browser`}
           style={({ pressed }) => ({

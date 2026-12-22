@@ -778,6 +778,7 @@ export function CheckRow({
   const { palette } = useTheme();
   return (
     <Pressable
+      accessibilityRole="checkbox" accessibilityState={{ checked, disabled }}
       onPress={onToggle}
       disabled={disabled}
       style={({ pressed }) => ({
