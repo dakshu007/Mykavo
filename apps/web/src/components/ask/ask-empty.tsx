@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ListChecks, PenLine, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, ListChecks, PenLine, Plus, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
+import { mainUrl } from "@/lib/ask/host";
 import type { Briefing, BriefingSite, SiteState } from "@/lib/ask/briefing";
 import { improvePrompt, pagePath } from "@/lib/ask/ui-keywords";
 import type { KeywordTeaser } from "@/lib/ask/keyword-data";
@@ -15,6 +16,8 @@ import { PLAYBOOK_GROUPS, SLASH_COMMANDS, type PlaybookGroup, type SlashCommand 
  * with monitored sites also see, quietly below, which of them need a look.
  * The column starts at a fixed height, so opening a list never moves the box.
  */
+
+const ADD_SITE_COMMAND = SLASH_COMMANDS.find((c) => c.id === "add-site")!;
 
 const GROUP_ICONS: Record<PlaybookGroup, LucideIcon> = {
   audit: ScanSearch,
@@ -117,8 +120,14 @@ export function EmptyState({
         ) : null}
       </div>
 
-      {briefing && briefing.totalSites > 0 && !group ? <SitesNow briefing={briefing} onSite={onSite} onPrompt={onPrompt} /> : null}
-      {briefing?.keywords && !group ? <CloseToTheTop teaser={briefing.keywords} onKeywords={onKeywords} onPrompt={onPrompt} /> : null}
+      {briefing && !group ? (
+        <div className="mt-10 space-y-4">
+          {briefing.totalSites > 0 ? (
+            <SitesNow briefing={briefing} onSite={onSite} onPrompt={onPrompt} onAdd={() => onPlaybook(ADD_SITE_COMMAND)} />
+          ) : null}
+          {briefing.keywords ? <CloseToTheTop teaser={briefing.keywords} onKeywords={onKeywords} onPrompt={onPrompt} /> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -150,52 +159,52 @@ function CloseToTheTop({
 }) {
   if (teaser.connect) {
     return (
-      <button
-        type="button"
-        onClick={() => onKeywords(null)}
-        className="ask-msg-in group mt-8 flex w-full items-center gap-3 border-y border-kv-ink/8 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink"
+      <Panel
+        id="close-to-top"
+        title="Google searches"
+        action={
+          <button type="button" onClick={() => onKeywords(null)} className={panelAction}>
+            Connect
+          </button>
+        }
       >
-        <TrendingUp className="size-4 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1 text-[14px] leading-5">See which Google searches you are close to winning</span>
-        <span className="shrink-0 text-[13px] text-kv-mut transition-colors group-hover:text-kv-ink">Connect</span>
-      </button>
+        <p className="border-t border-kv-ink/8 px-4 py-3 text-[13px] leading-5 text-kv-mut sm:px-5">
+          Connect Search Console to see which searches you are close to winning.
+        </p>
+      </Panel>
     );
   }
   return (
-    <section aria-labelledby="close-to-top" className="ask-msg-in mt-8">
-      <div className="flex items-baseline justify-between gap-4">
-        <h2 id="close-to-top" className="min-w-0 truncate font-sans text-[13px] text-kv-mut">
-          Searches {teaser.host} is close to winning
-        </h2>
-        <button
-          type="button"
-          onClick={() => onKeywords(teaser.websiteId)}
-          className="shrink-0 rounded text-[13px] text-kv-mut hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink"
-        >
+    <Panel
+      id="close-to-top"
+      title="Close to winning on Google"
+      note={teaser.host ?? undefined}
+      action={
+        <button type="button" onClick={() => onKeywords(teaser.websiteId)} className={panelAction}>
           See all
         </button>
-      </div>
-      <ul className="mt-2 divide-y divide-kv-ink/8 border-y border-kv-ink/8">
+      }
+    >
+      <ul className="divide-y divide-kv-ink/8 border-t border-kv-ink/8">
         {teaser.picks.map((p) => (
           <li key={p.query}>
             <button
               type="button"
               onClick={() => onPrompt(improvePrompt({ ...p, kind: "close", clicks: 0, ctrPercent: 0, extraClicks: null, alsoRanking: [] }))}
-              className="group flex w-full items-center gap-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink"
+              className={`${panelRow} group`}
             >
-              <span className="w-7 shrink-0 text-[15px] font-semibold tabular-nums" aria-label={`Position ${p.position}`}>
-                {Math.round(p.position)}
-              </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] leading-5">{p.query}</span>
-                <span className="block truncate text-[12.5px] leading-5 text-kv-mut">{pagePath(p.page)}</span>
+                <span className="block truncate text-[14.5px] font-medium leading-5">{p.query}</span>
+                <span className="mt-0.5 block truncate text-[13px] leading-5 text-kv-mut">
+                  Position {Math.round(p.position)} · {pagePath(p.page)}
+                </span>
               </span>
-              <span className="shrink-0 text-[13px] text-kv-mut transition-colors group-hover:text-kv-ink">Improve it</span>
+              <RowAction>Improve it</RowAction>
             </button>
           </li>
         ))}
       </ul>
-    </section>
+    </Panel>
   );
 }
 
@@ -229,61 +238,147 @@ export function timeAgo(iso: string, now = Date.now()): string {
   return `${Math.round(minutes / 1440)}d ago`;
 }
 
-function siteLine(s: BriefingSite): string {
-  if (s.open > 0) return `${s.open} open ${s.open === 1 ? "change" : "changes"}`;
-  return STATES[s.state].label;
-}
+/** The states below the list of sites that need a look, in this order. */
+const QUIET: SiteState[] = ["ok", "waiting", "paused"];
 
-/** Which monitored sites need a look, from MyKavo's own records. */
-function SitesNow({ briefing, onSite, onPrompt }: { briefing: Briefing; onSite: (site: string) => void; onPrompt: (prompt: string) => void }) {
-  const { needAttention, totalSites, sites, items } = briefing;
+/**
+ * How the monitored sites are doing, each site once: those that need a look
+ * as rows with their worst change, the rest named on one quiet line.
+ */
+function SitesNow({
+  briefing,
+  onSite,
+  onPrompt,
+  onAdd,
+}: {
+  briefing: Briefing;
+  onSite: (site: string) => void;
+  onPrompt: (prompt: string) => void;
+  onAdd: () => void;
+}) {
+  const { needAttention, totalSites, sites } = briefing;
+  const urgent = sites.filter((s) => !QUIET.includes(s.state));
+  const quiet = QUIET.map((state) => ({ state, sites: sites.filter((s) => s.state === state) })).filter((g) => g.sites.length > 0);
+  const hidden = totalSites - sites.length;
   return (
-    <section aria-labelledby="sites-now" className="ask-msg-in mt-12">
-      <h2 id="sites-now" className="font-sans text-[13px] text-kv-mut">
-        {needAttention > 0 ? `${needAttention} of your ${totalSites} sites could use a look` : totalSites === 1 ? "Your site is quiet" : `All ${totalSites} of your sites are quiet`}
-      </h2>
-      <ul className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1">
-        {sites.map((s) => (
-          <li key={s.id}>
-            <button
-              type="button"
-              onClick={() => onSite(s.host)}
-              title={siteLine(s)}
-              aria-label={`${s.host}: ${siteLine(s)}. Audit it`}
-              className="inline-flex items-center gap-2 rounded-md py-1 text-[14px] text-kv-body transition-colors hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
-            >
-              <span className={`size-1.5 shrink-0 rounded-full ${STATES[s.state].dot}`} aria-hidden />
-              {s.host}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {items.length > 0 ? (
-        <ul className="mt-4 divide-y divide-kv-ink/8 border-y border-kv-ink/8" aria-label="Latest changes">
-          {items.slice(0, 3).map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                onClick={() =>
-                  onPrompt(`MyKavo detected "${c.title}" on ${c.host} (change id: ${c.id}). Is it a problem, what caused it, and how do I fix it or undo it?`)
-                }
-                className="group flex w-full items-center gap-4 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[14px] leading-5">{c.title}</span>
-                  <span className="block truncate text-[12.5px] leading-5 text-kv-mut">
-                    <span className={c.severity === "CRITICAL" ? "text-kv-red" : c.severity === "HIGH" ? "text-kv-amber" : ""}>
-                      {c.severity.charAt(0) + c.severity.slice(1).toLowerCase()}
-                    </span>{" "}
-                    · {c.host} · {timeAgo(c.detectedAt)}
-                  </span>
-                </span>
-                <span className="shrink-0 text-[13px] text-kv-mut transition-colors group-hover:text-kv-ink">Find the cause</span>
-              </button>
+    <Panel
+      id="sites-now"
+      title="Your websites"
+      note={needAttention > 0 ? `${needAttention} of ${totalSites} ${needAttention === 1 ? "needs" : "need"} a look` : "Nothing needs a look"}
+      action={
+        <button type="button" onClick={onAdd} className={panelAction}>
+          <Plus className="size-3.5" aria-hidden /> Add website
+        </button>
+      }
+    >
+      {urgent.length > 0 ? (
+        <ul className="divide-y divide-kv-ink/8 border-t border-kv-ink/8">
+          {urgent.map((s) => (
+            <li key={s.id}>
+              <SiteRow site={s} onSite={onSite} onPrompt={onPrompt} />
             </li>
           ))}
         </ul>
       ) : null}
+      {quiet.length > 0 || hidden > 0 ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-kv-ink/8 px-4 py-2.5 text-[13px] leading-5 sm:px-5">
+          {quiet.map((g) => (
+            <div key={g.state} className="flex min-w-0 flex-wrap items-center gap-x-2.5">
+              <span className="inline-flex items-center gap-2 text-kv-mut">
+                <span className={`size-2 shrink-0 rounded-full ${STATES[g.state].dot}`} aria-hidden />
+                {STATES[g.state].label}
+              </span>
+              {g.sites.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => onSite(s.host)}
+                  aria-label={`${s.host}: audit it`}
+                  className="max-w-full truncate rounded py-1 text-kv-body underline-offset-4 hover:text-kv-ink hover:underline focus-visible:outline-2 focus-visible:outline-kv-ink"
+                >
+                  {s.host}
+                </button>
+              ))}
+            </div>
+          ))}
+          {hidden > 0 ? (
+            <a href={mainUrl("/dashboard/websites")} className="ml-auto rounded py-1 text-kv-mut hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink">
+              {hidden} more in the dashboard
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+    </Panel>
+  );
+}
+
+function SiteRow({ site: s, onSite, onPrompt }: { site: BriefingSite; onSite: (site: string) => void; onPrompt: (prompt: string) => void }) {
+  const tone = s.state === "attention" ? "text-kv-amber" : "text-kv-red";
+  const { top } = s;
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        s.state === "down"
+          ? onPrompt(`MyKavo says ${s.host} is down. Check it now: is it reachable, what is wrong, and how do I get it back?`)
+          : top
+            ? onPrompt(`MyKavo detected "${top.title}" on ${s.host} (change id: ${top.id}). Is it a problem, what caused it, and how do I fix it or undo it?`)
+            : onSite(s.host)
+      }
+      className={`${panelRow} group`}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-2">
+          <span className={`size-2 shrink-0 rounded-full ${STATES[s.state].dot}`} aria-hidden />
+          <span className="truncate text-[14.5px] font-medium leading-5">{s.host}</span>
+          <span className={`shrink-0 text-[12.5px] leading-5 ${tone}`}>{STATES[s.state].label}</span>
+        </span>
+        <span className="mt-0.5 block min-w-0 pl-4 text-[13px] leading-5 text-kv-mut sm:flex sm:gap-1.5">
+          <span className="line-clamp-2 sm:line-clamp-1">{top ? top.title : s.state === "down" ? "Not answering right now" : "The last scan did not finish"}</span>
+          {top ? (
+            <span className="block shrink-0 text-[12.5px] text-kv-faint">
+              <span className="hidden sm:inline">· </span>
+              {timeAgo(top.detectedAt)}
+              {s.open > 1 ? ` · ${s.open - 1} more` : ""}
+            </span>
+          ) : null}
+        </span>
+      </span>
+      <RowAction>{s.state === "down" ? "Check it" : top ? "Find the cause" : "Audit it"}</RowAction>
+    </button>
+  );
+}
+
+/** One titled box on the first screen. */
+function Panel({ id, title, note, action, children }: { id: string; title: string; note?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="ask-msg-in overflow-hidden rounded-2xl border border-kv-ink/10">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-col gap-x-2.5 sm:flex-row sm:items-baseline">
+          <h2 id={id} className="shrink-0 font-sans text-[14.5px] font-semibold leading-5">
+            {title}
+          </h2>
+          {note ? <p className="truncate text-[13px] leading-5 text-kv-mut">{note}</p> : null}
+        </div>
+        {action}
+      </div>
+      {children}
     </section>
   );
 }
+
+/** What pressing the row does, drawn as a button; the whole row is the target. */
+function RowAction({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 text-[13px] text-kv-body transition-colors group-hover:text-kv-ink sm:h-8 sm:rounded-full sm:border sm:border-kv-ink/12 sm:px-3 sm:group-hover:border-kv-ink/40">
+      <span className="hidden sm:inline">{children}</span>
+      <span className="sr-only sm:hidden">{children}</span>
+      <ChevronRight className="size-4 text-kv-mut sm:hidden" aria-hidden />
+    </span>
+  );
+}
+
+const panelRow =
+  "flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-kv-ink/4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink sm:px-5";
+const panelAction =
+  "-mr-2 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-[13px] text-kv-mut transition-colors hover:bg-kv-ink/6 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink";

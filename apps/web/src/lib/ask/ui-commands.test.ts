@@ -18,6 +18,8 @@ describe("slash commands", () => {
 
   it("fills in the site only for prompts that take one", () => {
     const audit = SLASH_COMMANDS.find((c) => c.id === "audit")!;
+    const add = SLASH_COMMANDS.find((c) => c.id === "add-site")!;
+    expect(applySlashCommand(add, "mine.example")).toBe(add.prompt);
     const report = SLASH_COMMANDS.find((c) => c.id === "client-report")!;
     expect(applySlashCommand(audit, "example.com")).toMatch(/: example\.com$/);
     expect(applySlashCommand(audit, null)).toBe(audit.prompt);

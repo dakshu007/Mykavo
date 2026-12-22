@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@mykavo/database";
+import { prisma, type ChangeSeverity } from "@mykavo/database";
 import { BRIEFING_SEVERITIES, buildBriefing } from "@/lib/ask/briefing";
 import { loadKeywordTeaser } from "@/lib/ask/keyword-data";
 import { jsonError } from "@/lib/ask/server";
@@ -17,12 +17,13 @@ export async function GET() {
     prisma.website.findMany({ where: website, select: { id: true, url: true, status: true, lastScanAt: true } }),
     prisma.changeEvent.groupBy({ by: ["websiteId", "severity"], where: open, _count: { _all: true } }),
     prisma.healthIncident.findMany({ where: { kind: "DOWN", resolvedAt: null, website }, select: { websiteId: true } }),
-    prisma.changeEvent.findMany({
-      where: open,
-      orderBy: [{ severity: "desc" }, { detectedAt: "desc" }],
-      take: 3,
-      select: { id: true, websiteId: true, title: true, severity: true, detectedAt: true },
-    }),
+    // Each website's most severe open change. MEDIUM and up is BRIEFING_SEVERITIES; the enum is declared in order.
+    prisma.$queryRaw<{ id: string; websiteId: string; title: string; severity: ChangeSeverity; detectedAt: Date }[]>`
+      select distinct on (c."websiteId") c.id, c."websiteId", c.title, c.severity, c."detectedAt"
+      from change_event c join website w on w.id = c."websiteId"
+      where w."workspaceId" = ${membership.workspace.id} and w.status <> 'PAUSED'
+        and c.status = 'NEW' and c.severity >= 'MEDIUM'
+      order by c."websiteId", c.severity desc, c."detectedAt" desc`,
   ]);
 
   const keywords = await loadKeywordTeaser(websites).catch(() => null);

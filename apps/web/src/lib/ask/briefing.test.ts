@@ -21,6 +21,7 @@ describe("buildBriefing", () => {
       topChanges: [
         { id: "c1", websiteId: "broken", title: "Page now returns 404", severity: "CRITICAL", detectedAt: new Date(0) },
         { id: "c2", websiteId: "gone", title: "Orphan", severity: "HIGH", detectedAt: new Date(0) },
+        { id: "c3", websiteId: "busy", title: "Title changed", severity: "MEDIUM", detectedAt: new Date(0) },
       ],
     });
     expect(b.sites.map((s) => [s.host, s.state, s.open])).toEqual([
@@ -32,7 +33,8 @@ describe("buildBriefing", () => {
       ["asleep.test", "paused", 0],
     ]);
     expect(b).toMatchObject({ totalSites: 6, needAttention: 3 });
-    expect(b.items.map((i) => i.id)).toEqual(["c1"]);
+    // Each site carries its own worst change, and only that.
+    expect(b.sites.map((s) => s.top?.id)).toEqual([undefined, "c1", "c3", undefined, undefined, undefined]);
   });
 
   it("lists a few sites and counts them all", () => {
