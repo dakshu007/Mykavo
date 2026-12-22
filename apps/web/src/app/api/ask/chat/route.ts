@@ -59,12 +59,11 @@ export async function POST(request: Request) {
     return jsonError("Something went wrong. Please try again.", 500, "failed");
   }
 
-  // Opus is a Pro and Agency feature: refuse it plainly rather than quietly
+  // Sonnet and Opus are Pro and Agency features: refuse it plainly rather than quietly
   // answering with another model.
   if (input.model && !(allowedModels(viewer.planId) as string[]).includes(input.model)) {
     const locked = ASK_MODELS.find((m) => m.id === input.model);
-    const where = locked?.minPlan === "pro" ? "the Pro and Agency plans" : "the Starter plan and above";
-    return jsonError(`${locked?.name ?? "That model"} is available on ${where}.`, 402, "model_locked");
+    return jsonError(`${locked?.name ?? "That model"} is available on the Pro and Agency plans.`, 402, "model_locked");
   }
 
   // Server copies are working copies: anything idle for 24 hours goes.
@@ -114,7 +113,7 @@ export async function POST(request: Request) {
   return ndjsonStream(
     request,
     (emit, signal) =>
-      runRounds({ conversationId, workspaceId: viewer.workspaceId, plan: viewer.planId, model, emit, signal }),
+      runRounds({ conversationId, workspaceId: viewer.workspaceId, userId: viewer.userId, plan: viewer.planId, model, emit, signal }),
     { type: "conversation", id: conversation.id, title: conversation.title },
   );
 }

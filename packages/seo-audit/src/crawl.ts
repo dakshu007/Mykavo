@@ -361,6 +361,8 @@ export function aggregateIssues(
 export async function runSiteAudit(
   startUrl: string,
   limits: CrawlLimits = DEFAULT_LIMITS,
+  /** Called before each batch of pages with how far the crawl has got. */
+  onProgress?: (progress: { pagesCrawled: number; urlsDiscovered: number }) => void,
 ): Promise<AuditResult> {
   const start = new URL(startUrl);
   const origin = start.origin;
@@ -398,6 +400,7 @@ export async function runSiteAudit(
   let stoppedReason: AuditResult["stoppedReason"] = "completed";
 
   while (queue.length > 0 && statusByUrl.size < limits.maxPages) {
+    onProgress?.({ pagesCrawled: statusByUrl.size, urlsDiscovered: queued.size });
     if (Date.now() > deadline) {
       stoppedReason = "time-limit";
       break;

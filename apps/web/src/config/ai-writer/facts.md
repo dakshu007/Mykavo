@@ -27,7 +27,6 @@ Every claim on the AI Writer pages must be true to this sheet. If it is not here
 
 ## Plans (monthly, USD)
 - Free $0: 1 keyword report + 1 blog post a month, no card, does not expire. Also 1 monitored website.
-- Starter $7: 2 keyword reports + 3 posts a month.
 - Pro $20: 8 keyword reports + 10 posts a month, up to 3 team members.
 - Agency $79: 30 keyword reports + 40 posts a month, 30 websites, up to 15 team members, white-label client reports.
 - Allowances refill monthly (billing date on paid plans, signup date on Free). Monthly billing, cancel anytime.

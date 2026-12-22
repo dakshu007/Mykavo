@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { ListChecks, PenLine, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
-import { auditFixPrompt } from "@/lib/ask/audit-prompt";
 import type { Briefing, BriefingSite, SiteState } from "@/lib/ask/briefing";
 import { improvePrompt, pagePath } from "@/lib/ask/ui-keywords";
 import type { KeywordTeaser } from "@/lib/ask/keyword-data";
@@ -34,6 +33,7 @@ export function EmptyState({
   onPlaybook,
   onSite,
   onFixes,
+  onSeo,
   onKeywords,
   signedIn,
 }: {
@@ -44,6 +44,7 @@ export function EmptyState({
   onPlaybook: (playbook: SlashCommand) => void;
   onSite: (site: string) => void;
   onFixes: () => void;
+  onSeo: () => void;
   onKeywords: (websiteId: string | null) => void;
   signedIn: boolean;
 }) {
@@ -106,7 +107,7 @@ export function EmptyState({
             </button>
             <ul className="divide-y divide-kv-ink/8 border-y border-kv-ink/8">
               {group === "audit" && signedIn ? (
-                <PlaybookRow label="Fix my site audit" description="Work through your latest MyKavo audit" onClick={() => onPrompt(auditFixPrompt())} />
+                <PlaybookRow label="SEO Engineer" description="Check every page and see what to fix first" onClick={onSeo} />
               ) : null}
               {SLASH_COMMANDS.filter((c) => c.group === group && !c.needsThread).map((c) => (
                 <PlaybookRow key={c.id} label={c.label} description={c.description} onClick={() => onPlaybook(c)} />

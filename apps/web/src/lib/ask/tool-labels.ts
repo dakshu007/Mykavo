@@ -50,6 +50,8 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Reading Search Console traffic";
     case "get_site_audit":
       return "Reading the site audit";
+    case "start_site_audit":
+      return "Starting a new site audit";
     case "get_keywords":
       return typeof (input as { page?: unknown } | null)?.page === "string"
         ? "Reading what this page ranks for"

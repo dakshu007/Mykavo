@@ -1,4 +1,5 @@
 import type { WriterPage } from "./types";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
 /** /ai-blog-writer: the hub of the AI Writer cluster. Reference page for the others. */
 export const hubPage: WriterPage = {
@@ -122,7 +123,7 @@ export const hubPage: WriterPage = {
     },
     {
       q: "How much does it cost?",
-      a: "The free plan includes one keyword report and one post a month, with no card. Starter is $7 a month for 3 posts, Pro $20 for 10 and Agency $79 for 40.",
+      a: `The free plan includes one keyword report and one post a month, with no card. Pro is ${PRO_PRICE} a month for 10 posts and Agency ${AGENCY_PRICE} for 40.`,
     },
   ],
   cta: {

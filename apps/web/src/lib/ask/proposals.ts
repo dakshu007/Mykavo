@@ -12,6 +12,7 @@ import {
   readGitlabFile,
   webflowDomains,
 } from "@/lib/ask/platform-tools";
+import { canUseFixes } from "@/lib/ask/limits";
 import {
   REPO_PATTERN,
   checkDeployReadiness,
@@ -110,10 +111,7 @@ export type ProposalStatus =
 /** Statuses after a merge, from which a rollback may be approved. */
 export const AFTER_MERGE: readonly ProposalStatus[] = ["merged", "live", "deploy_failed"];
 
-/** Plans that can use fixes and hosting actions (Beta). */
-export function canUseFixes(planId: string): boolean {
-  return planId === "pro" || planId === "agency";
-}
+export { canUseFixes };
 
 export const MAX_FILES = 10;
 const MAX_FIND = 5_000;

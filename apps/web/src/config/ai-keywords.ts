@@ -9,8 +9,8 @@ import { AGENT_LIMITS, FREE_REGENERATIONS_PER_POST, type AgentPlanId } from "@my
 /** The feature's name in marketing copy. The in-app nav item is "AI Keywords". */
 export const AI_KEYWORDS_NAME = "AI Keywords & Blog Writer";
 
-/** Plan order for copy: cheapest first. */
-export const AGENT_PLAN_ORDER: AgentPlanId[] = ["free", "starter", "pro", "agency"];
+/** The plans on sale, for copy: cheapest first. */
+export const AGENT_PLAN_ORDER: AgentPlanId[] = ["free", "pro", "agency"];
 
 const PLAN_LABEL: Record<AgentPlanId, string> = {
   free: "Free",
@@ -30,8 +30,8 @@ export function keywordAllowance(id: AgentPlanId): string {
 }
 
 /**
- * "1 keyword report and 1 blog post a month on Free, 2 and 3 on Starter,
- * 8 and 10 on Pro, 30 and 40 on Agency".
+ * "1 keyword report and 1 blog post a month on Free, 8 and 10 on Pro,
+ * 30 and 40 on Agency".
  */
 export function keywordAllowanceSummary(): string {
   return AGENT_PLAN_ORDER.map((id, i) => {

@@ -1,6 +1,6 @@
 /**
  * Daily AI crawler alerts for connected WordPress sites (AI Insights:
- * Starter, Pro, Agency). Reads the visits the MyKavo plugin uploads
+ * Pro, Agency). Reads the visits the MyKavo plugin uploads
  * (ai_crawler_visit) and emails the owner when
  *
  *   - an AI crawler appears on the site for the first time ever, or

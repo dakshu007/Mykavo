@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  *   sends a short test email to the administration address once a day (or
  *   on demand), and a failure reported by wp_mail (wp_mail_failed) is
  *   recorded and shown. Off by default.
- * - Paid, from Starter: the pages that hold a Contact Form 7, Gravity Forms
+ * - Paid plans: the pages that hold a Contact Form 7, Gravity Forms
  *   or WPForms form are sent to MyKavo, which checks each form still renders.
  * - Pro and Agency: MyKavo also submits a test entry; the plugin shows
  *   MyKavo's result.

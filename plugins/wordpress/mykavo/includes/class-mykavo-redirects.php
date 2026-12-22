@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * option and applied only on requests that would otherwise be a 404, so
  * every normal page view is untouched. Redirects stay on this site; free.
  *
- * On paid plans, from Starter, MyKavo suggests the page each one should
+ * On paid plans, MyKavo suggests the page each one should
  * point to.
  */
 final class MyKavo_Redirects {
@@ -132,7 +132,7 @@ final class MyKavo_Redirects {
 	}
 
 	/**
-	 * Paid (from Starter): MyKavo's suggested target for each missing path.
+	 * Paid plans: MyKavo's suggested target for each missing path.
 	 *
 	 * @param string[] $paths Paths that answered 404.
 	 * @return array{allowed:bool,suggestions:array}

@@ -70,6 +70,7 @@ export type AnalyticsEvent =
   | "seasonal_snow_toggled"
   | "ask_kavo_playbook"
   | "ask_kavo_keyword"
+  | "ask_kavo_seo_fix"
   | "ask_kavo_question"
   // The /ask-kavo landing page
   | "ask_kavo_landing_viewed"

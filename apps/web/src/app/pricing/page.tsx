@@ -23,10 +23,13 @@ import {
   organizationNode,
   softwareApplicationNode,
 } from "@/lib/seo/structured-data";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
+import { ENGINES, type Engine } from "@/config/engines";
+import { ASK_MODELS, allowedModels, askQuotaFor, canUseFixes } from "@/lib/ask/limits";
 
 export const metadata: Metadata = withSocial({
   title: "Pricing - Website Change Monitoring + AI Blog Writer from $0",
-  description: "Website change monitoring and the AI Keywords & Blog Writer from $0. Start on the Free plan for 1 website, no card. Starter $7/month for 2 websites, Pro $20/month for 8, Agency $79/month for 30.",
+  description: `Website change monitoring and the AI Keywords & Blog Writer from $0. Start on the Free plan for 1 website, no card. Pro ${PRO_PRICE}/month for 8 websites, Agency ${AGENCY_PRICE}/month for 30.`,
   keywords: [
     "website monitoring pricing",
     "ai blog writer pricing",
@@ -37,7 +40,7 @@ export const metadata: Metadata = withSocial({
   alternates: { canonical: "/pricing" },
   openGraph: {
     title: "MyKavo Pricing - Website Change Monitoring + AI Blog Writer from $0",
-    description: "A free plan for one website, no card. Starter at $7/month for 2 websites. Pro at $20/month for 8 websites. Agency at $79/month for 30 websites, white-label client reports and 15 team members. Every plan includes AI keyword reports and blog posts.",
+    description: `A free plan for one website, no card. Pro at ${PRO_PRICE}/month for 8 websites. Agency at ${AGENCY_PRICE}/month for 30 websites, white-label client reports and 15 team members. Every plan includes AI keyword reports and blog posts.`,
     url: "/pricing",
     type: "website",
   },
@@ -48,58 +51,79 @@ function agentLimits(id: string) {
   return AGENT_LIMITS[(id in AGENT_LIMITS ? id : "free") as AgentPlanId];
 }
 
-const comparisonRows: Array<{
-  label: string;
-  value: (p: (typeof plans)[number]) => string | boolean;
-}> = [
+type Row = { label: string; value: (p: (typeof plans)[number]) => string | boolean };
+
+/** The comparison, one group per engine, then what covers the whole account. */
+const comparison: { id: string; name: string; does?: string; rows: Row[] }[] = [
+  ...ENGINES.map((e) => ({ id: e.id, name: e.name, does: e.does, rows: engineRows()[e.id] })),
   {
-    label: "Websites",
-    value: (p) =>
-      formatLimit(p.limits.websites),
+    id: "account",
+    name: "Account",
+    rows: [
+      { label: "Team members", value: (p) => (p.limits.maxMembers === 1 ? "Just you" : `Up to ${p.limits.maxMembers}`) },
+      { label: "White-label client reports", value: (p) => p.limits.whiteLabelReports },
+      { label: "Automatic client report emails", value: (p) => p.limits.whiteLabelReports },
+      { label: "WordPress plugin", value: () => true },
+      { label: "Ask ChatGPT and Claude (MCP)", value: (p) => p.limits.aiAssistants },
+    ],
   },
-  {
-    label: "Monitored pages",
-    value: (p) => `${formatLimit(p.limits.pagesPerWebsite)} per website`,
-  },
-  { label: "Scan frequency", value: (p) => (p.limits.scanFrequency === "DAILY" ? "Daily" : "Weekly") },
-  { label: "History retention", value: (p) => (p.limits.historyDays >= 365 ? "1 year" : `${p.limits.historyDays} days`) },
-  { label: "Email alerts", value: () => true },
-  { label: "AI keyword reports", value: (p) => `${formatLimit(agentLimits(p.id).reports)} a month` },
-  { label: "AI blog posts", value: (p) => `${formatLimit(agentLimits(p.id).posts)} a month` },
-  {
-    label: "Keywords shown per report",
-    value: (p) => (agentLimits(p.id).visibleOpportunities === Infinity ? "All" : `Top ${agentLimits(p.id).visibleOpportunities}`),
-  },
-  {
-    label: "AI change explanations",
-    value: (p) => `${formatLimit(p.limits.aiExplanationsPerMonth)} a month`,
-  },
-  { label: "AI weekly website notes", value: () => true },
-  { label: "Ask ChatGPT and Claude (MCP)", value: (p) => p.limits.aiAssistants },
-  {
-    label: "Manual scans",
-    value: (p) => (p.limits.manualScans ? `${formatLimit(p.limits.manualScansPerDay)} a day` : false),
-  },
-  { label: "Conversion element monitoring", value: (p) => p.limits.conversionElementMonitoring },
-  { label: "Post-deploy checks", value: (p) => p.limits.deployChecks },
-  { label: "WordPress plugin", value: () => true },
-  { label: "WordPress Safe Updates", value: (p) => p.limits.deployChecks },
-  { label: "White-label client reports", value: (p) => p.limits.whiteLabelReports },
-  { label: "Automatic client report emails", value: (p) => p.limits.whiteLabelReports },
-  {
-    label: "Team members",
-    value: (p) => (p.limits.maxMembers === 1 ? "Just you" : `Up to ${p.limits.maxMembers}`),
-  },
-  { label: "Site audit", value: (p) => `${formatLimit(p.limits.siteAuditPages)} pages per crawl` },
 ];
+
+function engineRows(): Record<Engine["id"], Row[]> {
+  return {
+    monitoring: [
+      { label: "Websites", value: (p) => formatLimit(p.limits.websites) },
+      { label: "Monitored pages", value: (p) => `${formatLimit(p.limits.pagesPerWebsite)} per website` },
+      { label: "Scan frequency", value: (p) => (p.limits.scanFrequency === "DAILY" ? "Daily" : "Weekly") },
+      { label: "Manual scans", value: (p) => (p.limits.manualScans ? `${formatLimit(p.limits.manualScansPerDay)} a day` : false) },
+      { label: "History retention", value: (p) => (p.limits.historyDays >= 365 ? "1 year" : `${p.limits.historyDays} days`) },
+      { label: "Email alerts", value: () => true },
+      { label: "AI change explanations", value: (p) => `${formatLimit(p.limits.aiExplanationsPerMonth)} a month` },
+      { label: "AI weekly website notes", value: () => true },
+      { label: "Conversion element monitoring", value: (p) => p.limits.conversionElementMonitoring },
+      { label: "Post-deploy checks", value: (p) => p.limits.deployChecks },
+      { label: "WordPress Safe Updates", value: (p) => p.limits.deployChecks },
+    ],
+    seo: [
+      { label: "Site audits", value: (p) => `${formatLimit(p.limits.siteAuditsPerDay)} a day` },
+      { label: "Pages per audit", value: (p) => formatLimit(p.limits.siteAuditPages) },
+      { label: "Ranked fix list with Google traffic", value: () => true },
+      { label: "What is fixed since the last audit", value: () => true },
+    ],
+    site: [
+      {
+        label: "Ask Kavo questions",
+        value: (p) => {
+          const q = askQuotaFor(p.id);
+          return q.kind === "lifetime" ? `${q.questions} to start` : `${q.questions} a day`;
+        },
+      },
+      { label: "AI models", value: (p) => allowedModels(p.id).map((id) => ASK_MODELS.find((m) => m.id === id)!.name.split(" ")[0]).join(", ") },
+      { label: "Connect code, hosting and site builder", value: () => true },
+      { label: "Fixes as pull requests", value: (p) => canUseFixes(p.id) },
+    ],
+    writer: [
+      { label: "AI blog posts", value: (p) => `${formatLimit(agentLimits(p.id).posts)} a month` },
+      { label: "AI keyword reports", value: (p) => `${formatLimit(agentLimits(p.id).reports)} a month` },
+      {
+        label: "Keywords shown per report",
+        value: (p) => (agentLimits(p.id).visibleOpportunities === Infinity ? "All" : `Top ${agentLimits(p.id).visibleOpportunities}`),
+      },
+    ],
+  };
+}
 
 const proPlan = getPlan("pro");
 const freePlan = getPlan("free");
 
 const pricingFaqs = [
   {
+    q: "What are the four engines?",
+    a: `${ENGINES.map((e) => `${e.name}: ${e.does}`).join(" ")} They work together: monitoring spots a change, the SEO Engineer ranks what to fix, and the Site Engineer prepares the fix for you to approve. All four are on every plan; bigger plans get more of each.`,
+  },
+  {
     q: "Is AI included?",
-    a: `Yes, on every plan, in two parts. AI Website Insights explains each alert in plain English with fix steps for your platform, and writes a weekly status note for every website: Free includes ${formatLimit(freePlan.limits.aiExplanationsPerMonth)} change explanations a month, Starter ${formatLimit(getPlan("starter").limits.aiExplanationsPerMonth)}, Pro ${formatLimit(proPlan.limits.aiExplanationsPerMonth)} and Agency ${formatLimit(getPlan("agency").limits.aiExplanationsPerMonth)}, and weekly notes don't count toward that. The ${AI_KEYWORDS_NAME} finds keywords worth writing about and drafts SEO blog posts: ${keywordAllowanceSummary()}. Nothing is a paid add-on.`,
+    a: `Yes, on every plan, in two parts. AI Website Insights explains each alert in plain English with fix steps for your platform, and writes a weekly status note for every website: Free includes ${formatLimit(freePlan.limits.aiExplanationsPerMonth)} change explanations a month, Pro ${formatLimit(proPlan.limits.aiExplanationsPerMonth)} and Agency ${formatLimit(getPlan("agency").limits.aiExplanationsPerMonth)}, and weekly notes don't count toward that. The ${AI_KEYWORDS_NAME} finds keywords worth writing about and drafts SEO blog posts: ${keywordAllowanceSummary()}. Nothing is a paid add-on.`,
   },
   {
     q: `What is the ${AI_KEYWORDS_NAME}?`,
@@ -110,8 +134,8 @@ const pricingFaqs = [
     a: `Yes. MyKavo has a free plan, and every new account starts on it with no card needed. Free covers ${formatLimit(freePlan.limits.websites)} website with ${formatLimit(freePlan.limits.pagesPerWebsite)} monitored pages, weekly scans and ${freePlan.limits.historyDays} days of history, and it does not expire. When you need more, upgrade from Billing in your dashboard: Pro adds daily scans, manual scans and ${formatLimit(proPlan.limits.pagesPerWebsite)} monitored pages per website on up to ${formatLimit(proPlan.limits.websites)} websites.`,
   },
   {
-    q: "What's the difference between Starter and Pro?",
-    a: `Both have every monitoring feature: daily scans, AI explanations, post-deploy checks, WordPress Safe Updates, conversion element monitoring and site audits. Starter is sized for one person with up to 2 websites (10 pages each, 90 days of history) and ${keywordAllowance("starter")} a month. Pro covers 8 websites with 15 pages each, up to 3 team members, bigger site audits, a full year of history and ${keywordAllowance("pro")} a month. Starting on Starter and moving up later takes one click in Billing.`,
+    q: "What's the difference between Free and Pro?",
+    a: `Free covers ${formatLimit(freePlan.limits.websites)} website with ${formatLimit(freePlan.limits.pagesPerWebsite)} pages, checked weekly, for one person, with ${freePlan.limits.historyDays} days of history and ${keywordAllowance("free")} a month. Pro covers ${formatLimit(proPlan.limits.websites)} websites with ${formatLimit(proPlan.limits.pagesPerWebsite)} pages each, checked daily, for up to ${proPlan.limits.maxMembers} people, with a year of history and ${keywordAllowance("pro")} a month. Pro also adds manual scans, post-deploy checks, WordPress Safe Updates, conversion element monitoring and bigger site audits.`,
   },
   {
     q: "Should I pick Pro or Agency?",
@@ -127,7 +151,7 @@ const pricingFaqs = [
   },
   {
     q: "Is the WordPress plugin included?",
-    a: "Yes, on every plan including Free. It brings your monitoring into wp-admin. Safe Updates - an automatic check after every plugin, theme and WordPress update, and after plugins are switched on or off - is included in every paid plan: Starter, Pro and Agency.",
+    a: "Yes, on every plan including Free. It brings your monitoring into wp-admin. Safe Updates - an automatic check after every plugin, theme and WordPress update, and after plugins are switched on or off - is included in Pro and Agency.",
   },
   {
     q: "What counts as a monitored page?",
@@ -140,7 +164,7 @@ const pricingFaqs = [
   {
     q: "Do you offer annual billing?",
     a: yearlyBillingEnabled
-      ? `Yes. Pay yearly and get 12 months for the price of 10: Starter $${getPlan("starter").priceYearlyUsd}, Pro $${getPlan("pro").priceYearlyUsd} and Agency $${getPlan("agency").priceYearlyUsd} a year. Switch between monthly and yearly above the plans.`
+      ? `Yes. Pay yearly and get 12 months for the price of 10: Pro $${getPlan("pro").priceYearlyUsd} and Agency $${getPlan("agency").priceYearlyUsd} a year. Switch between monthly and yearly above the plans.`
       : "Monthly billing for now; yearly plans with two months free are coming soon.",
   },
 ];
@@ -191,18 +215,18 @@ export default function PricingPage() {
         <div className="mx-auto mb-10 max-w-2xl text-center">
           <p className={`${eyebrow} mb-3`}>{"// pricing //"}</p>
           <h1 className={`${fontDisplay} text-4xl leading-[1.05] text-[#151515] sm:text-5xl`}>
-            Monitoring that{" "}
+            Four engines.{" "}
             <span className="relative inline-block whitespace-nowrap">
               <span
                 aria-hidden
                 className="absolute inset-x-[-4px] bottom-[6%] top-[14%] -rotate-1 rounded-md bg-[#FFD400]"
               />
-              <span className="relative">pays for itself.</span>
+              <span className="relative">One plan.</span>
             </span>
           </h1>
           <p className="mt-4 text-[15px] leading-7 text-[#6B6B60]">
-            Website monitoring and the AI Keywords &amp; Blog Writer on every plan. Start on Free,
-            no card needed, and upgrade when you need more.
+            Website Monitoring, SEO Engineer, Site Engineer and AI Blog Writer, all on every plan.
+            Start on Free, no card needed, and upgrade when you need more.
           </p>
         </div>
 
@@ -211,6 +235,32 @@ export default function PricingPage() {
           plans={pricingPlans}
           yearlyEnabled={yearlyBillingEnabled}
         />
+
+        {/* The four engines, with what each plan gets of them. */}
+        <section aria-labelledby="engines-title" className="mt-24">
+          <h2 id="engines-title" className={`${fontDisplay} mx-auto max-w-2xl text-balance text-center text-3xl text-[#151515] sm:text-4xl`}>
+            It watches, finds, fixes and writes.
+          </h2>
+          <div className="mt-10 grid border-t border-[#151515] sm:grid-cols-2 lg:grid-cols-4">
+            {ENGINES.map((e) => (
+              <div key={e.id} className="flex flex-col border-b border-black/10 py-7 sm:px-6 sm:even:border-l lg:border-b-0 lg:border-l lg:first:border-l-0 lg:first:pl-0 lg:last:pr-0">
+                <h3 className={`${fontDisplay} text-[21px] leading-7`}>{e.name}</h3>
+                <p className="mt-2 text-[14.5px] leading-6 text-[#5B5B52]">{e.does}</p>
+                <dl className="mt-5 space-y-2.5 text-[13.5px] leading-5">
+                  {plans.map((p) => (
+                    <div key={p.id}>
+                      <dt className="font-semibold text-[#151515]">{p.name}</dt>
+                      <dd className="text-[#5B5B52]">{e.included(p.id)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <Link href={e.href} className="mt-auto pt-6 text-[14px] font-semibold underline decoration-[#FFD400] decoration-[3px] underline-offset-4 hover:decoration-[#151515]">
+                  {e.link}
+                </Link>
+              </div>
+            ))}
+          </div>
+        </section>
 
         {/* A running campaign's offer; nothing outside one. */}
         <div className="mt-16">
@@ -250,8 +300,15 @@ export default function PricingPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-black/10">
-                {comparisonRows.map((row) => (
-                  <tr key={row.label}>
+                {comparison.flatMap((group) => [
+                  <tr key={group.id} className="bg-[#FBFAF3]">
+                    <th scope="colgroup" colSpan={plans.length + 1} className="px-3 pb-3 pt-6 text-left">
+                      <span className={`${fontDisplay} block text-[17px] text-[#151515]`}>{group.name}</span>
+                      {group.does ? <span className="mt-0.5 block text-[13px] font-normal leading-5 text-[#6B6B60]">{group.does}</span> : null}
+                    </th>
+                  </tr>,
+                  ...group.rows.map((row) => (
+                  <tr key={`${group.id}-${row.label}`}>
                     <td className="py-3.5 pr-4 text-sm font-medium text-[#151515]">{row.label}</td>
                     {plans.map((p) => {
                       const v = row.value(p);
@@ -272,7 +329,8 @@ export default function PricingPage() {
                       );
                     })}
                   </tr>
-                ))}
+                  )),
+                ])}
               </tbody>
             </table>
           </div>

@@ -27,6 +27,27 @@ export const CHANGELOG_PATH = "/whats-new-on-mykavo";
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: "2026-12-22",
+    title: "The SEO Engineer, and three simple plans",
+    summary: "Ask Kavo now audits a whole website and hands you one list in the order to fix it. Pricing is down to Free, Pro and Agency.",
+    items: [
+      {
+        kind: "new",
+        text: "SEO Engineer in Ask Kavo: run a full site audit, get every issue ranked by how serious it is, how many pages it affects and the Google clicks at stake, hand any of them to Kavo, then check again to see what is gone. Included on every plan.",
+        href: "/ask-kavo#seo-engineer",
+      },
+      {
+        kind: "improved",
+        text: "Site audits show how many pages have been read while they run.",
+      },
+      {
+        kind: "improved",
+        text: "Three plans instead of four: Free, Pro and Agency. Each one includes Website Monitoring, the SEO Engineer, the Site Engineer and the AI Blog Writer.",
+        href: "/pricing",
+      },
+    ],
+  },
+  {
     date: "2026-10-20",
     title: "AI Website Insights: every change, explained",
     summary: "MyKavo AI now explains your alerts in plain English, with fix steps for your platform, and writes a weekly note for every website.",

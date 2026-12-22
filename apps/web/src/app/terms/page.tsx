@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { withSocial } from "@/lib/social-metadata";
 import Link from "next/link";
 import { MarketingPageShell } from "@/components/landing/page-shell";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
 export const metadata: Metadata = withSocial({
   title: "Terms of Service - MyKavo Website Monitoring",
@@ -22,7 +23,7 @@ export default function TermsPage() {
       eyebrowText="legal"
       title="Terms of Service"
       intro="These terms are a plain-English agreement between you and MyKavo. By creating an account or using the service, you agree to them. If anything here is unclear, email support@mykavo.app and we will explain it."
-      updated="November 13, 2026"
+      updated="December 22, 2026"
     >
       <h2>1. Who we are and what MyKavo does</h2>
       <p>
@@ -77,7 +78,7 @@ export default function TermsPage() {
       </p>
 
       <h2>4. Plans, billing and renewals</h2>
-      <p>MyKavo offers four plans:</p>
+      <p>MyKavo offers three plans:</p>
       <table>
         <thead>
           <tr>
@@ -93,18 +94,13 @@ export default function TermsPage() {
             <td>1 website, 5 monitored pages, weekly scans, 30-day history</td>
           </tr>
           <tr>
-            <td>Starter</td>
-            <td>$7/month</td>
-            <td>2 websites, 10 monitored pages each, daily scans, 90-day history, 1 user</td>
-          </tr>
-          <tr>
             <td>Pro</td>
-            <td>$20 / month</td>
+            <td>{PRO_PRICE} / month</td>
             <td>8 websites, 15 monitored pages each, daily scans, 1-year history</td>
           </tr>
           <tr>
             <td>Agency</td>
-            <td>$79 / month</td>
+            <td>{AGENCY_PRICE} / month</td>
             <td>
               30 websites, 25 monitored pages each, daily scans, 1-year history, white-label client
               reports

@@ -3,13 +3,28 @@ import { getPlan, plans, formatLimit, resolvePlan, nextPlanUp } from "./plans";
 import { includesClientReports, PLAN_PRICES_USD } from "@mykavo/shared";
 
 describe("plans config", () => {
-  it("contains exactly four plans: free, starter ($7), pro ($20) and agency ($79)", () => {
-    expect(plans.map((p) => [p.id, p.priceMonthlyUsd])).toEqual([
-      ["free", 0],
-      ["starter", 7],
-      ["pro", 20],
-      ["agency", 79],
-    ]);
+  it("sells exactly three plans: free, pro and agency", () => {
+    expect(plans.map((p) => p.id)).toEqual(["free", "pro", "agency"]);
+    expect(plans.some((p) => p.retired)).toBe(false);
+  });
+
+  it("keeps Starter readable, but off sale", () => {
+    expect(getPlan("starter")).toMatchObject({ id: "starter", name: "Starter", retired: true });
+    expect(resolvePlan("starter").limits.websites).toBe(2);
+  });
+
+  // Comparison pages say Pro costs less than these published entry prices
+  // (Surfer $49, Jasper $59, dedicated site audits $129) and more than
+  // Hexometer's $12. If a new price breaks this, fix that copy first:
+  // config/ai-writer/pages-c.ts, config/alternatives.ts, landing/site-audit.tsx.
+  it("keeps the price claims on comparison pages true", () => {
+    expect(PLAN_PRICES_USD.pro).toBeLessThan(49);
+    expect(PLAN_PRICES_USD.pro).toBeGreaterThan(12);
+  });
+
+  // "12 months for the price of 10" is written on the pricing page and in support answers.
+  it("sells a year for the price of ten months", () => {
+    for (const plan of plans) expect(plan.priceYearlyUsd).toBe(plan.priceMonthlyUsd * 10);
   });
 
   it("reads every price from the shared price table", () => {
@@ -85,8 +100,8 @@ describe("plans config", () => {
     for (const plan of plans) expect(plan.limits.siteAuditPages).toBeLessThanOrEqual(2000);
   });
 
-  it("nextPlanUp walks free -> starter -> pro -> agency -> nothing", () => {
-    expect(nextPlanUp("free")?.id).toBe("starter");
+  it("nextPlanUp walks free -> pro -> agency -> nothing, and starter -> pro", () => {
+    expect(nextPlanUp("free")?.id).toBe("pro");
     expect(nextPlanUp("starter")?.id).toBe("pro");
     expect(nextPlanUp("pro")?.id).toBe("agency");
     expect(nextPlanUp("agency")).toBeNull();
@@ -125,7 +140,7 @@ describe("grandfathered Pro", () => {
     expect(legacy.limits.whiteLabelReports).toBe(true);
     expect(legacy.limits.maxMembers).toBe(5);
     expect(legacy.limits.websites).toBe(getPlan("pro").limits.websites);
-    expect(legacy.priceMonthlyUsd).toBe(20);
+    expect(legacy.priceMonthlyUsd).toBe(PLAN_PRICES_USD.pro);
     expect(legacy.features).toContain("Up to 5 team members");
     expect(legacy.features).not.toContain("Up to 3 team members");
     expect(legacy.features).toContain("White-label client reports");

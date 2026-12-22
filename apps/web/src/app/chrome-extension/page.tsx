@@ -100,7 +100,7 @@ const watches: Array<{ icon: typeof Zap; name: string; desc: string }> = [
 const companion = [
   "A status the moment you open the extension on a protected site: Protected, Needs attention, Critical changes or Site down.",
   "Critical changes, 7-day uptime and this page's SEO score at a glance.",
-  "Scan now after a deploy, and Open MyKavo for the before-and-after evidence. On-demand scans come with every paid plan, from Starter.",
+  "Scan now after a deploy, and Open MyKavo for the before-and-after evidence. On-demand scans come with the Pro and Agency plans.",
   "The toolbar badge lights up only when the site is down or has a critical change. No counts, no noise.",
   "Right-click any page and choose Monitor this page with MyKavo - handy when you look after many sites.",
 ];
@@ -134,7 +134,7 @@ const privacy = [
 const faqs = [
   {
     q: "Is the MyKavo Chrome extension free?",
-    a: `Yes. The extension is free, and so is the on-page SEO check - no account needed. Connecting a website uses your MyKavo plan, and MyKavo has a free plan: one website, five monitored pages and weekly scans, with no card required. On-demand scans from the extension come with every paid plan, from Starter.`,
+    a: `Yes. The extension is free, and so is the on-page SEO check - no account needed. Connecting a website uses your MyKavo plan, and MyKavo has a free plan: one website, five monitored pages and weekly scans, with no card required. On-demand scans from the extension come with the Pro and Agency plans.`,
   },
   {
     q: "Does the extension send the pages I check anywhere?",

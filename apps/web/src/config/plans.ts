@@ -3,11 +3,11 @@
  * Never hardcode plan limits elsewhere - server-side enforcement (limits.ts)
  * and all UI read from this module.
  *
- * MyKavo ships four plans: Free, Starter at $7/month, Pro at $20/month and
- * Agency at $79/month. Starter is every monitoring feature on 2 websites with
- * 10 pages each, for one person; Pro is 8 websites with 15 monitored pages
- * each and a small team; Agency is 30 with 25 each, plus white-label client
- * reports and a larger team. Prices live in
+ * MyKavo sells three plans: Free, Pro and Agency. Pro is 8 websites with 15
+ * monitored pages each and a small team; Agency is 30 with 25 each, plus
+ * white-label client reports and a larger team. Starter (2 websites) went off
+ * sale on 22 December 2026 with nobody on it; it stays readable through
+ * getPlan() so an old billing event can never break an account. Prices live in
  * @mykavo/shared (PLAN_PRICES_USD) because the worker quotes them in emails.
  * "Unlimited" numeric limits use Infinity so `count >= limit` is never true.
  * (The former $6/mo website add-on was removed 2026-07-17 - the WebsiteAddon
@@ -30,6 +30,22 @@ import {
   type PlanTier,
 } from "@mykavo/shared";
 import { AGENT_LIMITS } from "@mykavo/keyword-agent/pure";
+import { askQuotaFor } from "@/lib/ask/limits";
+
+/** The SEO Engineer line on a plan card, from what the crawler and the quota allow. */
+function seoEngineerLine(id: PlanTier): string {
+  const audits = SITE_AUDITS_PER_DAY[id];
+  return `SEO Engineer - ${audits} site audit${audits === 1 ? "" : "s"} a day, ${PLAN_SITE_AUDIT_PAGES[id].toLocaleString("en-US")} pages each`;
+}
+
+/** The Site Engineer (Ask Kavo) line on a plan card, from the limits it enforces. */
+function siteEngineerLine(id: PlanTier): string {
+  const quota = askQuotaFor(id);
+  if (quota.kind === "lifetime") return `Site Engineer - ${quota.questions} Ask Kavo questions to start`;
+  return `Site Engineer - ${quota.questions} Ask Kavo questions a day${id === "starter" ? "" : ", fixes as pull requests"}`;
+}
+
+const SITE_AUDITS_PER_DAY: Record<PlanTier, number> = { free: 1, starter: 3, pro: 10, agency: 25 };
 
 /** The AI Keywords and Blog Writer line on a plan card, from the agent's own limits. */
 function keywordAgentLine(id: keyof typeof AGENT_LIMITS): string {
@@ -127,13 +143,16 @@ export interface Plan {
   };
   features: string[];
   highlighted?: boolean;
+  /** No longer sold: kept only so a stored plan id still resolves. */
+  retired?: boolean;
   /** True for a Pro plan resolved with its pre-Agency inclusions. */
   grandfathered?: boolean;
   /** True for the platform admin's own workspace: Agency, no numeric limits, no charge. */
   unlimited?: boolean;
 }
 
-export const plans: Plan[] = [
+/** Every plan a stored plan id can name, including ones no longer sold. */
+const allPlans: Plan[] = [
   {
     id: "free",
     name: "Free",
@@ -157,7 +176,7 @@ export const plans: Plan[] = [
       wpPluginHealth: false,
       wpUpdateWindows: false,
       siteAuditPages: PLAN_SITE_AUDIT_PAGES.free,
-      siteAuditsPerDay: 1,
+      siteAuditsPerDay: SITE_AUDITS_PER_DAY.free,
       aiExplanationsPerMonth: 10,
       aiAssistants: false,
       aiAssistantCallsPerDay: 0,
@@ -166,18 +185,20 @@ export const plans: Plan[] = [
       "1 website",
       "5 monitored pages",
       "Weekly scans",
+      seoEngineerLine("free"),
+      siteEngineerLine("free"),
       keywordAgentLine("free"),
       "AI Website Insights - 10 explanations a month",
       "30-day history",
       "Email alerts",
       "WordPress plugin",
       "Shareable client reports",
-      "Site audits - 150 pages per crawl",
     ],
   },
   {
     id: "starter",
     name: "Starter",
+    retired: true,
     priceMonthlyUsd: PLAN_PRICES_USD.starter,
     priceYearlyUsd: PLAN_YEARLY_PRICES_USD.starter,
     headline: "Every feature for one person's websites: 2 sites, checked daily.",
@@ -198,7 +219,7 @@ export const plans: Plan[] = [
       wpPluginHealth: true,
       wpUpdateWindows: false,
       siteAuditPages: PLAN_SITE_AUDIT_PAGES.starter,
-      siteAuditsPerDay: 3,
+      siteAuditsPerDay: SITE_AUDITS_PER_DAY.starter,
       aiExplanationsPerMonth: 30,
       aiAssistants: false,
       aiAssistantCallsPerDay: 0,
@@ -207,6 +228,8 @@ export const plans: Plan[] = [
       "2 websites",
       "10 monitored pages per website",
       "Daily scans",
+      seoEngineerLine("starter"),
+      siteEngineerLine("starter"),
       keywordAgentLine("starter"),
       "AI Website Insights - 30 explanations a month",
       "Manual scans - 5 a day",
@@ -214,7 +237,6 @@ export const plans: Plan[] = [
       "WordPress Safe Updates - a check after every update",
       "Conversion element monitoring",
       "90-day history",
-      "Site audits - 500 pages per crawl",
       "Email alerts",
     ],
   },
@@ -242,7 +264,7 @@ export const plans: Plan[] = [
       wpPluginHealth: true,
       wpUpdateWindows: false,
       siteAuditPages: PLAN_SITE_AUDIT_PAGES.pro,
-      siteAuditsPerDay: 10,
+      siteAuditsPerDay: SITE_AUDITS_PER_DAY.pro,
       aiExplanationsPerMonth: 100,
       aiAssistants: true,
       aiAssistantCallsPerDay: 300,
@@ -251,6 +273,8 @@ export const plans: Plan[] = [
       "8 websites",
       "15 monitored pages per website",
       "Daily scans",
+      seoEngineerLine("pro"),
+      siteEngineerLine("pro"),
       keywordAgentLine("pro"),
       "AI Website Insights - 100 explanations a month",
       "Manual scans - 20 a day",
@@ -258,7 +282,6 @@ export const plans: Plan[] = [
       "WordPress Safe Updates - a check after every update",
       "Conversion element monitoring",
       "1-year history",
-      "Site audits - 1,500 pages per crawl",
       "Up to 3 team members",
       "Ask ChatGPT and Claude about your sites",
       "Email alerts",
@@ -289,7 +312,7 @@ export const plans: Plan[] = [
       // The crawler stops at 10 minutes, which lands near 2,000 pages - the
       // worker caps audits there too. Never advertise more than it can crawl.
       siteAuditPages: PLAN_SITE_AUDIT_PAGES.agency,
-      siteAuditsPerDay: 25,
+      siteAuditsPerDay: SITE_AUDITS_PER_DAY.agency,
       aiExplanationsPerMonth: 500,
       aiAssistants: true,
       aiAssistantCallsPerDay: 1000,
@@ -298,6 +321,8 @@ export const plans: Plan[] = [
       "30 websites",
       "25 monitored pages per website",
       "Daily scans",
+      seoEngineerLine("agency"),
+      siteEngineerLine("agency"),
       keywordAgentLine("agency"),
       "AI Website Insights - 500 explanations a month",
       "Manual scans - 100 a day",
@@ -307,7 +332,6 @@ export const plans: Plan[] = [
       "WordPress Safe Updates - a check after every update",
       "Conversion element monitoring",
       "1-year history",
-      "Site audits - 2,000 pages per crawl",
       "Up to 15 team members",
       "Ask ChatGPT and Claude about your sites",
       "Email alerts",
@@ -315,13 +339,16 @@ export const plans: Plan[] = [
   },
 ];
 
+/** The plans on sale, cheapest first. Anything a customer sees reads this. */
+export const plans: Plan[] = allPlans.filter((p) => !p.retired);
+
 export const FREE_PLAN_ID: PlanId = "free";
 /** The plan a Free workspace is nudged towards first. */
 export const PAID_PLAN_ID: PlanId = "pro";
 export const AGENCY_PLAN_ID: PlanId = "agency";
 
 export function getPlan(id: PlanId): Plan {
-  const plan = plans.find((p) => p.id === id);
+  const plan = allPlans.find((p) => p.id === id);
   if (!plan) throw new Error(`Unknown plan: ${id}`);
   return plan;
 }
@@ -419,7 +446,7 @@ export function unlimitedAgencyPlan(): Plan {
       "WordPress Safe Updates - a check after every update",
       "Conversion element monitoring",
       "1-year history",
-      `Site audits - ${agency.limits.siteAuditPages.toLocaleString("en-US")} pages per crawl, unlimited a day`,
+      `SEO Engineer - site audits of ${agency.limits.siteAuditPages.toLocaleString("en-US")} pages, unlimited a day`,
       "Unlimited team members",
       "Ask ChatGPT and Claude about your sites",
       "Email alerts",
@@ -427,10 +454,10 @@ export function unlimitedAgencyPlan(): Plan {
   };
 }
 
-/** The next plan up, or null at the top. */
+/** The next plan up that is on sale, or null at the top. */
 export function nextPlanUp(id: PlanId): Plan | null {
-  const index = plans.findIndex((p) => p.id === id);
-  return index >= 0 ? (plans[index + 1] ?? null) : null;
+  const index = allPlans.findIndex((p) => p.id === id);
+  return index >= 0 ? (allPlans.slice(index + 1).find((p) => !p.retired) ?? null) : null;
 }
 
 /** Human display for a possibly-infinite limit. */
@@ -442,16 +469,14 @@ export function formatLimit(value: number): string {
  * One line per plan for "Who should choose MyKavo?" lists on comparison and
  * alternative pages. Built from the plans above so those pages - which AI
  * answer engines quote when comparing tools - can never show a stale price
- * or leave a plan out (they once omitted Starter entirely).
+ * or leave a plan out.
  */
 export function planSummaryLines(): string[] {
   const free = getPlan("free");
-  const starter = getPlan("starter");
   const pro = getPlan("pro");
   const agency = getPlan("agency");
   return [
     `Free plan: ${free.limits.websites} website, ${free.limits.pagesPerWebsite} monitored pages, weekly scans, ${free.limits.historyDays}-day history, no card`,
-    `Starter at $${starter.priceMonthlyUsd}/month: ${starter.limits.websites} websites, ${starter.limits.pagesPerWebsite} pages each, daily scans, ${starter.limits.historyDays}-day history`,
     `Pro at $${pro.priceMonthlyUsd}/month: ${pro.limits.websites} websites, ${pro.limits.pagesPerWebsite} pages each, daily scans, 1-year history, ${pro.limits.maxMembers} seats`,
     `Agency at $${agency.priceMonthlyUsd}/month: ${agency.limits.websites} websites, ${agency.limits.pagesPerWebsite} pages each, white-label client reports, ${agency.limits.maxMembers} seats`,
   ];

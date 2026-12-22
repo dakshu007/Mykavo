@@ -62,6 +62,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     [[mod, "K"], "New conversation"],
     [["/"], "Focus the message box"],
     [["/", "in the box"], "Open the playbooks"],
+    [["S"], "Open the SEO Engineer"],
     [["G"], "Open your Google keywords"],
     [["F"], "Open your fix board"],
     [["N"], "Day or night"],

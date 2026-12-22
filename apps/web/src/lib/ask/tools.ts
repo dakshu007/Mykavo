@@ -21,11 +21,12 @@ import {
   ROBOTS_TEST_AGENTS,
 } from "@/lib/tools/robots-txt";
 import { SAFE_FETCH_USER_MESSAGES } from "@/lib/tools/user-messages";
-import { AUDIT_CHECKS, SEVERITY_ORDER, auditImpactOf, type AuditIssueGroup } from "@mykavo/seo-audit";
 import { getWorkspacePlan } from "@/lib/billing/subscription";
 import { coverageOf, pageKey, visibleText, type PageText } from "@/lib/ask/keyword-board";
 import type { KeywordKind } from "@/lib/ask/ui-keywords";
 import { loadKeywordGroups, searchState } from "@/lib/ask/keyword-data";
+import { loadSeoPlan } from "@/lib/ask/seo-data";
+import { startSiteAudit } from "@/lib/site-audit-start";
 import { FREE_VISIBLE_OPPORTUNITIES } from "@/lib/keywords/striking";
 export { toolActivityLabel } from "@/lib/ask/tool-labels";
 
@@ -44,6 +45,8 @@ export const MAX_RESULT_CHARS = 14_000;
 
 export interface AskToolContext {
   workspaceId: string;
+  /** Who is asking; needed only by tools that start something. */
+  userId?: string;
 }
 
 export interface AskToolResult {
@@ -153,7 +156,7 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
   {
     name: "get_site_audit",
     description:
-      "Read the latest completed MyKavo Site Audit (a technical SEO crawl of the whole site) for one of the user's websites: health score, pages crawled, error, warning and notice counts, and every issue found, most important first, with what it means, what it can cost, how to fix it, how many pages it affects and example URLs (with the pages that link to them). Use it first whenever the user mentions their site audit or asks to fix audit issues.",
+      "Read the latest completed MyKavo Site Audit (a technical SEO crawl of the whole site) for one of the user's websites: health score, pages crawled, error, warning and notice counts, and every issue found as a plan, what to fix first at the top (ranked by severity, pages affected and Google traffic), what is new or gone since the audit before, with what it means, what it can cost, how to fix it, how many pages it affects and example URLs (with the pages that link to them). Use it first whenever the user mentions their site audit or asks to fix audit issues.",
     input_schema: {
       type: "object",
       properties: {
@@ -172,6 +175,19 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
       properties: {
         website: { type: "string", description: "A website id from list_my_websites, or the site's domain or name, e.g. example.com." },
         page: { type: "string", description: "A page of that site, to see every search it shows up for and compare them with what the page says." },
+      },
+      required: ["website"],
+    },
+    eager_input_streaming: true,
+  },
+  {
+    name: "start_site_audit",
+    description:
+      "Start a new MyKavo Site Audit (a technical SEO crawl of the whole site) for one of the user's websites. It uses one of the workspace's daily site audits and runs in the background for a minute or more, so its results are not available in this answer. Call it only when the user asks for a new or fresh full-site audit, or agrees to your offer of one, for example to check their fixes worked. To read the last audit use get_site_audit; for one page use audit_page.",
+    input_schema: {
+      type: "object",
+      properties: {
+        website: { type: "string", description: "A website id from list_my_websites, or the site's domain or name, e.g. example.com." },
       },
       required: ["website"],
     },
@@ -519,43 +535,24 @@ async function getSiteAudit(ctx: AskToolContext, ref: string): Promise<AskToolRe
   const found = await findWebsite(ctx, ref);
   if ("error" in found) return fail(found.error);
   const { site } = found;
-  // The same row the dashboard's audit report reads.
-  const audit = await prisma.siteAudit.findFirst({
-    where: { websiteId: site.id, status: "COMPLETED" },
-    orderBy: { completedAt: "desc" },
-    select: {
-      id: true,
-      completedAt: true,
-      healthScore: true,
-      pagesCrawled: true,
-      urlsDiscovered: true,
-      errorCount: true,
-      warningCount: true,
-      noticeCount: true,
-      pagesWithErrors: true,
-      stoppedReason: true,
-      issues: true,
-    },
-  });
-  if (!audit) {
+  const website = { id: site.id, name: site.name, url: site.url };
+  // The same audit and plan the SEO Engineer panel shows.
+  const loaded = await loadSeoPlan(site.id);
+  if (!loaded) {
     return ok({
-      website: { id: site.id, name: site.name, url: site.url },
+      website,
       audit: null,
-      note: "This website has no completed Site Audit yet. The user can run one in MyKavo under Site Audit; until then, audit key pages live with audit_page.",
+      note: "This website has no completed Site Audit yet. Offer to run one with start_site_audit; until then, audit key pages live with audit_page.",
     });
   }
-
-  const groups = (Array.isArray(audit.issues) ? audit.issues : []) as unknown as AuditIssueGroup[];
-  const issues = groups
-    .filter((g) => g && typeof g.checkId === "string" && AUDIT_CHECKS[g.checkId])
-    .map((g) => ({ group: g, def: AUDIT_CHECKS[g.checkId] }))
-    .sort((a, b) => SEVERITY_ORDER[b.def.severity] - SEVERITY_ORDER[a.def.severity] || (b.group.count ?? 0) - (a.group.count ?? 0));
+  const { audit, plan, scoreBefore, usesTraffic } = loaded;
 
   const build = (maxIssues: number, maxExamples: number) => ({
-    website: { id: site.id, name: site.name, url: site.url },
+    website,
     audit: {
       completedAt: audit.completedAt,
       healthScore: audit.healthScore,
+      previousHealthScore: scoreBefore ?? undefined,
       pagesCrawled: audit.pagesCrawled,
       urlsDiscovered: audit.urlsDiscovered,
       errors: audit.errorCount,
@@ -570,21 +567,27 @@ async function getSiteAudit(ctx: AskToolContext, ref: string): Promise<AskToolRe
         : audit.stoppedReason === "page-limit"
           ? "The crawl stopped at the plan's page limit, so more pages exist than were checked."
           : undefined,
-    issues: issues.slice(0, maxIssues).map(({ group, def }) => ({
-      severity: def.severity,
-      category: def.category,
-      issue: def.title,
-      pages: group.count ?? 0,
-      means: def.explain,
-      costs: auditImpactOf(group.checkId).costs || undefined,
-      fix: def.fix,
-      examples: (Array.isArray(group.urls) ? group.urls : []).slice(0, maxExamples).map((u) => ({
-        url: String(u.url).slice(0, 300),
-        detail: u.detail ? String(u.detail).slice(0, 200) : undefined,
-        foundOn: Array.isArray(u.foundOn) ? u.foundOn.slice(0, 3).map((f) => String(f).slice(0, 300)) : undefined,
+    order: usesTraffic
+      ? "Fix first at the top: ranked by severity, pages affected and the Google traffic of those pages (last 28 days)."
+      : "Fix first at the top: ranked by severity and pages affected. Search Console is not connected, so traffic is unknown.",
+    goneSinceLastAudit: plan.fixed.slice(0, 10).map((f) => f.title),
+    issues: plan.fixes.slice(0, maxIssues).map((f) => ({
+      severity: f.severity,
+      category: f.category,
+      issue: f.title,
+      pages: f.pages,
+      sinceLastAudit: f.since && f.since !== "same" ? f.since : undefined,
+      ...(f.impressions > 0 ? { googleClicks: f.clicks, googleImpressions: f.impressions } : {}),
+      means: f.means,
+      costs: f.costs || undefined,
+      fix: f.fix,
+      examples: f.examples.slice(0, maxExamples).map((e) => ({
+        url: e.url.slice(0, 300),
+        detail: e.detail?.slice(0, 200),
+        foundOn: e.foundOn?.map((u) => u.slice(0, 300)),
       })),
     })),
-    moreIssues: Math.max(0, issues.length - maxIssues),
+    moreIssues: Math.max(0, plan.fixes.length - maxIssues),
   });
 
   // Fit the size cap by sending fewer examples, then fewer (least important)
@@ -598,6 +601,22 @@ async function getSiteAudit(ctx: AskToolContext, ref: string): Promise<AskToolRe
     value = build(maxIssues, maxExamples);
   }
   return ok(value);
+}
+
+/** Starts the crawl the SEO Engineer panel starts, against the same daily allowance. */
+async function startAudit(ctx: AskToolContext, ref: string): Promise<AskToolResult> {
+  const found = await findWebsite(ctx, ref);
+  if ("error" in found) return fail(found.error);
+  const member = ctx.userId
+    ? await prisma.workspaceMember.findFirst({ where: { workspaceId: ctx.workspaceId, userId: ctx.userId }, select: { role: true } })
+    : null;
+  if (!member || member.role === "VIEWER") return fail("This person has read-only access to the workspace, so they can't start an audit. A teammate can.");
+  const started = await startSiteAudit({ workspaceId: ctx.workspaceId, websiteId: found.site.id });
+  const website = { id: found.site.id, url: found.site.url };
+  const watch = "The user can watch it under SEO Engineer in the sidebar. It usually takes one to three minutes, longer for big sites. Do not wait for it or guess its results: tell them to come back to you when it is done.";
+  if (started.ok) return ok({ website, started: true, note: watch });
+  if (started.code === "running") return ok({ website, started: false, alreadyRunning: true, note: watch });
+  return fail(started.error);
 }
 
 /** Searches listed per group, and per page. */
@@ -751,6 +770,10 @@ export async function runAskTool(name: string, input: unknown, ctx: AskToolConte
       case "get_site_audit": {
         const p = auditInput.safeParse(input);
         return p.success ? await getSiteAudit(ctx, p.data.website) : fail("Invalid input: website (an id or domain) is required.");
+      }
+      case "start_site_audit": {
+        const p = auditInput.safeParse(input);
+        return p.success ? await startAudit(ctx, p.data.website) : fail("Invalid input: website (an id or domain) is required.");
       }
       case "get_keywords": {
         const p = keywordInput.safeParse(input);

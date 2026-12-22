@@ -128,8 +128,8 @@ const JS_REPLACEMENTS = [
 			'<p>' + esc( __( 'Every time your live theme is published or edited, MyKavo checks your store against the approved baseline and tells you whether anything broke - and which change did it. Edits are checked at most every 15 minutes while you work in the theme editor.', 'mykavo' ) ) + '</p>'`,
   ],
   [
-    `__( 'Updates are listed here on every plan, and any plugin from WordPress.org can be rolled back in one click. Checking the site automatically after each update comes with paid plans, from Starter.', 'mykavo' )`,
-    `__( 'Theme changes are listed here on every plan. Checking the store automatically after each one comes with paid plans, from Starter.', 'mykavo' )`,
+    `__( 'Updates are listed here on every plan, and any plugin from WordPress.org can be rolled back in one click. Checking the site automatically after each update comes with the Pro and Agency plans.', 'mykavo' )`,
+    `__( 'Theme changes are listed here on every plan. Checking the store automatically after each one comes with the Pro and Agency plans.', 'mykavo' )`,
   ],
   [
     `esc( __( 'No updates yet', 'mykavo' ) ) + '</strong><span>' +

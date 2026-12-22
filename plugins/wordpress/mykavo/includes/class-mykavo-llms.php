@@ -10,8 +10,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Serves /llms.txt (the proposed llmstxt.org format): the site's name and
  * description, then its important pages as a Markdown list. Built from this
- * site's own content and the pages monitored in MyKavo. On paid plans, from
- * Starter, each page also gets a one-line summary written by MyKavo.
+ * site's own content and the pages monitored in MyKavo. On paid
+ * plans, each page also gets a one-line summary written by MyKavo.
  *
  * Switched on and off on the AI crawlers screen (off by default). The text
  * is built ahead of time and kept in one option, so serving it is a single

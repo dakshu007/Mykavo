@@ -100,4 +100,13 @@ describe("runSiteAudit egress", () => {
     expect(fetchErrors?.urls[0]?.url).toBe(`${ORIGIN}/`);
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  it("reports how far it has got while it crawls", async () => {
+    site.pages.set(`${ORIGIN}/`, { status: 200, body: '<html><head><title>Home</title></head><body><a href="/about">About</a></body></html>' });
+    site.pages.set(`${ORIGIN}/about`, { status: 200, body: "<html><head><title>About</title></head><body></body></html>" });
+    const seen: { pagesCrawled: number; urlsDiscovered: number }[] = [];
+    await runSiteAudit(`${ORIGIN}/`, { ...DEFAULT_LIMITS, maxPages: 5, concurrency: 1 }, (p) => seen.push(p));
+    expect(seen[0]).toEqual({ pagesCrawled: 0, urlsDiscovered: expect.any(Number) });
+    expect(seen.at(-1)).toEqual({ pagesCrawled: 1, urlsDiscovered: 2 });
+  });
 });

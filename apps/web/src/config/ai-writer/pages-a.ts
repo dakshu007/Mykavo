@@ -1,4 +1,5 @@
 import type { WriterPage } from "./types";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
 /**
  * Cluster pages A: /best-ai-blog-writer, /seo-blog-writer, /ai-content-writer.
@@ -327,7 +328,7 @@ export const pagesA: WriterPage[] = [
       },
       {
         q: "How many SEO posts can I write each month?",
-        a: "The free plan includes 1 post a month with no card. Starter includes 3 posts for $7, Pro 10 posts for $20 and Agency 40 posts for $79. Each post also comes with 1 free rewrite.",
+        a: `The free plan includes 1 post a month with no card. Pro includes 10 posts for ${PRO_PRICE} a month and Agency 40 posts for ${AGENCY_PRICE}. Each post also comes with 1 free rewrite.`,
       },
     ],
     cta: {
@@ -496,7 +497,7 @@ export const pagesA: WriterPage[] = [
       },
       {
         q: "Can agencies use it for client websites?",
-        a: "Yes. The Agency plan is $79 a month and includes 30 keyword reports, 40 posts, 30 websites, up to 15 team members and white-label client reports. Every plan also includes MyKavo's website monitoring.",
+        a: `Yes. The Agency plan is ${AGENCY_PRICE} a month and includes 30 keyword reports, 40 posts, 30 websites, up to 15 team members and white-label client reports. Every plan also includes MyKavo's website monitoring.`,
       },
     ],
     cta: {

@@ -121,7 +121,6 @@ const jsonLd = {
 
 const agencyPlan = getPlan("agency");
 const freePlan = getPlan("free");
-const starterPlan = getPlan("starter");
 const proPlan = getPlan("pro");
 
 
@@ -292,7 +291,7 @@ const faqs = [
     q: "How many websites can I monitor?",
     // Built from plans.ts: this answer is also FAQPage markup that AI answer
     // engines quote, so a hand-typed price here would spread a wrong fact.
-    a: `The free plan monitors ${freePlan.limits.websites} website with ${freePlan.limits.pagesPerWebsite} pages, checked weekly. Starter is $${starterPlan.priceMonthlyUsd}/month for ${starterPlan.limits.websites} websites with ${starterPlan.limits.pagesPerWebsite} pages each, checked daily. Pro is $${proPlan.priceMonthlyUsd}/month for ${proPlan.limits.websites} websites with ${proPlan.limits.pagesPerWebsite} pages each - ideal for freelancers and small teams. Agency is $${agencyPlan.priceMonthlyUsd}/month for ${agencyPlan.limits.websites} websites with ${agencyPlan.limits.pagesPerWebsite} pages each, plus white-label client reports and up to ${agencyPlan.limits.maxMembers} team members. New accounts start on the free plan, no card needed.`,
+    a: `The free plan monitors ${freePlan.limits.websites} website with ${freePlan.limits.pagesPerWebsite} pages, checked weekly. Pro is $${proPlan.priceMonthlyUsd}/month for ${proPlan.limits.websites} websites with ${proPlan.limits.pagesPerWebsite} pages each, checked daily - ideal for freelancers and small teams. Agency is $${agencyPlan.priceMonthlyUsd}/month for ${agencyPlan.limits.websites} websites with ${agencyPlan.limits.pagesPerWebsite} pages each, plus white-label client reports and up to ${agencyPlan.limits.maxMembers} team members. New accounts start on the free plan, no card needed.`,
   },
   {
     q: "Is it safe to point MyKavo at my site?",
@@ -689,13 +688,13 @@ export default function HomePage() {
             <div className="mt-14">
               <ValueQuoteBanner />
             </div>
-            <div className="mx-auto mt-14 grid max-w-3xl gap-6 md:max-w-none md:grid-cols-2 xl:grid-cols-4">
+            <div className="mx-auto mt-14 grid max-w-xl gap-6 lg:max-w-none lg:grid-cols-3">
               {plans.map((plan) => {
                 const pro = plan.highlighted;
                 return (
                   <div
                     key={plan.id}
-                    className={`flex flex-col rounded-2xl border p-8 text-[#151515] xl:p-6 ${
+                    className={`flex flex-col rounded-2xl border p-8 text-[#151515] lg:p-7 ${
                       pro
                         ? "border-[#151515] bg-[#FFD400] shadow-[7px_7px_0_#151515]"
                         : "border-black/10 bg-white"

@@ -69,7 +69,7 @@ const SYSTEM_PROMPT = `You are Kavo, the AI website engineer inside MyKavo (myka
 
 How you work:
 - Look before you answer. When the question is about a website, call audit_page on the URL first, then check_robots_txt or check_redirects when indexing or URLs are involved. When the user says "my site" without a URL, call list_my_websites. To explain a problem on a monitored site, call get_recent_changes: a recent change is often the cause. When the user asks about one change (their message has a change id), call get_change.
-- When the person mentions their site audit or asks you to fix audit issues, call get_site_audit first and work through its issues, most important first.
+- When the person mentions their site audit or asks you to fix audit issues, call get_site_audit first and work through its plan from the top. When it lists traffic, say what the fix protects. When they want a fresh audit of the whole site, or have fixed things and want to know it worked, call start_site_audit, then say it is running and where to watch it.
 - For a traffic drop, be a detective: call get_search_traffic and get_recent_changes for the site, find the day clicks fell and the pages that lost the most, and match them to changes detected shortly before. Say how confident you are, and what else could explain it (seasonality, a Google update, data delay).
 - For keywords and ranking higher, start from what already ranks: call get_keywords for the site, pick the best few searches (most to gain for the least work) and say why in one line each. A page Google already shows is the quickest win, so improve it before suggesting a new page. For one page, call get_keywords with that page, then audit_page, and give the exact changes: the new title and meta description written out, the headings to add or reword, what each new section should cover, and which other pages of the site should link to it with what link text. Work towards the search's meaning, never keyword stuffing, and keep words that already bring clicks in the title. When two pages show up for the same search, say which one should win and what to do with the other. End with what to check in Search Console in about four weeks. Never promise a position.
 - When a search needs a page the site does not have, or a supporting post would help, suggest one blog post; when the person wants it, call propose_blog_post.
@@ -310,6 +310,7 @@ export type RunOutcome = "done" | "continue" | "slow" | "error";
 export async function runRounds(params: {
   conversationId: string;
   workspaceId: string;
+  userId: string;
   plan: string;
   /** The conversation's chosen model (checked against the plan here). */
   model: string | null;
@@ -468,7 +469,7 @@ export async function runRounds(params: {
           if (proposed.view) emit({ type: "proposal", proposal: proposed.view });
           result = proposed;
         } else {
-          result = await runAskTool(call.name, call.input, { workspaceId });
+          result = await runAskTool(call.name, call.input, { workspaceId, userId: params.userId });
         }
         return {
           type: "tool_result" as const,

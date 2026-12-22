@@ -1,4 +1,5 @@
 import type { WriterPage } from "./types";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
 /**
  * Cluster pages B: /ai-article-writer, /free-ai-blog-writer, /blog-post-generator.
@@ -187,7 +188,7 @@ export const pagesB: WriterPage[] = [
       cta: "Start free, no card",
     },
     capsule:
-      "MyKavo is a free AI blog writer with a plan that stays free: one keyword report and one complete SEO post every month, no card required, no expiry. The post includes a title, slug, meta description, article, FAQ, JSON-LD and review notes. The free plan also monitors one website for changes. Paid plans start at $7 a month.",
+      `MyKavo is a free AI blog writer with a plan that stays free: one keyword report and one complete SEO post every month, no card required, no expiry. The post includes a title, slug, meta description, article, FAQ, JSON-LD and review notes. The free plan also monitors one website for changes. Paid plans start at ${PRO_PRICE} a month.`,
     widget: {
       kind: "anatomy",
       title: "See what your free post includes",
@@ -214,16 +215,15 @@ export const pagesB: WriterPage[] = [
       {
         id: "free-vs-paid",
         eyebrow: "Free vs paid",
-        title: "When you need more, the steps are small and the prices are public.",
+        title: "When you need more, the prices are public.",
         body: [
           "The free plan is meant to be useful on its own, not a demo that pushes you to upgrade. If one post a month is enough for your site, stay on it. If you want to publish more often, paid plans add posts and reports, and show every keyword in each report instead of the top 10. Agency also covers up to 30 websites and adds white-label client reports.",
           "All paid plans bill monthly and you can cancel anytime. Allowances refill on your billing date. Every plan, free or paid, includes the same writer and the same post format.",
         ],
         bullets: [
           "Free, $0: 1 keyword report and 1 post a month",
-          "Starter, $7 a month: 2 keyword reports and 3 posts",
-          "Pro, $20 a month: 8 keyword reports and 10 posts, up to 3 team members",
-          "Agency, $79 a month: 30 keyword reports and 40 posts, 30 websites, up to 15 team members",
+          `Pro, ${PRO_PRICE} a month: 8 keyword reports and 10 posts, up to 3 team members`,
+          `Agency, ${AGENCY_PRICE} a month: 30 keyword reports and 40 posts, 30 websites, up to 15 team members`,
         ],
         links: [{ label: "Compare all plans", href: "/pricing" }],
       },
@@ -302,7 +302,7 @@ export const pagesB: WriterPage[] = [
       },
       {
         q: "How much do the paid plans cost?",
-        a: "Starter is $7 a month for 2 keyword reports and 3 posts. Pro is $20 a month for 8 reports and 10 posts. Agency is $79 a month for 30 reports and 40 posts. All bill monthly and you can cancel anytime.",
+        a: `Pro is ${PRO_PRICE} a month for 8 keyword reports and 10 posts. Agency is ${AGENCY_PRICE} a month for 30 reports and 40 posts. You can cancel either one anytime.`,
       },
       {
         q: "Can I use the free plan with WordPress?",
@@ -456,7 +456,7 @@ export const pagesB: WriterPage[] = [
       },
       {
         q: "How many posts can I generate?",
-        a: "The free plan includes one post a month. Starter includes 3, Pro 10 and Agency 40, and allowances refill every month. Each post also comes with one free rewrite.",
+        a: "The free plan includes one post a month. Pro includes 10 and Agency 40, and allowances refill every month. Each post also comes with one free rewrite.",
       },
       {
         q: "Does MyKavo show search volume for keywords?",

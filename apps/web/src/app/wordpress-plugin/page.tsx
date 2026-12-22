@@ -42,6 +42,7 @@ import {
   jsonLdScript,
   organizationNode,
 } from "@/lib/seo/structured-data";
+import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
 export const metadata: Metadata = withSocial({
   title: "WordPress Plugin - Check Your Site After Every Update",
@@ -109,7 +110,7 @@ const features: Array<{
   {
     icon: RefreshCw,
     title: "Scan on demand",
-    desc: "Run a scan from wp-admin and watch the progress live. Manual scans come with every paid plan, from Starter.",
+    desc: "Run a scan from wp-admin and watch the progress live. Manual scans come with the Pro and Agency plans.",
   },
   {
     icon: Gauge,
@@ -176,7 +177,7 @@ const faqs = [
   },
   {
     q: "Is the plugin free?",
-    a: `Yes. The plugin is free on every plan, and MyKavo has a free plan: one website, five monitored pages and weekly scans, with no card required. Safe Updates - the automatic check after every update - and on-demand scans are part of every paid plan: Starter ($7/month), Pro ($20/month) and Agency ($79/month). On Free, every update is still listed so you know what changed and when.`,
+    a: `Yes. The plugin is free on every plan, and MyKavo has a free plan: one website, five monitored pages and weekly scans, with no card required. Safe Updates - the automatic check after every update - and on-demand scans are part of both paid plans: Pro (${PRO_PRICE}/month) and Agency (${AGENCY_PRICE}/month). On Free, every update is still listed so you know what changed and when.`,
   },
   {
     q: "How does it know which update broke something?",
@@ -406,7 +407,7 @@ export default function WordPressPluginPage() {
         <AnswerCapsule
           className="mx-auto max-w-4xl px-5 pb-16 lg:px-8"
           question="What is the MyKavo WordPress plugin?"
-          answer="MyKavo for WordPress is a free plugin, listed on WordPress.org, that connects your site to MyKavo website monitoring. It records every plugin, theme and core update, and with Safe Updates (paid plans, from Starter) checks your key pages against their approved baseline right after each one - so wp-admin shows what changed and which update caused it."
+          answer="MyKavo for WordPress is a free plugin, listed on WordPress.org, that connects your site to MyKavo website monitoring. It records every plugin, theme and core update, and with Safe Updates (Pro and Agency plans) checks your key pages against their approved baseline right after each one - so wp-admin shows what changed and which update caused it."
           facts={[
             { label: "Price", value: "Free plugin, and a free MyKavo plan" },
             { label: "Front-end cost", value: "None - no scripts, styles or queries on your pages" },
@@ -456,7 +457,7 @@ export default function WordPressPluginPage() {
                 ))}
               </ul>
               <p className="mt-7 text-sm text-[#6B6B60]">
-                Automatic checks come with every paid plan, from Starter. On Free, every update is still listed.
+                Automatic checks come with the Pro and Agency plans. On Free, every update is still listed.
               </p>
             </div>
             <div className="min-w-0 overflow-hidden rounded-[18px] border-2 border-[#151515] bg-[#FBFAF6] shadow-[10px_10px_0_#FFD400]">
@@ -682,7 +683,7 @@ export default function WordPressPluginPage() {
             <h2 className={`${fontDisplay} text-center text-4xl leading-[1.06] text-[#151515] sm:text-5xl`}>
               The plugin is free. <span className="text-[#6B6B60]">So is MyKavo, to start.</span>
             </h2>
-            <div className="mx-auto mt-14 grid max-w-5xl gap-6 md:grid-cols-2 xl:max-w-7xl xl:grid-cols-4">
+            <div className="mx-auto mt-14 grid max-w-xl gap-6 lg:max-w-none lg:grid-cols-3">
               {plans.map((plan) => {
                 const pro = plan.highlighted;
                 const rows: Array<[string, boolean | string]> = [

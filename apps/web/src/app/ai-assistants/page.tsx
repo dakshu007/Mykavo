@@ -22,7 +22,7 @@ const agencyCap = getPlan("agency").limits.aiAssistantCallsPerDay.toLocaleString
 const faqs = [
   {
     q: "Which plans include the ChatGPT and Claude connector?",
-    a: `Pro and Agency. Pro includes ${proCap} assistant lookups a day per workspace and Agency ${agencyCap}. On Free and Starter the assistant explains that the connector needs Pro.`,
+    a: `Pro and Agency. Pro includes ${proCap} assistant lookups a day per workspace and Agency ${agencyCap}. On Free the assistant explains that the connector needs Pro.`,
   },
   {
     q: "Can the assistant change anything in my MyKavo account?",
@@ -155,8 +155,8 @@ export default function AiAssistantsPage() {
       <h2>Troubleshooting</h2>
       <ul>
         <li>
-          <strong>&quot;Part of the Pro and Agency plans&quot;</strong>: the workspace you approved is on Free or
-          Starter. Upgrade it, or reconnect and choose a Pro or Agency workspace.
+          <strong>&quot;Part of the Pro and Agency plans&quot;</strong>: the workspace you approved is on Free.
+          Upgrade it, or reconnect and choose a Pro or Agency workspace.
         </li>
         <li>
           <strong>Sign-in loops or the app says it isn&apos;t registered</strong>: remove MyKavo from the assistant and

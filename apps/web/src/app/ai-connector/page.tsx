@@ -112,7 +112,7 @@ const faqs = [
   },
   {
     q: "Which MyKavo plans include the connector?",
-    a: `Pro and Agency. Pro includes ${PRO_CAP} assistant lookups a day per workspace and Agency ${AGENCY_CAP}. On Free and Starter the assistant explains that the connector needs Pro.`,
+    a: `Pro and Agency. Pro includes ${PRO_CAP} assistant lookups a day per workspace and Agency ${AGENCY_CAP}. On Free the assistant explains that the connector needs Pro.`,
   },
   {
     q: "Can Claude or ChatGPT change anything in my MyKavo account?",

@@ -10,6 +10,7 @@ import { AskBox } from "@/components/landing/kavo/ask-box";
 import { FixStory } from "@/components/landing/kavo/fix-story";
 import { SparkField } from "@/components/landing/kavo/spark-field";
 import { ToolDial } from "@/components/landing/kavo/tool-dial";
+import { SeoPlanExample } from "@/components/landing/kavo/seo-plan-example";
 import { XrayLens } from "@/components/landing/kavo/xray-lens";
 import { TrackedLink } from "@/components/landing/tracked-link";
 import { fontDisplay, fontSans } from "@/components/landing/style";
@@ -105,7 +106,6 @@ const SAFETY: { title: string; desc: string }[] = [
 /** Plans, models and question allowances, read from the same config the product enforces. */
 const PLAN_ROWS: { id: PlanId; models: string; extra: string }[] = [
   { id: "free", models: "Haiku 5.5", extra: "A free first audit with follow-up questions. Reads your connected services; fixes come as exact steps and code." },
-  { id: "starter", models: "Haiku 5.5 and Sonnet 5.5", extra: "A daily allowance for every site you run. Reads your connected services; fixes come as exact steps and code." },
   { id: "pro", models: "Haiku 5.5, Sonnet 5.5 and Opus 5.5", extra: "Fixes as pull and merge requests, approved hosting actions, watched deploys and rollback." },
   { id: "agency", models: "Haiku 5.5, Sonnet 5.5 and Opus 5.5", extra: "Everything in Pro, with the largest daily allowance for client sites." },
 ];
@@ -119,6 +119,10 @@ const FAQS = [
   {
     q: "What is Ask Kavo?",
     a: "Ask Kavo is the AI website engineer inside MyKavo. It audits pages live, reads your MyKavo Site Audit, detected changes and Search Console traffic, connects to your code, hosting and site builder, and proposes fixes. On Pro and Agency it opens them as pull requests that ship only after you approve them and the checks pass.",
+  },
+  {
+    q: "What does the SEO Engineer do?",
+    a: `It crawls your site with ${AUDIT_CHECK_COUNT} checks, gives it a health score and puts every issue in one list, ordered by how serious it is, how many pages it affects and, with Search Console connected, the Google clicks those pages get. Open an issue to see the pages and the fix, hand it to Kavo, then run the audit again to see what is gone. It is on every plan: Free covers ${getPlan("free").limits.siteAuditPages} pages per audit, Pro ${getPlan("pro").limits.siteAuditPages.toLocaleString("en-US")} and Agency ${getPlan("agency").limits.siteAuditPages.toLocaleString("en-US")}.`,
   },
   {
     q: "Can Kavo break my website?",
@@ -138,7 +142,7 @@ const FAQS = [
   },
   {
     q: "Which plan do I need?",
-    a: `Free includes Haiku 5.5 and a free first audit with follow-up questions (${quotaLine("free")}). Starter adds Sonnet 5.5 (${quotaLine("starter")}). Pro (${quotaLine("pro")}) and Agency (${quotaLine("agency")}) add Opus 5.5 and fixes as pull requests with watched deploys and rollback.`,
+    a: `Free includes Haiku 5.5 and a free first audit with follow-up questions (${quotaLine("free")}). Pro (${quotaLine("pro")}) and Agency (${quotaLine("agency")}) add Sonnet 5.5, Opus 5.5 and fixes as pull requests with watched deploys and rollback.`,
   },
   {
     q: "Is Ask Kavo finished?",
@@ -151,7 +155,7 @@ const FAQS = [
 ];
 
 function offers() {
-  return (["free", "starter", "pro", "agency"] as const).map((id) => {
+  return (["free", "pro", "agency"] as const).map((id) => {
     const plan = getPlan(id);
     return {
       "@type": "Offer",
@@ -178,6 +182,7 @@ const appJsonLd = {
       url: `${site.url}${PATH}`,
       description: metadata.description,
       featureList: [
+        "SEO Engineer: a whole-site audit as a ranked fix list, with what changed since the last one",
         "Reads the MyKavo Site Audit and works through issues most important first",
         "Live page audits: SEO tags, indexing, robots.txt, redirects, tracking, scripts and links",
         "Search Console traffic drop analysis against detected changes",
@@ -299,6 +304,17 @@ export default function AskKavoLandingPage() {
           </div>
         </section>
 
+        {/* The SEO Engineer */}
+        <section id="seo-engineer" className={`${wrap} scroll-mt-24 pt-24 lg:pt-36`}>
+          <Heading
+            title="An SEO engineer with a plan."
+            body={`One click audits the whole site with ${AUDIT_CHECK_COUNT} checks. You get one list in the order to fix it, led by the pages people find on Google when Search Console is connected. Hand any line to Kavo, then check again and see what is gone.`}
+          />
+          <div className="mt-14 lg:mt-20">
+            <SeoPlanExample />
+          </div>
+        </section>
+
         {/* Connections */}
         <section className={`${wrap} py-24 lg:py-36`}>
           <Heading
@@ -350,7 +366,7 @@ export default function AskKavoLandingPage() {
             title="Start free. Go deeper when you need it."
             body={`Every plan gets Ask Kavo. Models: ${ASK_MODELS.map((m) => `${m.name} (${m.blurb.toLowerCase()})`).join(", ")}.`}
           />
-          <ul className="mt-12 grid gap-px overflow-hidden rounded-[28px] border-2 border-[#151515] bg-[#151515]/15 sm:grid-cols-2 lg:grid-cols-4">
+          <ul className="mt-12 grid gap-px overflow-hidden rounded-[28px] border-2 border-[#151515] bg-[#151515]/15 md:grid-cols-3">
             {PLAN_ROWS.map((row) => {
               const plan = getPlan(row.id);
               return (
