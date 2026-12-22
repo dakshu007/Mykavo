@@ -6,7 +6,7 @@
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { PrismaClient } from "@prisma/client";
-import { applyChangeAction, updateBaselineFromSnapshot } from "./changes";
+import { applyChangeAction, keepAlertingAbout, updateBaselineFromSnapshot, updateBaselinesForChange } from "./changes";
 
 const prisma = new PrismaClient();
 const RUN = `test-changes-${process.pid}-${Math.floor(process.hrtime()[1])}`;
@@ -153,5 +153,66 @@ describe("updateBaselineFromSnapshot", () => {
       where: { monitoredPageId: pageId, status: "ACTIVE" },
     });
     expect(active).toBe(1);
+  });
+});
+
+describe("updateBaselinesForChange", () => {
+  async function secondPage() {
+    const page = await prisma.monitoredPage.create({
+      data: { websiteId, url: "https://changes.test/two", normalizedUrl: "https://changes.test/two" },
+    });
+    const scan = await prisma.scan.create({ data: { websiteId, status: "COMPLETED", triggerType: "SCHEDULED" } });
+    const snap = await prisma.pageSnapshot.create({
+      data: { scanId: scan.id, monitoredPageId: page.id, websiteId, url: page.url, httpStatus: 200 },
+    });
+    return { page: page.id, snap: snap.id };
+  }
+
+  it("moves every page of a change on several pages, and approves the change itself", async () => {
+    const one = await newSnapshot();
+    const two = await secondPage();
+    const other = await newChange(one);
+    const grouped = await prisma.changeEvent.update({ where: { id: (await newChange(one)).id }, data: { monitoredPageId: null } });
+
+    const result = await updateBaselinesForChange(prisma, {
+      changeId: grouped.id,
+      websiteId,
+      approvedByUserId: RUN,
+      targets: [
+        { monitoredPageId: pageId, pageSnapshotId: one },
+        { monitoredPageId: two.page, pageSnapshotId: two.snap },
+      ],
+    });
+
+    expect(result).toEqual({ baselineVersion: 1, approvedChanges: 2, pagesBaselined: 2 });
+    for (const id of [other.id, grouped.id]) {
+      expect((await prisma.changeEvent.findUnique({ where: { id } }))!.status).toBe("APPROVED");
+    }
+  });
+
+  it("refuses failed snapshots and snapshots of another page", async () => {
+    const snap = await newSnapshot();
+    const two = await secondPage();
+    const change = await newChange(snap);
+    await prisma.pageSnapshot.update({ where: { id: snap }, data: { errorCode: "NAVIGATION_TIMEOUT" } });
+    const run = (targets: { monitoredPageId: string; pageSnapshotId: string }[]) =>
+      updateBaselinesForChange(prisma, { changeId: change.id, websiteId, approvedByUserId: RUN, targets });
+
+    expect(await run([{ monitoredPageId: pageId, pageSnapshotId: snap }])).toBeNull();
+    expect(await run([{ monitoredPageId: pageId, pageSnapshotId: two.snap }])).toBeNull();
+    expect((await prisma.changeEvent.findUnique({ where: { id: change.id } }))!.status).toBe("NEW");
+  });
+});
+
+describe("keepAlertingAbout", () => {
+  it("gives the change its real severity back and remembers to keep alerting", async () => {
+    const change = await newChange(await newSnapshot());
+    const quiet = await prisma.changeEvent.update({
+      where: { id: change.id },
+      data: { severity: "LOW", metadata: { learned: { reason: "approved", times: 3, from: "HIGH" }, service: "Hotjar" } },
+    });
+    const loud = await keepAlertingAbout(prisma, quiet, "HIGH");
+    expect(loud.severity).toBe("HIGH");
+    expect(loud.metadata).toEqual({ service: "Hotjar", keepAlerting: true });
   });
 });

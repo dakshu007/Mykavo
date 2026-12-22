@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
-import { prisma, updateBaselineFromSnapshot } from "@mykavo/database";
+import { prisma, updateBaselinesForChange } from "@mykavo/database";
 import { getApiContext, requireRole } from "@/lib/api-auth";
+import { baselineTargets } from "@/lib/change-pages";
 import { logger } from "@/lib/logger";
 import { trackChangeDecision } from "@/lib/change-tracking";
 
@@ -24,30 +25,31 @@ export async function POST(_request: Request, { params }: Params) {
       websiteId: true,
       monitoredPageId: true,
       currentSnapshotId: true,
-      currentSnapshot: { select: { errorCode: true } },
+      metadata: true,
     },
   });
   if (!change) return NextResponse.json({ error: "Not found" }, { status: 404 });
   // Site-wide changes (robots.txt / sitemap) have no page or baseline to update.
-  if (!change.monitoredPageId) {
+  const targets = baselineTargets(change);
+  if (!change.monitoredPageId && targets.length === 0) {
     return NextResponse.json(
       { error: "Site-wide changes have no page baseline to update. Mark it reviewed instead." },
       { status: 400 },
     );
   }
-  if (!change.currentSnapshotId || change.currentSnapshot?.errorCode) {
+
+  const result = await updateBaselinesForChange(prisma, {
+    websiteId: change.websiteId,
+    changeId: id,
+    targets,
+    approvedByUserId: ctx.userId,
+  });
+  if (!result) {
     return NextResponse.json(
       { error: "This change has no successful snapshot to use as a baseline." },
       { status: 400 },
     );
   }
-
-  const result = await updateBaselineFromSnapshot(prisma, {
-    websiteId: change.websiteId,
-    monitoredPageId: change.monitoredPageId,
-    pageSnapshotId: change.currentSnapshotId,
-    approvedByUserId: ctx.userId,
-  });
 
   logger.info("baseline updated from change", {
     workspaceId: ctx.workspace.id,

@@ -83,6 +83,14 @@ describe("SEO rules (spec §19)", () => {
     expect(c.changeType).toBe("robots_noindex");
     expect(c.notify).toBe(true);
   });
+  it("robots meta that only spells out the default is not a change", () => {
+    const same = (previous: string | null, current: string | null) => score({ kind: "robots", previous, current });
+    expect(same("index, follow", "index, follow, max-snippet:-1, max-image-preview:large")).toBeNull();
+    expect(same(null, "all")).toBeNull();
+    expect(same("noindex,follow", "follow, NOINDEX")).toBeNull();
+    expect(same("index, follow", "index, nofollow")!.severity).not.toBe("CRITICAL");
+    expect(same("index", "none")!.severity).toBe("CRITICAL");
+  });
   it("noindex → index is not critical", () => {
     expect(
       score({ kind: "robots", previous: "noindex", current: "index, follow" })!.severity,
@@ -102,6 +110,12 @@ describe("script rules (spec §21)", () => {
     const c = score({ kind: "script_removed", domain: "google-analytics.com", service: "Google Analytics" })!;
     expect(c.severity).toBe("HIGH");
     expect(c.title).toMatch(/Google Analytics/);
+  });
+  it("losing a known service that measures and sells nothing is LOW", () => {
+    const c = score({ kind: "script_removed", domain: "www.youtube.com", service: "YouTube", vital: false })!;
+    expect(c.severity).toBe("LOW");
+    expect(c.notify).toBe(false);
+    expect(c.description).not.toMatch(/analytics/);
   });
   it("unknown script removal is LOW", () => {
     expect(
@@ -148,14 +162,30 @@ describe("links rules (spec §20)", () => {
       score({ kind: "internal_links_removed", count: 20, total: 50 })!.severity,
     ).toBe("HIGH");
   });
-  it("removing >30% is HIGH", () => {
-    expect(score({ kind: "internal_links_removed", count: 4, total: 10 })!.severity).toBe("HIGH");
+  it("losing 10 or more links and over 30% of them is HIGH, 5 or more is MEDIUM", () => {
+    expect(score({ kind: "internal_links_removed", count: 12, total: 30 })!.severity).toBe("HIGH");
+    expect(score({ kind: "internal_links_removed", count: 6, total: 30 })!.severity).toBe("MEDIUM");
   });
-  it("a few removed links is INFO", () => {
-    expect(score({ kind: "internal_links_removed", count: 2, total: 100 })!.severity).toBe("INFO");
+  it("a few removed links are not a change worth reporting", () => {
+    expect(score({ kind: "internal_links_removed", count: 2, total: 4 })).toBeNull();
+    expect(score({ kind: "internal_links_removed", count: 8, total: 200 })).toBeNull();
   });
-  it("added links are INFO", () => {
-    expect(score({ kind: "internal_links_added", count: 5 })!.severity).toBe("INFO");
+  it("a list that swapped its links has not lost any", () => {
+    // Production: HIGH eleven times in a week on a page that went from 42 links to 76.
+    expect(score({ kind: "internal_links_removed", count: 29, total: 42, added: 63 })).toBeNull();
+    const net = score({ kind: "internal_links_removed", count: 28, total: 46, added: 17 })!;
+    expect(net.severity).toBe("MEDIUM");
+    expect(net.title).toBe("11 fewer internal links");
+    expect(net.currentValue).toBe("35 internal links");
+  });
+  it("added links are never reported", () => {
+    expect(score({ kind: "internal_links_added", count: 5 })).toBeNull();
+  });
+  it("a menu link gone from every page is MEDIUM and names it", () => {
+    const c = score({ kind: "menu_links_removed", urls: ["https://a.com/pricing"], pages: 6 })!;
+    expect(c.severity).toBe("MEDIUM");
+    expect(c.title).toBe("/pricing is no longer linked from any page");
+    expect(score({ kind: "menu_links_removed", urls: [], pages: 6 })).toBeNull();
   });
   it("a few broken links are MEDIUM, 5+ are HIGH and notify", () => {
     const few = score({
@@ -190,9 +220,10 @@ describe("visual rules (spec §18)", () => {
   it("<1% is ignored", () => {
     expect(score({ kind: "visual_diff", percentage: 0.4 })).toBeNull();
   });
-  it("1-5% LOW, 5-15% MEDIUM, 15-30% HIGH, 30%+ CRITICAL", () => {
+  it("1-5% LOW, 5-20% MEDIUM, 20-30% HIGH, 30%+ CRITICAL", () => {
     expect(score({ kind: "visual_diff", percentage: 3 })!.severity).toBe("LOW");
     expect(score({ kind: "visual_diff", percentage: 9 })!.severity).toBe("MEDIUM");
+    expect(score({ kind: "visual_diff", percentage: 18 })!.severity).toBe("MEDIUM");
     expect(score({ kind: "visual_diff", percentage: 22 })!.severity).toBe("HIGH");
     // Was asserted as HIGH, which codified a bug: both arms of the ternary
     // returned HIGH, so spec §18's 30%+ CRITICAL tier could never fire.
@@ -203,9 +234,9 @@ describe("visual rules (spec §18)", () => {
 });
 
 describe("content rules", () => {
-  it("text change is LOW, dom-only change is INFO", () => {
+  it("text change is LOW, a markup-only change is not reported", () => {
     expect(score({ kind: "content_text" })!.severity).toBe("LOW");
-    expect(score({ kind: "content_dom" })!.severity).toBe("INFO");
+    expect(score({ kind: "content_dom" })).toBeNull();
   });
 });
 

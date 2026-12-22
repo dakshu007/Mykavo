@@ -2,6 +2,7 @@ export * from "./url";
 export * from "./ssrf";
 export * from "./link-check";
 export * from "./script-services";
+export * from "./change-groups";
 export * from "./channels";
 export * from "./queue";
 export * from "./email-budget";

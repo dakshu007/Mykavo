@@ -16,6 +16,8 @@ import {
 } from "@mykavo/email";
 import {
   EMAIL_ALERTS_ON_BY_DEFAULT,
+  changeLocation,
+  groupedPages,
   failureAlert as pushFailureAlert,
   scanAlert as pushScanAlert,
   dispatchChannelMessage,
@@ -350,7 +352,7 @@ export async function notifyForScan(scanId: string): Promise<boolean> {
     const lines: ChangeLine[] = changes.slice(0, 20).map((c) => ({
       severity: c.severity as Severity,
       title: c.title,
-      pagePath: c.monitoredPage ? pagePath(c.monitoredPage.url) : "Site-wide",
+      pagePath: changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
     }));
     const dashboardUrl =
       changes.length > 0
@@ -454,13 +456,14 @@ export async function notifyForScan(scanId: string): Promise<boolean> {
     "INFO",
   );
 
-  const lines: ChangeLine[] = eligible
+  const lines: ChangeLine[] = [...eligible]
+    .sort((a, b) => severityRank(b.severity) - severityRank(a.severity)) // worst first: the push and the chat post show only the top
     .slice(0, 20)
     .map((c) => ({
       severity: c.severity as Severity,
       title: c.title,
       // Site-wide changes (robots.txt / sitemap) have no monitored page.
-      pagePath: c.monitoredPage ? pagePath(c.monitoredPage.url) : "Site-wide",
+      pagePath: changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
     }));
 
   const dashboardUrl = `${dashboardBase}/dashboard/changes?website=${website.id}`;
@@ -515,6 +518,7 @@ export async function notifyForScan(scanId: string): Promise<boolean> {
 }
 
 interface RepeatCandidate {
+  metadata: unknown;
   monitoredPageId: string | null;
   previousSnapshotId: string | null;
   changeType: string;
@@ -549,8 +553,11 @@ async function withoutRepeats<T extends RepeatCandidate>(
         scanId: { not: scanId },
         detectedAt: { gte: since },
         changeType: { in: [...new Set(changes.map((c) => c.changeType))] },
+        // It was over and is back: that is news, not a repeat.
+        status: { not: "RESOLVED" },
       },
       select: {
+        metadata: true,
         monitoredPageId: true,
         previousSnapshotId: true,
         changeType: true,
@@ -559,7 +566,9 @@ async function withoutRepeats<T extends RepeatCandidate>(
       },
     });
     const seen = new Set(earlier.map(repeatKey));
-    return changes.filter((c) => !seen.has(repeatKey(c)));
+    // A change on several pages is only stored when at least those pages are
+    // new to it, and its key would not say which pages they are.
+    return changes.filter((c) => groupedPages(c.metadata).length > 0 || !seen.has(repeatKey(c)));
   } catch (err) {
     // Better a repeated alert than a missed one.
     logger.warn("repeat check failed", { scanId, error: err instanceof Error ? err.message : String(err) });

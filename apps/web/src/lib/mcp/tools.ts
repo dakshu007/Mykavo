@@ -1,3 +1,4 @@
+import { changeLocation, groupedPages } from "@mykavo/shared/change-groups";
 import { OPEN_STATUSES, prisma, type ChangeSeverity, type Prisma } from "@mykavo/database";
 import { AUDIT_CHECKS, auditImpactOf } from "@mykavo/seo-audit";
 import { appBaseUrl } from "@/lib/app-url";
@@ -23,15 +24,6 @@ function intArg(args: Record<string, unknown>, key: string, fallback: number, mi
   const n = typeof v === "number" ? v : Number(v);
   if (!Number.isFinite(n)) throw new ToolInputError(`${key} must be a number.`);
   return Math.min(max, Math.max(min, Math.round(n)));
-}
-
-function pathOf(url: string): string {
-  try {
-    const u = new URL(url);
-    return u.pathname + u.search;
-  } catch {
-    return url;
-  }
 }
 
 function hostOf(url: string): string {
@@ -110,6 +102,7 @@ export const MCP_TOOLS: McpTool<McpContext>[] = [
             detectedAt: true,
             website: { select: { name: true } },
             monitoredPage: { select: { url: true } },
+          metadata: true,
           },
         }),
       ]);
@@ -127,7 +120,7 @@ export const MCP_TOOLS: McpTool<McpContext>[] = [
             severity: c.severity,
             title: c.title,
             website: c.website.name,
-            page: c.monitoredPage ? pathOf(c.monitoredPage.url) : "site-wide",
+            page: changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
             detectedAt: iso(c.detectedAt),
           })),
           dashboard: `${appBaseUrl()}/dashboard`,
@@ -226,6 +219,7 @@ export const MCP_TOOLS: McpTool<McpContext>[] = [
           detectedAt: true,
           website: { select: { name: true } },
           monitoredPage: { select: { url: true } },
+          metadata: true,
         },
       });
       return textResult(
@@ -237,7 +231,7 @@ export const MCP_TOOLS: McpTool<McpContext>[] = [
           status: c.status,
           title: c.title,
           website: c.website.name,
-          page: c.monitoredPage ? pathOf(c.monitoredPage.url) : "site-wide",
+          page: changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
           before: clip(c.previousValue, 160),
           after: clip(c.currentValue, 160),
           detectedAt: iso(c.detectedAt),
@@ -272,15 +266,18 @@ export const MCP_TOOLS: McpTool<McpContext>[] = [
           detectedAt: true,
           website: { select: { name: true, url: true } },
           monitoredPage: { select: { url: true } },
+          metadata: true,
         },
       });
       if (!c) throw new ToolInputError(`No change with id ${args.id} in this workspace.`);
       return textResult(`${c.severity}: ${c.title}`, {
         ...c,
+        metadata: undefined,
         previousValue: clip(c.previousValue, 2000),
         currentValue: clip(c.currentValue, 2000),
         website: c.website.name,
-        page: c.monitoredPage?.url ?? `${c.website.url} (site-wide)`,
+        page: c.monitoredPage?.url ?? `${c.website.url} (${changeLocation({ pageUrl: null, metadata: c.metadata }).toLowerCase()})`,
+        pages: groupedPages(c.metadata).map((p) => ({ url: p.url, before: clip(p.previous, 200), after: clip(p.current, 200) })),
         detectedAt: iso(c.detectedAt),
         link: `${appBaseUrl()}/dashboard/changes/${c.id}`,
       });

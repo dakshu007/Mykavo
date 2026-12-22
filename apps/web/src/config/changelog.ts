@@ -33,6 +33,20 @@ export const CHANGELOG: ChangelogRelease[] = [
       "Answers are easier to read, your fix list stays beside the chat, and Kavo comes in three sizes. Ask Kavo also audits a whole website now, and pricing is down to Free, Pro and Agency.",
     items: [
       {
+        kind: "improved",
+        text: "Fewer, clearer alerts. MyKavo looks twice before it reports a problem, puts the same change on several pages into one alert, closes alerts when the problem is gone, and learns what is normal for each website. If it turns something down, the change says why, and one button turns its alerts back on.",
+        href: "/docs/monitoring/reducing-false-positives",
+      },
+      {
+        kind: "new",
+        text: "Google Search Console in Ask Kavo: connect it from Connections, then type /console for your clicks, top searches and pages, what went up or down, and what to do next.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "improved",
+        text: "Pick which of your websites a question is about, right under the Ask Kavo box. Connections is simpler too: what you use is on top.",
+      },
+      {
         kind: "new",
         text: "Your plan stays beside the chat: the next step on top, one click to do it with Kavo, and a live check when you are done. Minimise it whenever you need the room.",
         href: "/ask-kavo",

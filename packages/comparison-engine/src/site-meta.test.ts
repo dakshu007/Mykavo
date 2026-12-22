@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   compareSiteMeta,
+  siteMetaRecovered,
   parseSitemap,
   robotsBlocksAll,
   type SiteMetaComparable,
@@ -81,22 +82,22 @@ function meta(overrides: Partial<SiteMetaComparable>): SiteMetaComparable {
 
 describe("compareSiteMeta", () => {
   it("produces nothing on the first capture (no previous)", () => {
-    expect(compareSiteMeta(null, meta({}))).toEqual([]);
+    expect(compareSiteMeta([], meta({}))).toEqual([]);
   });
 
   it("produces nothing when nothing changed", () => {
-    expect(compareSiteMeta(meta({}), meta({}))).toEqual([]);
+    expect(compareSiteMeta([meta({})], meta({}))).toEqual([]);
   });
 
   it("flags robots.txt disappearing", () => {
-    const changes = compareSiteMeta(meta({}), meta({ robotsTxtStatus: 404, robotsTxtContent: null, robotsTxtHash: null }));
+    const changes = compareSiteMeta([meta({})], meta({ robotsTxtStatus: 404, robotsTxtContent: null, robotsTxtHash: null }));
     expect(changes).toHaveLength(1);
     expect(changes[0].changeType).toBe("robots_txt_removed");
   });
 
   it("flags a robots.txt that newly blocks all crawlers as CRITICAL", () => {
     const changes = compareSiteMeta(
-      meta({}),
+      [meta({})],
       meta({ robotsTxtContent: "User-agent: *\nDisallow: /", robotsTxtHash: "hash-b" }),
     );
     expect(changes).toHaveLength(1);
@@ -106,7 +107,7 @@ describe("compareSiteMeta", () => {
 
   it("flags ordinary robots.txt edits at lower severity", () => {
     const changes = compareSiteMeta(
-      meta({}),
+      [meta({})],
       meta({ robotsTxtContent: "User-agent: *\nDisallow: /tmp/", robotsTxtHash: "hash-b" }),
     );
     expect(changes).toHaveLength(1);
@@ -117,33 +118,32 @@ describe("compareSiteMeta", () => {
   it("does not re-alert when robots.txt already blocked everything", () => {
     const blocking = "User-agent: *\nDisallow: /";
     const changes = compareSiteMeta(
-      meta({ robotsTxtContent: blocking, robotsTxtHash: "hash-b" }),
-      meta({ robotsTxtContent: blocking + "\n# note", robotsTxtHash: "hash-c" }),
+      [meta({ robotsTxtContent: blocking, robotsTxtHash: "hash-b" })],
+      meta({ robotsTxtContent: blocking + "\nDisallow: /tmp/", robotsTxtHash: "hash-c" }),
     );
     expect(changes).toHaveLength(1);
     expect(changes[0].changeType).toBe("robots_txt_changed"); // changed, not blocks_all
   });
 
   it("flags a vanished sitemap", () => {
-    const changes = compareSiteMeta(meta({}), meta({ sitemapStatus: 404, sitemapUrlCount: null, sitemapHash: null }));
+    const changes = compareSiteMeta([meta({})], meta({ sitemapStatus: 404, sitemapUrlCount: null, sitemapHash: null }));
     expect(changes).toHaveLength(1);
     expect(changes[0].changeType).toBe("sitemap_removed");
   });
 
   it("flags a >50% sitemap shrink when previously substantial", () => {
-    const changes = compareSiteMeta(meta({}), meta({ sitemapUrlCount: 12, sitemapHash: "map-b" }));
+    const changes = compareSiteMeta([meta({})], meta({ sitemapUrlCount: 12, sitemapHash: "map-b" }));
     expect(changes).toHaveLength(1);
     expect(changes[0].changeType).toBe("sitemap_shrank");
   });
 
-  it("treats small sitemaps and mild churn as low-noise content changes", () => {
+  it("says nothing about small sitemaps and mild churn", () => {
     const small = compareSiteMeta(
-      meta({ sitemapUrlCount: 4 }),
+      [meta({ sitemapUrlCount: 4 })],
       meta({ sitemapUrlCount: 1, sitemapHash: "map-b" }),
     );
-    expect(small).toHaveLength(1);
-    expect(small[0].changeType).toBe("sitemap_content_changed");
-    expect(small[0].severity).toBe("INFO");
+    expect(small).toEqual([]);
+    expect(compareSiteMeta([meta({})], meta({ sitemapUrlCount: 80, sitemapHash: "map-b" }))).toEqual([]);
   });
 });
 
@@ -151,7 +151,7 @@ describe("compareSiteMeta - AI crawlers", () => {
   const blockAi = "User-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n\nUser-agent: *\nDisallow: /admin/";
 
   it("raises HIGH when robots.txt starts blocking ChatGPT and Claude crawlers", () => {
-    const changes = compareSiteMeta(meta({}), meta({ robotsTxtContent: blockAi, robotsTxtHash: "hash-b" }));
+    const changes = compareSiteMeta([meta({})], meta({ robotsTxtContent: blockAi, robotsTxtHash: "hash-b" }));
     const ai = changes.find((c) => c.changeType === "ai_crawlers_blocked");
     expect(ai?.severity).toBe("HIGH");
     expect(ai?.title).toContain("GPTBot (OpenAI)");
@@ -161,20 +161,20 @@ describe("compareSiteMeta - AI crawlers", () => {
 
   it("is only MEDIUM when just training crawlers are blocked", () => {
     const changes = compareSiteMeta(
-      meta({}),
+      [meta({})],
       meta({ robotsTxtContent: "User-agent: CCBot\nDisallow: /", robotsTxtHash: "hash-b" }),
     );
     expect(changes.find((c) => c.changeType === "ai_crawlers_blocked")?.severity).toBe("MEDIUM");
   });
 
   it("reports crawlers being let back in, quietly", () => {
-    const changes = compareSiteMeta(meta({ robotsTxtContent: blockAi }), meta({ robotsTxtHash: "hash-b" }));
+    const changes = compareSiteMeta([meta({ robotsTxtContent: blockAi })], meta({ robotsTxtHash: "hash-b" }));
     expect(changes.find((c) => c.changeType === "ai_crawlers_unblocked")?.severity).toBe("LOW");
   });
 
   it("leaves a full block to the existing CRITICAL alert, without doubling it", () => {
     const changes = compareSiteMeta(
-      meta({}),
+      [meta({})],
       meta({ robotsTxtContent: "User-agent: *\nDisallow: /", robotsTxtHash: "hash-b" }),
     );
     expect(changes.some((c) => c.changeType === "robots_txt_blocks_all")).toBe(true);
@@ -183,7 +183,7 @@ describe("compareSiteMeta - AI crawlers", () => {
 
   it("counts a robots.txt that disappeared as allowing everyone", () => {
     const changes = compareSiteMeta(
-      meta({ robotsTxtContent: blockAi }),
+      [meta({ robotsTxtContent: blockAi })],
       meta({ robotsTxtStatus: 404, robotsTxtContent: null, robotsTxtHash: null }),
     );
     expect(changes.some((c) => c.changeType === "ai_crawlers_unblocked")).toBe(true);
@@ -191,34 +191,83 @@ describe("compareSiteMeta - AI crawlers", () => {
 });
 
 describe("compareSiteMeta - llms.txt", () => {
-  it("raises HIGH when llms.txt disappears", () => {
+  it("raises MEDIUM when llms.txt disappears", () => {
     const changes = compareSiteMeta(
-      meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" }),
+      [meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" })],
       meta({ llmsTxtStatus: 404, llmsTxtHash: null }),
     );
-    expect(changes.find((c) => c.changeType === "llms_txt_removed")?.severity).toBe("HIGH");
+    expect(changes.find((c) => c.changeType === "llms_txt_removed")?.severity).toBe("MEDIUM");
   });
 
   it("treats an HTML page served at /llms.txt as missing", () => {
     const changes = compareSiteMeta(
-      meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" }),
+      [meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" })],
       meta({ llmsTxtStatus: 200, llmsTxtHash: null }),
     );
     expect(changes.find((c) => c.changeType === "llms_txt_removed")?.description).toContain("web page");
   });
 
-  it("notes a new or edited llms.txt as INFO", () => {
+  it("notes a new llms.txt and says nothing about an edited one", () => {
     expect(
-      compareSiteMeta(meta({ llmsTxtStatus: 404, llmsTxtHash: null }), meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" }))[0]
+      compareSiteMeta([meta({ llmsTxtStatus: 404, llmsTxtHash: null })], meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" }))[0]
         ?.changeType,
     ).toBe("llms_txt_appeared");
     expect(
-      compareSiteMeta(meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" }), meta({ llmsTxtStatus: 200, llmsTxtHash: "l2" }))[0]
-        ?.severity,
-    ).toBe("INFO");
+      compareSiteMeta([meta({ llmsTxtStatus: 200, llmsTxtHash: "l1" })], meta({ llmsTxtStatus: 200, llmsTxtHash: "l2" })),
+    ).toEqual([]);
   });
 
   it("compares nothing when the earlier capture predates llms.txt monitoring", () => {
-    expect(compareSiteMeta(meta({}), meta({ llmsTxtStatus: 404, llmsTxtHash: null }))).toEqual([]);
+    expect(compareSiteMeta([meta({})], meta({ llmsTxtStatus: 404, llmsTxtHash: null }))).toEqual([]);
+  });
+});
+
+describe("compareSiteMeta - answers that say nothing", () => {
+  const down = (status: number | null) =>
+    meta({ robotsTxtStatus: status, robotsTxtContent: null, robotsTxtHash: null, sitemapStatus: status, sitemapUrlCount: null, sitemapHash: null });
+
+  it("does not believe one failed capture, and reports the second exactly once", () => {
+    for (const status of [402, 403, 429, 500, null]) {
+      expect(compareSiteMeta([meta({})], down(status))).toEqual([]);
+      const second = compareSiteMeta([down(status), meta({})], down(status)).map((c) => c.changeType);
+      expect(second.sort()).toEqual(["robots_txt_removed", "sitemap_removed"]);
+      expect(compareSiteMeta([down(status), down(status), meta({})], down(status))).toEqual([]);
+    }
+  });
+
+  it("compares with the last good capture, not with the outage", () => {
+    expect(compareSiteMeta([down(503), meta({})], meta({}))).toEqual([]);
+    const shrunk = compareSiteMeta([down(503), meta({})], meta({ sitemapUrlCount: 5, sitemapHash: "b" }));
+    expect(shrunk.map((c) => c.changeType)).toEqual(["sitemap_shrank"]);
+  });
+
+  it("never reads an uncounted sitemap as an empty one", () => {
+    const uncounted = meta({ sitemapUrlCount: null, sitemapHash: "b" });
+    expect(compareSiteMeta([meta({})], uncounted)).toEqual([]);
+    expect(compareSiteMeta([uncounted, meta({})], meta({ sitemapUrlCount: 12, sitemapHash: "c" }))[0]?.changeType).toBe("sitemap_shrank");
+  });
+
+  it("says nothing when the whole site is down", () => {
+    expect(compareSiteMeta([meta({})], down(404), { siteDown: true })).toEqual([]);
+  });
+
+  it("ignores comments and spacing, and does not take a web page for a robots.txt", () => {
+    const before = meta({ robotsTxtContent: "User-agent: *\nDisallow: /admin/" });
+    expect(compareSiteMeta([before], meta({ robotsTxtContent: "# hello\r\nuser-agent:*\r\n\r\nDisallow:   /admin/ # x\r\n" }))).toEqual([]);
+    const page = meta({ robotsTxtContent: "<!DOCTYPE html><html></html>" });
+    expect(compareSiteMeta([before], page).map((c) => c.changeType)).toEqual(["robots_txt_removed"]);
+    expect(compareSiteMeta([page], { ...page, robotsTxtContent: "<!doctype html><html><b></html>" })).toEqual([]);
+  });
+});
+
+describe("siteMetaRecovered", () => {
+  it("closes a loss only on a clear answer", () => {
+    expect(siteMetaRecovered("sitemap_removed", "HTTP 200", meta({}))).toBe(true);
+    expect(siteMetaRecovered("sitemap_removed", "HTTP 200", meta({ sitemapStatus: 500 }))).toBe(false);
+    expect(siteMetaRecovered("robots_txt_blocks_all", null, meta({}))).toBe(true);
+    expect(siteMetaRecovered("robots_txt_blocks_all", null, meta({ robotsTxtContent: "User-agent: *\nDisallow: /" }))).toBe(false);
+    expect(siteMetaRecovered("sitemap_shrank", "333 URLs", meta({ sitemapUrlCount: 320 }))).toBe(true);
+    expect(siteMetaRecovered("sitemap_shrank", "333 URLs", meta({ sitemapUrlCount: 114 }))).toBe(false);
+    expect(siteMetaRecovered("robots_txt_changed", null, meta({}))).toBe(false);
   });
 });

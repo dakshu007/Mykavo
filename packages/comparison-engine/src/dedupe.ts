@@ -10,8 +10,9 @@
  * The key is the change type, its severity and its new value. Visual and
  * performance changes leave the value out (a percentage, page weight or
  * response time drifts a little on every scan: "3,084 KB" then "3,091 KB" is
- * the same condition) but keep the severity, so a page that gets visibly
- * worse or slower still raises a new event.
+ * the same condition), as do links removed from a page. They keep the
+ * severity, so a page that gets visibly worse or slower still raises a new
+ * event.
  */
 export interface ChangeConditionInput {
   changeType: string;
@@ -21,7 +22,8 @@ export interface ChangeConditionInput {
 }
 
 export function changeConditionKey(c: ChangeConditionInput): string {
-  const value = c.category === "VISUAL" || c.category === "PERFORMANCE" ? "" : (c.currentValue ?? "");
+  const drifts = c.category === "VISUAL" || c.category === "PERFORMANCE" || c.changeType === "internal_links_removed";
+  const value = drifts ? "" : (c.currentValue ?? "");
   return `${c.changeType}|${c.severity}|${value}`;
 }
 

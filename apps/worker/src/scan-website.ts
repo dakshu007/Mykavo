@@ -42,6 +42,8 @@ import { checkLinksForScan } from "./check-links";
 import { notifyForScan } from "./notify";
 
 const PAGE_CONCURRENCY = 3;
+/** A second look at a script that went missing comes this soon, not a day or a week later. */
+const SECOND_LOOK_MS = 60 * 60_000;
 
 export async function runScanWebsiteJob(
   scanId: string,
@@ -310,6 +312,7 @@ export async function runScanWebsiteJob(
   });
 
   const stageFailures: StageFailure[] = [];
+  let lookAgainSoon = false;
 
   if (scanned > 0) {
     // Site-level SEO capture (robots.txt + sitemap) - once per scan, before
@@ -353,6 +356,7 @@ export async function runScanWebsiteJob(
     // create change events (spec §24).
     try {
       const result = await runComparisonForScan(scanId);
+      lookAgainSoon = result.lookAgainSoon;
       logger.info("changes detected", { ...log, ...result });
       if (result.changes > 0) {
         await changesDetected({ workspaceId: website.workspaceId, scanId });
@@ -414,7 +418,9 @@ export async function runScanWebsiteJob(
       // silently because a site was down, or blocking, for one night.
       status: stillPaused ? "PAUSED" : nowActive ? "ACTIVE" : "ERROR",
       nextScanAt: nowActive
-        ? computeNextScanAt(frequency, finishedAt)
+        ? lookAgainSoon
+          ? new Date(finishedAt.getTime() + SECOND_LOOK_MS)
+          : computeNextScanAt(frequency, finishedAt)
         : computeRetryAfterFailure(frequency, finishedAt),
     },
   });

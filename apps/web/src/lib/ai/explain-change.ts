@@ -1,3 +1,4 @@
+import { groupedPages } from "@mykavo/shared/change-groups";
 import { z } from "zod";
 import { prisma, type Prisma } from "@mykavo/database";
 import { getWorkspacePlan } from "@/lib/billing/subscription";
@@ -92,6 +93,12 @@ export function tidyExplanation(e: z.infer<typeof changeExplanationOutput>): Cha
   };
 }
 
+function groupedPagesLabel(metadata: unknown): string {
+  const pages = groupedPages(metadata).map((p) => p.url);
+  if (pages.length === 0) return "Site-wide (not a single page)";
+  return `${pages.length} pages: ${pages.slice(0, 10).join(", ")}${pages.length > 10 ? " and more" : ""}`;
+}
+
 /** The facts sent to the model: the change as the dashboard shows it, trimmed. */
 export function changePromptData(change: {
   title: string;
@@ -111,7 +118,7 @@ export function changePromptData(change: {
   return {
     website: change.website.name,
     siteUrl: change.website.url,
-    page: change.monitoredPage?.url ?? "Site-wide (not a single page)",
+    page: change.monitoredPage?.url ?? groupedPagesLabel(change.metadata),
     platform: change.platforms.length > 0 ? change.platforms : "unknown",
     detectedAt: change.detectedAt.toISOString(),
     severity: change.severity,

@@ -118,6 +118,14 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     prompt: "Find the best search for my next blog post and plan the post for me to approve, for ",
   },
   {
+    id: "console",
+    group: "traffic",
+    label: "Search Console",
+    description: "Clicks, searches, positions and pages from Google",
+    prompt:
+      "Show me my Google Search Console details: clicks, impressions, click rate and average position against the period before, my top searches and pages, what went up and down, and the three things to do next. The site is ",
+  },
+  {
     id: "traffic",
     group: "traffic",
     label: "Why did traffic drop?",

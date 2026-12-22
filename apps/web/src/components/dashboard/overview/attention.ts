@@ -1,5 +1,5 @@
+import { changeLocation } from "@mykavo/shared/change-groups";
 import type { ChangeSeverity, WebsiteStatus } from "@mykavo/database";
-import { pathOf } from "./format";
 
 /**
  * "Needs your attention" derivation for the Overview page. Pure: the page
@@ -51,7 +51,9 @@ export interface AttentionChange {
   /** The approved value and the new one, when the change has them. */
   previousValue?: string | null;
   currentValue?: string | null;
-  /** Null for site-wide changes (robots.txt, sitemap). */
+  /** Holds the pages of a change found on several. */
+  metadata?: unknown;
+  /** Null for site-wide changes (robots.txt, sitemap) and changes on several pages. */
   pageUrl: string | null;
 }
 
@@ -213,7 +215,7 @@ function changeRow(change: AttentionChange, severity: AttentionSeverity): Attent
     rank: RANK[severity],
     badge: { type: "severity", severity },
     title: change.title,
-    detail: change.pageUrl ? pathOf(change.pageUrl) : "Site-wide",
+    detail: changeLocation({ pageUrl: change.pageUrl, metadata: change.metadata }),
     at: change.detectedAt,
     href: `/dashboard/changes/${change.id}`,
     actionLabel: "Review",

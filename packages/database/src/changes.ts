@@ -4,7 +4,7 @@
  * Shared so the API routes and any future automation apply identical rules.
  */
 
-import type { PrismaClient, ChangeEvent, ChangeStatus } from "@prisma/client";
+import type { Prisma, PrismaClient, ChangeEvent, ChangeSeverity, ChangeStatus } from "@prisma/client";
 import { setSnapshotAsBaseline } from "./baseline";
 
 /** Statuses a user can still act on (an "open" change). */
@@ -75,4 +75,67 @@ export async function updateBaselineFromSnapshot(
   });
 
   return { baselineVersion: baseline.version, approvedChanges: approved.count };
+}
+
+/** One page to move to what a scan captured. */
+export interface BaselineTarget {
+  monitoredPageId: string;
+  pageSnapshotId: string;
+}
+
+/**
+ * "Update baseline" on a change, which is on one page or, when the same thing
+ * happened on several, on each of them. Only snapshots of this website's own
+ * pages that were captured without an error count. Null when none do.
+ */
+export async function updateBaselinesForChange(
+  prisma: PrismaClient,
+  params: { changeId: string; websiteId: string; targets: BaselineTarget[]; approvedByUserId: string },
+): Promise<{ baselineVersion: number; approvedChanges: number; pagesBaselined: number } | null> {
+  const usable = await prisma.pageSnapshot.findMany({
+    where: { id: { in: params.targets.map((t) => t.pageSnapshotId) }, websiteId: params.websiteId, errorCode: null },
+    select: { id: true, monitoredPageId: true },
+  });
+  const pageOf = new Map(usable.map((s) => [s.id, s.monitoredPageId]));
+  const result = { baselineVersion: 0, approvedChanges: 0, pagesBaselined: 0 };
+  for (const target of params.targets) {
+    if (pageOf.get(target.pageSnapshotId) !== target.monitoredPageId) continue;
+    const { baselineVersion, approvedChanges } = await updateBaselineFromSnapshot(prisma, {
+      websiteId: params.websiteId,
+      ...target,
+      approvedByUserId: params.approvedByUserId,
+    });
+    result.baselineVersion = Math.max(result.baselineVersion, baselineVersion);
+    result.approvedChanges += approvedChanges;
+    result.pagesBaselined++;
+  }
+  if (result.pagesBaselined === 0) return null;
+  // A change on several pages has no page of its own, so it is not among them.
+  const own = await prisma.changeEvent.updateMany({
+    where: { id: params.changeId, status: { in: OPEN_STATUSES } },
+    data: { status: "APPROVED", approvedAt: new Date() },
+  });
+  result.approvedChanges += own.count;
+  return result;
+}
+
+/**
+ * "Alert me about this again" on a change MyKavo had turned down: its real
+ * severity back, and a mark that keeps this kind of change on this page
+ * alerting from now on (learnFrom in @mykavo/comparison-engine).
+ */
+export async function keepAlertingAbout(
+  prisma: PrismaClient,
+  change: { id: string; metadata: unknown },
+  severity: ChangeSeverity,
+): Promise<ChangeEvent> {
+  const { learned: _learned, ...metadata } = (change.metadata ?? {}) as Record<string, unknown>;
+  return prisma.changeEvent.update({
+    where: { id: change.id },
+    data: {
+      ...changeActionData("reopen"),
+      severity,
+      metadata: { ...metadata, keepAlerting: true } as Prisma.InputJsonObject,
+    },
+  });
 }

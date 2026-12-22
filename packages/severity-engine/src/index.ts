@@ -76,7 +76,10 @@ export type ChangeSignal =
   | { kind: "h1"; previous: string[]; current: string[] }
   | { kind: "content_text" }
   | { kind: "content_dom" }
-  | { kind: "internal_links_removed"; count: number; total: number }
+  /** `added`: new internal links on the same page. A list that swapped its links has not lost any. */
+  | { kind: "internal_links_removed"; count: number; total: number; added?: number }
+  /** Links that were on every monitored page and are now on none: a menu or footer entry. */
+  | { kind: "menu_links_removed"; urls: string[]; pages: number }
   | { kind: "internal_links_added"; count: number }
   // Site-wide grouped broken-link report (spec §20): the resulting change
   // event carries no monitored page - the same link may break on many pages.
@@ -88,7 +91,8 @@ export type ChangeSignal =
       /** Worst offenders first: {url, status (0 = unreachable), pages linking to it}. */
       samples: Array<{ url: string; status: number; pages: number }>;
     }
-  | { kind: "script_removed"; domain: string; service: string | null }
+  /** `vital`: losing it costs data or money (analytics, pixels, payments). Known services default to true. */
+  | { kind: "script_removed"; domain: string; service: string | null; vital?: boolean }
   | { kind: "script_added"; domain: string; service: string | null; isThirdParty: boolean }
   | { kind: "page_weight"; previousBytes: number; currentBytes: number }
   | { kind: "request_count"; previous: number; current: number }
@@ -190,8 +194,19 @@ function fmt(v: string | number | null | undefined): string {
   return String(v);
 }
 
-function includesNoindex(v: string | null): boolean {
-  return /\bnoindex\b/i.test(v ?? "");
+/**
+ * The robots meta directives that hold something back from search engines.
+ * "index", "follow", "max-snippet:-1", "max-image-preview:large" and the like
+ * only spell out the default, so adding or removing them changes nothing.
+ */
+function robotsLimits(v: string | null): Set<string> {
+  const out = new Set<string>();
+  for (const raw of (v ?? "").toLowerCase().split(",")) {
+    const d = raw.replace(/\s+/g, "");
+    if (d === "none") out.add("noindex").add("nofollow");
+    else if (/^(noindex|nofollow|nosnippet|noarchive|noimageindex|max-snippet:0|max-image-preview:none|unavailable_after:.+)$/.test(d)) out.add(d);
+  }
+  return out;
 }
 
 function pctDelta(previous: number, current: number): number {
@@ -347,8 +362,11 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
     }
 
     case "robots": {
-      const becameNoindex = !includesNoindex(signal.previous) && includesNoindex(signal.current);
-      const leftNoindex = includesNoindex(signal.previous) && !includesNoindex(signal.current);
+      const before = robotsLimits(signal.previous);
+      const after = robotsLimits(signal.current);
+      if (before.size === after.size && [...before].every((d) => after.has(d))) return null;
+      const becameNoindex = !before.has("noindex") && after.has("noindex");
+      const leftNoindex = before.has("noindex") && !after.has("noindex");
       return finalize({
         category: "SEO",
         changeType: becameNoindex ? "robots_noindex" : "robots_changed",
@@ -392,29 +410,42 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
         currentValue: null,
       });
 
+    // Markup that moved while every word stayed the same. Nobody could act on
+    // it: a visible layout change is reported by the screenshot comparison.
     case "content_dom":
-      return finalize({
-        category: "CONTENT",
-        changeType: "dom_changed",
-        severity: "INFO",
-        title: "Page structure changed",
-        description:
-          "The normalized page structure changed while the visible text stayed the same (markup or layout change).",
-        previousValue: null,
-        currentValue: null,
-      });
+      return null;
 
     case "internal_links_removed": {
-      const ratio = signal.total > 0 ? signal.count / signal.total : 0;
-      const severity: Severity = ratio > 0.3 || signal.count >= 20 ? "HIGH" : signal.count >= 5 ? "MEDIUM" : "INFO";
+      // What matters is links LOST. A "latest posts" or product list swaps its
+      // links all the time: in production one page was HIGH eleven times in a
+      // week while its number of links had gone up from 42 to 76.
+      const lost = signal.count - (signal.added ?? 0);
+      const share = signal.total > 0 ? lost / signal.total : 0;
+      if (lost < 5 || share < 0.1) return null;
+      const severity: Severity = lost >= 20 || (lost >= 10 && share > 0.3) ? "HIGH" : "MEDIUM";
       return finalize({
         category: "LINKS",
         changeType: "internal_links_removed",
         severity,
-        title: `${signal.count} internal link${signal.count === 1 ? "" : "s"} removed`,
-        description: `${signal.count} internal link${signal.count === 1 ? "" : "s"} present in the baseline ${signal.count === 1 ? "is" : "are"} no longer on the page. Navigation or content links may have been removed.`,
+        title: `${lost} fewer internal links`,
+        description: `The page had ${signal.total} internal links and now has ${signal.total - lost}. Navigation or content links may have been removed.`,
         previousValue: `${signal.total} internal links`,
-        currentValue: `${signal.total - signal.count} internal links`,
+        currentValue: `${signal.total - lost} internal links`,
+      });
+    }
+
+    case "menu_links_removed": {
+      if (signal.urls.length === 0) return null;
+      const paths = signal.urls.map(linkPath);
+      const one = paths.length === 1;
+      return finalize({
+        category: "LINKS",
+        changeType: "menu_links_removed",
+        severity: "MEDIUM",
+        title: one ? `${paths[0]} is no longer linked from any page` : `${paths.length} links gone from every page`,
+        description: `${one ? `The link to ${paths[0]} was` : `Links to ${paths.slice(0, 5).join(", ")}${paths.length > 5 ? ` and ${paths.length - 5} more` : ""} were`} on all ${signal.pages} monitored pages and ${one ? "is" : "are"} now on none of them. This usually means a menu or footer entry was removed.`,
+        previousValue: `On all ${signal.pages} pages`,
+        currentValue: paths.join(", "),
       });
     }
 
@@ -436,19 +467,13 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
       });
     }
 
+    // New links are what publishing looks like. This was the most common
+    // event in production (259 in 60 days) and nobody ever acted on one.
     case "internal_links_added":
-      return finalize({
-        category: "LINKS",
-        changeType: "internal_links_added",
-        severity: "INFO",
-        title: `${signal.count} internal link${signal.count === 1 ? "" : "s"} added`,
-        description: `${signal.count} new internal link${signal.count === 1 ? "" : "s"} appeared on the page.`,
-        previousValue: null,
-        currentValue: `+${signal.count}`,
-      });
+      return null;
 
     case "script_removed": {
-      const important = signal.service !== null;
+      const important = signal.service !== null && signal.vital !== false;
       return finalize({
         category: "SCRIPT",
         changeType: "script_removed",
@@ -457,7 +482,7 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
           ? `${signal.service} script disappeared`
           : "Third-party script removed",
         description: signal.service
-          ? `The ${signal.service} script is no longer loaded. If unintended, this can break analytics, payments, or tracking.`
+          ? `The ${signal.service} script is no longer loaded.${important ? " If unintended, this can break analytics, payments, or tracking." : ""}`
           : `A script from ${signal.domain} is no longer loaded.`,
         previousValue: signal.service ?? signal.domain,
         currentValue: "-",
@@ -562,10 +587,11 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
         });
       }
       if (p < 1) return null; // 0-1% ignored (spec §18)
-      // Spec §18 bands. 30%+ is the CRITICAL candidate tier - it previously
-      // returned HIGH from both arms of the ternary, so it could never fire.
+      // HIGH starts at 20% (spec §26). At 15% it emailed people about an edited
+      // section: 17 of 20 HIGH visual alerts in production were 15-20%, each
+      // on a page whose text had been edited in the same scan.
       const severity: Severity =
-        p >= 30 ? "CRITICAL" : p >= 15 ? "HIGH" : p >= 5 ? "MEDIUM" : "LOW";
+        p >= 30 ? "CRITICAL" : p >= 20 ? "HIGH" : p >= 5 ? "MEDIUM" : "LOW";
       return finalize({
         category: "VISUAL",
         changeType: "visual_difference",
@@ -595,7 +621,11 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
         severity: "MEDIUM",
         title: "robots.txt no longer reachable",
         description: `robots.txt previously returned HTTP ${signal.previousStatus} but is now ${
-          signal.currentStatus === null ? "unreachable" : `returning HTTP ${signal.currentStatus}`
+          signal.currentStatus === null
+            ? "unreachable"
+            : signal.currentStatus < 300
+              ? "returning a web page instead of the file"
+              : `returning HTTP ${signal.currentStatus}`
         }. Crawlers fall back to crawling everything, and declared sitemaps are no longer advertised.`,
         previousValue: `HTTP ${signal.previousStatus}`,
         currentValue: signal.currentStatus === null ? "Unreachable" : `HTTP ${signal.currentStatus}`,
@@ -636,7 +666,7 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
       return finalize({
         category: "SEO",
         changeType: "llms_txt_removed",
-        severity: "HIGH",
+        severity: "MEDIUM",
         title: "llms.txt is no longer reachable",
         description: `/llms.txt used to answer, but now ${
           signal.currentStatus === null
@@ -661,15 +691,7 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
       });
 
     case "llms_txt_changed":
-      return finalize({
-        category: "SEO",
-        changeType: "llms_txt_changed",
-        severity: "INFO",
-        title: "llms.txt changed",
-        description: "The content of /llms.txt changed - worth a look if nobody meant to edit what AI assistants read about the site.",
-        previousValue: null,
-        currentValue: null,
-      });
+      return null; // An edited file, still there: nothing to act on.
 
     case "robots_txt_changed": {
       if (signal.newlyBlocksAll) {
@@ -687,7 +709,7 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
       return finalize({
         category: "SEO",
         changeType: signal.appeared ? "robots_txt_appeared" : "robots_txt_changed",
-        severity: "MEDIUM",
+        severity: signal.appeared ? "LOW" : "MEDIUM",
         title: signal.appeared ? "robots.txt appeared" : "robots.txt content changed",
         description: signal.appeared
           ? "A robots.txt file is now being served where there was none before. Review its rules - it controls what search engines may crawl."
@@ -726,28 +748,11 @@ export function scoreChange(signal: ChangeSignal): ScoredChange | null {
           currentValue: `${signal.current} URLs`,
         });
       }
-      // Sitemaps churn normally - keep ordinary count movement quiet.
-      return finalize({
-        category: "SEO",
-        changeType: "sitemap_url_count_changed",
-        severity: "INFO",
-        title: `Sitemap URL count changed ${signal.previous} → ${signal.current}`,
-        description: `The sitemap at ${signal.sitemapUrl} now lists ${signal.current} URLs (was ${signal.previous}).`,
-        previousValue: `${signal.previous} URLs`,
-        currentValue: `${signal.current} URLs`,
-      });
+      return null; // Sitemaps grow and shrink a little all the time.
     }
 
     case "sitemap_content_changed":
-      return finalize({
-        category: "SEO",
-        changeType: "sitemap_content_changed",
-        severity: "INFO",
-        title: "Sitemap content changed",
-        description: `The sitemap at ${signal.sitemapUrl} changed without altering its URL count (reordered entries, lastmod updates, or swapped URLs).`,
-        previousValue: null,
-        currentValue: null,
-      });
+      return null; // Every new post changes it.
 
     // --- Platform: plugin, theme and core updates ---------------------------
     //

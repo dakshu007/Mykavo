@@ -62,6 +62,12 @@ export interface LinkProbeOptions {
   timeoutMs?: number;
   maxRedirects?: number;
   userAgent?: string;
+  /**
+   * Ask with GET from the start. Some servers answer HEAD with 200 for a page
+   * that fails, or with an error for one that loads: a second look at a
+   * failure asks the way a visitor does.
+   */
+  getOnly?: boolean;
 }
 
 export interface LinkProbeResult {
@@ -79,6 +85,7 @@ const PROBE_DEFAULTS: Required<Omit<LinkProbeOptions, "mayOpen">> = {
   timeoutMs: 8_000,
   maxRedirects: 5,
   userAgent: "MyKavoBot/0.1 (+https://mykavo.app/bot; broken link check)",
+  getOnly: false,
 };
 
 /** Network failures where the link is definitively unreachable for visitors. */
@@ -139,7 +146,7 @@ export async function probeLinkStatus(
     if (opts.mayOpen && !(await opts.mayOpen(current.href))) return { status: null, errorCode: "NOT_ALLOWED" };
     let response: Response;
     try {
-      response = await request(current, "HEAD");
+      response = await request(current, opts.getOnly ? "GET" : "HEAD");
       // Some servers reject HEAD outright - retry those with GET.
       if (response.status === 405 || response.status === 501) {
         response.body?.cancel();

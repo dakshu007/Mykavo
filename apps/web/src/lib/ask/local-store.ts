@@ -37,6 +37,8 @@ export interface LocalConversation {
   messages: LocalMessage[];
   /** Kept at the top of the sidebar. Optional: older saves have none. */
   pinned?: boolean;
+  /** The website picked under the box while it was going on. */
+  site?: string;
   /** True once the person renamed it, so later saves keep their title. */
   renamed?: boolean;
 }
@@ -157,6 +159,27 @@ export function saveRecentSites(storageKey: string, sites: readonly string[]): v
     window.localStorage.setItem(`${SITES_PREFIX}${storageKey}`, JSON.stringify(sites.slice(0, MAX_SITES)));
   } catch {
     // storage full or blocked: recent sites are a convenience
+  }
+}
+
+/* The website picked under the box: where a new conversation starts. */
+
+const PICKED_PREFIX = "mykavo-ask-site:";
+
+export function loadPickedSite(storageKey: string): string | null {
+  try {
+    const host = window.localStorage.getItem(`${PICKED_PREFIX}${storageKey}`);
+    return host && host.length < 254 ? host : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePickedSite(storageKey: string, host: string): void {
+  try {
+    window.localStorage.setItem(`${PICKED_PREFIX}${storageKey}`, host);
+  } catch {
+    // storage full or blocked: the pick still holds until the page closes
   }
 }
 

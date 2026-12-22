@@ -1,3 +1,4 @@
+import { changeLocation } from "@mykavo/shared/change-groups";
 import { z } from "zod";
 import { prisma, getUptimeStats, type Prisma } from "@mykavo/database";
 import { generateStructured, isUniqueViolation, markUsageDuplicate } from "./client";
@@ -115,16 +116,6 @@ async function findAt(websiteId: string, periodStart: Date): Promise<StoredSumma
   return summary ? { summary, createdAt: row.createdAt } : null;
 }
 
-const pathOf = (url: string | undefined) => {
-  if (!url) return "Site-wide";
-  try {
-    const u = new URL(url);
-    return u.pathname + u.search;
-  } catch {
-    return url;
-  }
-};
-
 /** The facts the note is written from: counts and the worst few changes, never page content. */
 async function summaryData(websiteId: string, now: Date) {
   const since = new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
@@ -164,6 +155,7 @@ async function summaryData(websiteId: string, now: Date) {
         category: true,
         status: true,
         detectedAt: true,
+        metadata: true,
         monitoredPage: { select: { url: true } },
       },
     }),
@@ -199,7 +191,7 @@ async function summaryData(websiteId: string, now: Date) {
       severity: c.severity,
       category: c.category,
       status: c.status,
-      page: pathOf(c.monitoredPage?.url),
+      page: changeLocation({ pageUrl: c.monitoredPage?.url ?? null, metadata: c.metadata }),
       detectedAt: c.detectedAt.toISOString().slice(0, 10),
     })),
     uptime: {
