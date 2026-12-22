@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
 import { ArrowDown, Download, FileDown, Globe, Menu, Pin, PinOff, Plug, Plus, Radar, RotateCcw } from "lucide-react";
 import { Composer, type ModelInfo } from "@/components/ask/ask-composer";
 import { EmptyState } from "@/components/ask/ask-empty";
@@ -12,6 +11,7 @@ import type { PrintReport } from "@/components/ask/ask-print";
 import { SelectionAsk } from "@/components/ask/ask-selection";
 import { isTypingTarget, ShortcutsDialog } from "@/components/ask/ask-shortcuts";
 import { AskSidebar, BetaPill, type QuotaView } from "@/components/ask/ask-sidebar";
+import { mainUrl } from "@/lib/ask/host";
 import type { AnswerStyle } from "@/lib/ask/answer-style";
 import type { Briefing } from "@/lib/ask/briefing";
 import type { ProposalView } from "@/lib/ask/proposals";
@@ -173,7 +173,6 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const scroller = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const autoSent = useRef(false);
-  const router = useRouter();
   // Conversations live in this browser, under a per-person key.
   const storageKey = useRef<string | null>(null);
   // A local chat whose expired server copy is being replaced by a new one.
@@ -366,7 +365,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 if (prev && prev !== line.id) replacing.current = prev;
                 return line.id;
               });
-              window.history.replaceState(null, "", `/ask?c=${encodeURIComponent(line.id)}`);
+              window.history.replaceState(null, "", `${window.location.pathname}?c=${encodeURIComponent(line.id)}`);
               break;
             case "status":
               tail = 0;
@@ -502,7 +501,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       if (!q || busy) return;
       if (!signedIn) {
         track("ask_kavo_signup_prompt", { from: "composer" });
-        router.push(`/signup?next=${encodeURIComponent(`/ask?q=${encodeURIComponent(q)}`)}`);
+        window.location.assign(mainUrl(`/signup?next=${encodeURIComponent(`/ask?q=${encodeURIComponent(q)}`)}`));
         return;
       }
       // Retry, or a sent edit: the last question and its answer make way for the new one.
@@ -547,7 +546,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           } catch {
             // keep the generic message
           }
-          if (err.code === "signin") router.push(`/login?next=${encodeURIComponent("/ask")}`);
+          if (err.code === "signin") window.location.assign(mainUrl(`/login?next=${encodeURIComponent("/ask")}`));
           patchLast((m) => ({ ...m, status: undefined, error: err }));
           return;
         }
@@ -592,7 +591,6 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       trimTail,
       patchLast,
       refreshSidebar,
-      router,
       model,
       models,
       style,
@@ -613,7 +611,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       setConversationId(id);
       setMessages(local ? local.messages.map((m) => (m.role === "user" ? m : { ...m })) : []);
       if (local?.model && models.allowed.includes(local.model)) setModel(local.model);
-      window.history.replaceState(null, "", `/ask?c=${encodeURIComponent(id)}`);
+      window.history.replaceState(null, "", `${window.location.pathname}?c=${encodeURIComponent(id)}`);
       // An answer still being written (the tab was closed mid-answer) lives
       // only in the server's working copy: pick it up from there.
       try {
@@ -655,7 +653,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     setEditingLast(false);
     stick.current = true;
     setAtBottom(true);
-    window.history.replaceState(null, "", "/ask");
+    window.history.replaceState(null, "", window.location.pathname);
     textarea.current?.focus();
   }, [busy]);
 
@@ -678,7 +676,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         setConversationId(null);
         setMessages([]);
         setEditingLast(false);
-        window.history.replaceState(null, "", "/ask");
+        window.history.replaceState(null, "", window.location.pathname);
       }
       showLocal();
       announce("Conversation deleted.");
@@ -1033,7 +1031,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                     : []),
                   { label: "Export as Markdown", icon: Download, onSelect: () => exportConversation(current.id) },
                   ...(threadSite
-                    ? [{ label: `Monitor ${threadSite}`, icon: Radar, onSelect: () => router.push(monitorHref(threadSite)) }]
+                    ? [{ label: `Monitor ${threadSite}`, icon: Radar, onSelect: () => window.location.assign(mainUrl(monitorHref(threadSite))) }]
                     : []),
                 ]}
               />

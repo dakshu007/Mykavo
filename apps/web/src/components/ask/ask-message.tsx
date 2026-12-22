@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import {
   ArrowRight,
   Check,
@@ -23,6 +22,7 @@ import {
 import type { ChecklistBinding } from "@/components/ask/ask-markdown";
 import { KavoLoader } from "@/components/ask/kavo-loader";
 import { KavoMark } from "@/components/ask/kavo-mark";
+import { mainUrl } from "@/lib/ask/host";
 import type { ProposalView } from "@/lib/ask/proposals";
 import type { AnswerFeedback } from "@/lib/ask/local-store";
 import type { CalloutKind } from "@/lib/ask/ui-callouts";
@@ -389,13 +389,12 @@ function WatchSite({ site, onHide }: { site: string; onHide?: () => void }) {
         pages change.
       </p>
       <span className="flex items-center gap-1">
-        <Link
-          href={monitorHref(site)}
-          prefetch={false}
+        <a
+          href={mainUrl(monitorHref(site))}
           className="inline-flex items-center gap-1.5 rounded-lg bg-kv-solid px-3 py-1.5 text-[12.5px] font-semibold text-[#FFD400] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
         >
           Start monitoring <ArrowRight className="size-3.5" aria-hidden />
-        </Link>
+        </a>
         {onHide ? (
           <button
             type="button"
@@ -440,13 +439,12 @@ export function ErrorCard({ error }: { error: AskErrorView }) {
     >
       <p>{error.message}</p>
       {upgrade ? (
-        <Link
-          href="/pricing"
-          prefetch={false}
+        <a
+          href={mainUrl("/pricing")}
           className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-kv-solid px-4 py-1.5 text-[13px] font-semibold text-[#FFD400]"
         >
           See plans
-        </Link>
+        </a>
       ) : null}
     </div>
   );

@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { emailOTP, twoFactor } from "better-auth/plugins";
+import { emailOTP, oneTimeToken, twoFactor } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
 import { createAuthMiddleware, APIError, getSessionFromCtx } from "better-auth/api";
 import { prisma, startTrial } from "@mykavo/database";
@@ -184,6 +184,10 @@ export const auth = betterAuth({
     "/email-otp/reset-password",
     "/email-otp/request-email-change",
     "/email-otp/change-email",
+    // Signing in on ask.mykavo.app: only our own server calls these, after its
+    // origin checks (api/ask/handoff and api/ask/session).
+    "/one-time-token/generate",
+    "/one-time-token/verify",
   ],
   emailAndPassword: {
     enabled: true,
@@ -275,6 +279,9 @@ export const auth = betterAuth({
   plugins: [
     expo(),
     twoFactor({ issuer: "MyKavo" }),
+    // Carries a sign-in from mykavo.app to ask.mykavo.app: single use, one
+    // minute, stored as a hash.
+    oneTimeToken({ expiresIn: 1, storeToken: "hashed", disableClientRequest: true }),
     // 6-digit email codes for new email/password accounts (lib/email-code.ts).
     // Only the confirm-your-address flow is used: the plugin's passwordless
     // sign-in, password reset and email change endpoints are disabled below.
