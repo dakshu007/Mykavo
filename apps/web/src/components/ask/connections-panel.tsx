@@ -233,8 +233,8 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
       <li
         key={r.provider}
         aria-labelledby={headingId}
-        className={`flex flex-col rounded-xl border bg-white transition ${
-          expanded ? "border-[#151515] shadow-[3px_3px_0_#151515] sm:col-span-2" : r.connection ? "border-[#12B76A]/45" : "border-[#151515]/12"
+        className={`flex flex-col rounded-xl border bg-kv-card transition ${
+          expanded ? "border-kv-ink shadow-[3px_3px_0_var(--kv-shadow)] sm:col-span-2" : r.connection ? "border-[#12B76A]/45" : "border-kv-ink/12"
         } ${justConnected === r.provider ? "ask-pop" : ""}`}
       >
         <div className="flex items-start gap-3 p-4 pb-3">
@@ -244,20 +244,20 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
               {r.name}
             </h4>
             {r.connection ? (
-              <p className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-[#E6F6EC] px-2 py-0.5 text-[11.5px] font-semibold text-[#05603A]">
+              <p className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full bg-kv-green-bg px-2 py-0.5 text-[11.5px] font-semibold text-kv-green">
                 <Check className="size-3 shrink-0" aria-hidden />
                 <span className="truncate">Connected{r.connection.accountLabel ? ` as ${r.connection.accountLabel}` : ""}</span>
               </p>
             ) : (
-              <p className="mt-1 text-[12px] text-[#6B6B60]">{groupOf(r.provider) || "Not connected"}</p>
+              <p className="mt-1 text-[12px] text-kv-mut">{groupOf(r.provider) || "Not connected"}</p>
             )}
           </div>
         </div>
 
         {ability ? (
-          <div className="mx-4 mb-3 space-y-1.5 rounded-lg bg-[#F7F5EC] px-3 py-2.5 text-[12.5px] leading-[18px] text-[#3D3D36]">
+          <div className="mx-4 mb-3 space-y-1.5 rounded-lg bg-kv-side px-3 py-2.5 text-[12.5px] leading-[18px] text-kv-body">
             <p className="flex gap-2">
-              <Eye className="mt-px size-3.5 shrink-0 text-[#6B6B60]" aria-hidden />
+              <Eye className="mt-px size-3.5 shrink-0 text-kv-mut" aria-hidden />
               <span>
                 <span className="sr-only">Kavo reads: </span>
                 {ability.reads}
@@ -265,14 +265,14 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
             </p>
             <p className="flex gap-2">
               {ability.acts ? (
-                <Zap className="mt-px size-3.5 shrink-0 text-[#151515]" aria-hidden />
+                <Zap className="mt-px size-3.5 shrink-0 text-kv-ink" aria-hidden />
               ) : (
-                <Lock className="mt-px size-3.5 shrink-0 text-[#6B6B60]" aria-hidden />
+                <Lock className="mt-px size-3.5 shrink-0 text-kv-mut" aria-hidden />
               )}
               <span>
                 {ability.acts ? (
                   <>
-                    <span className="font-semibold text-[#151515]">With your approval: </span>
+                    <span className="font-semibold text-kv-ink">With your approval: </span>
                     {ability.acts}
                   </>
                 ) : (
@@ -283,16 +283,16 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
           </div>
         ) : null}
 
-        <div className="mt-auto flex min-h-[44px] flex-wrap items-center gap-2 border-t border-[#151515]/8 px-4 py-2.5">
+        <div className="mt-auto flex min-h-[44px] flex-wrap items-center gap-2 border-t border-kv-ink/8 px-4 py-2.5">
           {r.connection ? (
             confirming === r.provider ? (
               <div className="flex w-full flex-wrap items-center gap-2" role="group" aria-label={`Disconnect ${r.name}?`}>
-                <span className="text-[12.5px] text-[#7A271A]">Disconnect {r.name}? Kavo will no longer see it.</span>
+                <span className="text-[12.5px] text-kv-red">Disconnect {r.name}? Kavo will no longer see it.</span>
                 <span className="ml-auto flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => void disconnect(r)}
-                    className="rounded-lg bg-[#B42318] px-2.5 py-1 text-[12.5px] font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515]"
+                    className="rounded-lg bg-[#B42318] px-2.5 py-1 text-[12.5px] font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink"
                   >
                     Disconnect
                   </button>
@@ -300,7 +300,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
                     type="button"
                     autoFocus
                     onClick={() => setConfirming(null)}
-                    className="rounded-lg px-2.5 py-1 text-[12.5px] font-semibold hover:bg-[#151515]/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515]"
+                    className="rounded-lg px-2.5 py-1 text-[12.5px] font-semibold hover:bg-kv-ink/5 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink"
                   >
                     Keep
                   </button>
@@ -308,12 +308,12 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
               </div>
             ) : (
               <>
-                <span className="text-[12px] text-[#9C9E93]">{since ? `Since ${since}` : "Connected"}</span>
+                <span className="text-[12px] text-kv-faint">{since ? `Since ${since}` : "Connected"}</span>
                 {canManage ? (
                   <button
                     type="button"
                     onClick={() => setConfirming(r.provider)}
-                    className="ml-auto rounded-lg px-2 py-1 text-[12.5px] font-semibold text-[#B42318] hover:bg-[#FFF1F0] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515]"
+                    className="ml-auto rounded-lg px-2 py-1 text-[12.5px] font-semibold text-kv-red hover:bg-kv-red-bg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink"
                     aria-label={`Disconnect ${r.name}`}
                   >
                     Disconnect
@@ -331,8 +331,8 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
                 setValues({});
                 setError(null);
               }}
-              className={`ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515] ${
-                expanded ? "text-[#3D3D36] hover:bg-[#151515]/5" : "bg-[#151515] text-[#FFD400] hover:bg-[#2A2A25]"
+              className={`ml-auto inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12.5px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink ${
+                expanded ? "text-kv-body hover:bg-kv-ink/5" : "bg-kv-solid text-[#FFD400] hover:bg-kv-text"
               }`}
             >
               {expanded ? (
@@ -346,22 +346,22 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
               )}
             </button>
           ) : (
-            <span className="text-[12px] text-[#9C9E93]">Not connected</span>
+            <span className="text-[12px] text-kv-faint">Not connected</span>
           )}
         </div>
 
         {expanded ? (
-          <div id={`conn-${r.provider}-form`} className="grid gap-4 border-t border-[#151515]/10 px-4 py-4 md:grid-cols-[1fr_1fr]">
+          <div id={`conn-${r.provider}-form`} className="grid gap-4 border-t border-kv-ink/10 px-4 py-4 md:grid-cols-[1fr_1fr]">
             <div>
-              <p className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#6B6B60]">How to get it</p>
-              <ol className="space-y-2 text-[13px] leading-5 text-[#3D3D36]">
+              <p className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-kv-mut">How to get it</p>
+              <ol className="space-y-2 text-[13px] leading-5 text-kv-body">
                 {[
                   <a
                     key="link"
                     href={r.help.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-2"
+                    className="inline-flex items-center gap-1 font-semibold text-kv-ink underline decoration-[#FFD400] decoration-2 underline-offset-2"
                   >
                     {r.help.linkLabel ?? `Open ${r.name} tokens`} <ExternalLink className="size-3" aria-hidden />
                     <span className="sr-only"> (opens in a new tab)</span>
@@ -372,7 +372,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
                   <li key={i} className="flex gap-2.5">
                     <span
                       aria-hidden
-                      className="mt-px inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-[#151515] font-mono text-[10.5px] font-bold text-[#FFD400]"
+                      className="mt-px inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-kv-solid font-mono text-[10.5px] font-bold text-[#FFD400]"
                     >
                       {i + 1}
                     </span>
@@ -386,16 +386,16 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
                 e.preventDefault();
                 void connect(r, fields);
               }}
-              className="space-y-2.5 md:border-l md:border-[#151515]/10 md:pl-4"
+              className="space-y-2.5 md:border-l md:border-kv-ink/10 md:pl-4"
               aria-label={`Connect ${r.name}`}
             >
               {fields.map((f, i) => {
                 const id = `connect-${r.provider}-${f.name}`;
                 return (
                   <div key={f.name}>
-                    <label htmlFor={id} className="mb-1 block text-[12.5px] font-semibold text-[#3D3D36]">
+                    <label htmlFor={id} className="mb-1 block text-[12.5px] font-semibold text-kv-body">
                       {f.label}
-                      {f.required ? null : <span className="font-normal text-[#6B6B60]"> (optional)</span>}
+                      {f.required ? null : <span className="font-normal text-kv-mut"> (optional)</span>}
                     </label>
                     <input
                       id={id}
@@ -411,7 +411,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
                       value={values[f.name] ?? ""}
                       onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))}
                       placeholder={f.placeholder}
-                      className="w-full min-w-0 rounded-lg border border-[#151515]/30 bg-white px-3 py-2 font-mono text-[16px] outline-none focus:border-[#151515] focus-visible:ring-2 focus-visible:ring-[#FFD400] sm:text-[13px]"
+                      className="w-full min-w-0 rounded-lg border border-kv-ink/30 bg-kv-card px-3 py-2 font-mono text-[16px] outline-none focus:border-kv-ink focus-visible:ring-2 focus-visible:ring-[#FFD400] sm:text-[13px]"
                     />
                   </div>
                 );
@@ -419,16 +419,16 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
               <button
                 type="submit"
                 disabled={busy || !isComplete(fields, values)}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#151515] px-3 py-2.5 text-[13px] font-semibold text-[#FFD400] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515] disabled:opacity-40"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-kv-solid px-3 py-2.5 text-[13px] font-semibold text-[#FFD400] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:opacity-40"
               >
                 {busy ? <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden /> : <Lock className="size-3.5" aria-hidden />}
                 {busy ? "Checking with " + r.name + "..." : `Connect ${r.name}`}
               </button>
-              <p className="flex items-start gap-1.5 text-[11.5px] leading-4 text-[#6B6B60]">
+              <p className="flex items-start gap-1.5 text-[11.5px] leading-4 text-kv-mut">
                 <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden /> Checked with {r.name}, then stored encrypted. Never shown again.
               </p>
               {error ? (
-                <p className="rounded-lg bg-[#FFF1F0] px-3 py-2 text-[13px] text-[#B42318]" role="alert">
+                <p className="rounded-lg bg-kv-red-bg px-3 py-2 text-[13px] text-kv-red" role="alert">
                   {error}
                 </p>
               ) : null}
@@ -441,7 +441,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#151515]/45 p-0 sm:items-center sm:p-6"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 sm:items-center sm:p-6"
       role="presentation"
       data-lenis-prevent
       onMouseDown={(e) => {
@@ -454,25 +454,25 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="ask-pop flex max-h-[94svh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-[#151515] bg-[#FBFAF3] shadow-[4px_4px_0_#151515] outline-none sm:max-h-[88svh] sm:rounded-2xl"
+        className="ask-pop flex max-h-[94svh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-kv-ink bg-kv-bg shadow-[4px_4px_0_var(--kv-shadow)] outline-none sm:max-h-[88svh] sm:rounded-2xl"
       >
         {/* Header: stays put while the list scrolls. */}
-        <div className="shrink-0 border-b border-[#151515]/10 bg-[#FBFAF3] px-4 pb-3 pt-4 sm:px-5">
+        <div className="shrink-0 border-b border-kv-ink/10 bg-kv-bg px-4 pb-3 pt-4 sm:px-5">
           <div className="flex items-start gap-3">
-            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#151515] text-[#FFD400]">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-kv-solid text-[#FFD400]">
               <Plug className="size-4" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="flex items-center gap-2 text-[17px] font-semibold leading-6">
                 Connections
-                <span className="rounded-full border border-[#151515]/20 bg-[#FFF3B0] px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider">
+                <span className="rounded-full border border-kv-ink/20 bg-kv-pale px-1.5 py-px font-mono text-[9.5px] font-bold uppercase tracking-wider">
                   Beta
                 </span>
               </h2>
-              <p className="text-[12.5px] leading-5 text-[#6B6B60]">
+              <p className="text-[12.5px] leading-5 text-kv-mut">
                 {rows ? (
                   <>
-                    <span className="font-semibold text-[#151515]">{connectedSummary(rows)}</span>
+                    <span className="font-semibold text-kv-ink">{connectedSummary(rows)}</span>
                     <span aria-hidden> · </span>
                   </>
                 ) : null}
@@ -482,7 +482,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               onClick={onClose}
-              className="-mr-1 rounded-lg p-1.5 hover:bg-[#151515]/5 focus-visible:outline-2 focus-visible:outline-[#151515]"
+              className="-mr-1 rounded-lg p-1.5 hover:bg-kv-ink/5 focus-visible:outline-2 focus-visible:outline-kv-ink"
               aria-label="Close connections"
             >
               <X className="size-5" aria-hidden />
@@ -490,7 +490,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
           </div>
           {rows && rows.length > 0 ? (
             <div
-              className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#151515]/8"
+              className="mt-3 h-1.5 overflow-hidden rounded-full bg-kv-ink/8"
               role="progressbar"
               aria-label="Services connected"
               aria-valuemin={0}
@@ -505,7 +505,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
               <label htmlFor="conn-search" className="sr-only">
                 Search services
               </label>
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[#9C9E93]" aria-hidden />
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-kv-faint" aria-hidden />
               <input
                 id="conn-search"
                 type="search"
@@ -513,18 +513,18 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search: GitHub, DNS, redeploy..."
                 autoComplete="off"
-                className="w-full rounded-lg border border-[#151515]/15 bg-white py-2 pl-8 pr-3 text-[16px] outline-none placeholder:text-[#9C9E93] focus:border-[#151515] focus-visible:ring-2 focus-visible:ring-[#FFD400] sm:text-[13.5px] [&::-webkit-search-cancel-button]:hidden"
+                className="w-full rounded-lg border border-kv-ink/15 bg-kv-card py-2 pl-8 pr-3 text-[16px] outline-none placeholder:text-kv-faint focus:border-kv-ink focus-visible:ring-2 focus-visible:ring-[#FFD400] sm:text-[13.5px] [&::-webkit-search-cancel-button]:hidden"
               />
             </div>
-            <div className="flex shrink-0 rounded-lg border border-[#151515]/15 bg-white p-0.5" role="group" aria-label="Show">
+            <div className="flex shrink-0 rounded-lg border border-kv-ink/15 bg-kv-card p-0.5" role="group" aria-label="Show">
               {FILTERS.map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   aria-pressed={filter === f.id}
                   onClick={() => setFilter(f.id)}
-                  className={`flex-1 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515] sm:flex-none ${
-                    filter === f.id ? "bg-[#151515] text-white" : "text-[#6B6B60] hover:text-[#151515]"
+                  className={`flex-1 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink sm:flex-none ${
+                    filter === f.id ? "bg-kv-solid text-white" : "text-kv-mut hover:text-kv-ink"
                   }`}
                 >
                   {f.label}
@@ -542,28 +542,28 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
           data-testid="connections-scroll"
         >
           {!canManage && rows ? (
-            <p className="mb-4 rounded-lg bg-[#FFF8D6] px-3 py-2 text-[13px]">Only workspace owners and admins can connect services.</p>
+            <p className="mb-4 rounded-lg bg-kv-pale2 px-3 py-2 text-[13px]">Only workspace owners and admins can connect services.</p>
           ) : null}
           {rows === null && !failed ? (
-            <div className="flex flex-col items-center justify-center gap-3 py-14 text-[13px] text-[#6B6B60]">
+            <div className="flex flex-col items-center justify-center gap-3 py-14 text-[13px] text-kv-mut">
               <KavoLoader size={56} label="Loading your connections" />
               <p aria-hidden>Loading your connections...</p>
             </div>
           ) : null}
           {failed && rows === null ? (
-            <div className="flex flex-col items-center gap-3 py-12 text-center text-[13.5px] text-[#3D3D36]" role="alert">
+            <div className="flex flex-col items-center gap-3 py-12 text-center text-[13.5px] text-kv-body" role="alert">
               <p>Couldn&apos;t load your connections.</p>
               <button
                 type="button"
                 onClick={() => void load()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#151515] bg-white px-3 py-1.5 font-semibold shadow-[2px_2px_0_#151515]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-kv-ink bg-kv-card px-3 py-1.5 font-semibold shadow-[2px_2px_0_var(--kv-shadow)]"
               >
                 <RotateCcw className="size-3.5" aria-hidden /> Try again
               </button>
             </div>
           ) : null}
           {rows && visible.length === 0 ? (
-            <div className="py-10 text-center text-[13.5px] text-[#6B6B60]" role="status">
+            <div className="py-10 text-center text-[13.5px] text-kv-mut" role="status">
               <p>
                 {query.trim() ? <>No services match &ldquo;{query.trim()}&rdquo;.</> : filter === "connected" ? "Nothing connected yet." : "Everything is connected."}
               </p>
@@ -573,7 +573,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
                   setQuery("");
                   setFilter("all");
                 }}
-                className="mt-2 font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-2"
+                className="mt-2 font-semibold text-kv-ink underline decoration-[#FFD400] decoration-2 underline-offset-2"
               >
                 Show all services
               </button>
@@ -584,7 +584,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
               <section key={s.title} aria-labelledby={`connections-${slug(s.title)}`}>
                 <h3
                   id={`connections-${slug(s.title)}`}
-                  className="mb-2.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#6B6B60]"
+                  className="mb-2.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-kv-mut"
                 >
                   {s.title}
                 </h3>
@@ -593,7 +593,7 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
             ))}
           </div>
           {rows && rows.length > 0 ? (
-            <p className="mt-6 flex items-start gap-2 text-[12px] leading-5 text-[#6B6B60]">
+            <p className="mt-6 flex items-start gap-2 text-[12px] leading-5 text-kv-mut">
               <ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
               Credentials are checked with each service, encrypted, and never shown again. Kavo proposes changes; nothing happens until you
               press Approve.

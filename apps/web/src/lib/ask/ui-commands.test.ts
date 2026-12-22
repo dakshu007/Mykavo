@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySlashCommand, matchSlashCommands, SLASH_COMMANDS } from "./ui-commands";
+import { applySlashCommand, matchSlashCommands, PLAYBOOK_GROUPS, SLASH_COMMANDS } from "./ui-commands";
 
 describe("slash commands", () => {
   it("opens only for a single /word at the start", () => {
@@ -10,7 +10,7 @@ describe("slash commands", () => {
   });
 
   it("puts prefix matches first, then other matches", () => {
-    expect(matchSlashCommands("/re")!.map((c) => c.id)).toEqual(["redirects", "client-report", "compare"]);
+    expect(matchSlashCommands("/re")!.map((c) => c.id)).toEqual(["redirects", "compare", "ai-search", "schema", "client-report"]);
     expect(matchSlashCommands("/AUD")!.map((c) => c.id)).toEqual(["audit"]);
     expect(matchSlashCommands("/google")!.map((c) => c.id)).toEqual(["robots"]);
     expect(matchSlashCommands("/zzz")).toEqual([]);
@@ -18,10 +18,15 @@ describe("slash commands", () => {
 
   it("fills in the site only for prompts that take one", () => {
     const audit = SLASH_COMMANDS.find((c) => c.id === "audit")!;
-    const fix = SLASH_COMMANDS.find((c) => c.id === "fix")!;
+    const report = SLASH_COMMANDS.find((c) => c.id === "client-report")!;
     expect(applySlashCommand(audit, "example.com")).toMatch(/: example\.com$/);
     expect(applySlashCommand(audit, null)).toBe(audit.prompt);
-    expect(applySlashCommand(fix, "example.com")).toBe(fix.prompt);
+    expect(applySlashCommand(report, "example.com")).toBe(report.prompt);
+  });
+
+  it("has a starter for every group, and every starter takes a site", () => {
+    for (const g of PLAYBOOK_GROUPS) expect(SLASH_COMMANDS.filter((c) => c.group === g.id && !c.needsThread).length).toBeGreaterThanOrEqual(2);
+    for (const c of SLASH_COMMANDS) expect(c.prompt.endsWith(" ")).toBe(!c.needsThread);
   });
 
   it("uses no long dashes in any copy", () => {

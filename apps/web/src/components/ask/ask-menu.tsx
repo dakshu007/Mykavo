@@ -103,7 +103,7 @@ export function ActionsMenu({
             openMenu();
           }
         }}
-        className={`inline-flex items-center justify-center rounded-md p-1.5 text-[#6B6B60] transition hover:bg-[#151515]/5 hover:text-[#151515] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515] ${buttonClassName}`}
+        className={`inline-flex items-center justify-center rounded-md p-1.5 text-kv-mut transition hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink ${buttonClassName}`}
       >
         <MoreHorizontal className="size-4" aria-hidden />
       </button>
@@ -115,7 +115,7 @@ export function ActionsMenu({
           aria-label={label}
           onKeyDown={onMenuKey}
           style={{ top: place.top, bottom: place.bottom, right: place.right }}
-          className="fixed z-[60] max-h-[70svh] w-56 overflow-y-auto overscroll-contain rounded-xl border border-[#151515] bg-white p-1 shadow-[3px_3px_0_#151515]"
+          className="fixed z-[60] max-h-[70svh] w-56 overflow-y-auto overscroll-contain rounded-xl border border-kv-ink bg-kv-card p-1 shadow-[3px_3px_0_var(--kv-shadow)]"
           data-lenis-prevent
         >
           {actions.map((a) => (
@@ -128,7 +128,7 @@ export function ActionsMenu({
                 close(false);
                 a.onSelect();
               }}
-              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] outline-none focus:bg-[#F3F1E6] ${a.danger ? "text-[#B42318]" : "text-[#151515]"} hover:bg-[#F3F1E6]`}
+              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] outline-none focus:bg-kv-side ${a.danger ? "text-kv-red" : "text-kv-ink"} hover:bg-kv-side`}
             >
               <a.icon className="size-3.5 shrink-0" aria-hidden />
               {a.label}

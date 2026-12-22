@@ -1,15 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowRight, Check, Copy, FileDown, Loader2, Pencil, Radar, RotateCcw, ThumbsDown, ThumbsUp, X } from "lucide-react";
-import { AskMarkdown, type ChecklistBinding } from "@/components/ask/ask-markdown";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Copy,
+  FileDown,
+  Loader2,
+  Pencil,
+  Radar,
+  RotateCcw,
+  ShieldCheck,
+  Square,
+  ThumbsDown,
+  ThumbsUp,
+  Volume2,
+  X,
+} from "lucide-react";
+import type { ChecklistBinding } from "@/components/ask/ask-markdown";
 import { KavoLoader } from "@/components/ask/kavo-loader";
 import { KavoMark } from "@/components/ask/kavo-mark";
-import { ProposalCard } from "@/components/ask/proposal-card";
 import type { ProposalView } from "@/lib/ask/proposals";
 import type { AnswerFeedback } from "@/lib/ask/local-store";
+import type { CalloutKind } from "@/lib/ask/ui-callouts";
+import { followUpsFor, readFindings, speechChunks } from "@/lib/ask/ui-findings";
 import { monitorHref } from "@/lib/ask/ui-sites";
+
+// Neither is needed until there is an answer to show, so the first screen
+// does not carry them. ask-app starts loading the first one while the person
+// types (preloadAnswer).
+const AskMarkdown = dynamic(() => import("@/components/ask/ask-markdown").then((m) => m.AskMarkdown));
+const ProposalCard = dynamic(() => import("@/components/ask/proposal-card").then((m) => m.ProposalCard));
+
+export function preloadAnswer(): void {
+  void import("@/components/ask/ask-markdown");
+}
 
 /**
  * One turn of the Ask Kavo thread. A question can be edited while it is the
@@ -36,14 +64,14 @@ export interface AssistantView {
 export function UserMessage({ text, onEdit }: { text: string; onEdit?: () => void }) {
   return (
     <div className="ask-msg-in group my-6 flex flex-col items-end">
-      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-[#151515] px-4 py-2.5 text-[15px] leading-6 text-white">
+      <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-br-md bg-kv-solid px-4 py-2.5 text-[15px] leading-6 text-white">
         {text}
       </div>
       {onEdit ? (
         <button
           type="button"
           onClick={onEdit}
-          className="mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-[#6B6B60] transition hover:bg-[#151515]/5 hover:text-[#151515] focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+          className="mt-1 inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-medium text-kv-mut transition hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
           aria-label="Edit your last question"
         >
           <Pencil className="size-3" aria-hidden /> Edit
@@ -84,27 +112,33 @@ export function AssistantMessage({
 }) {
   const working = Boolean(m.status);
   const finished = !thinking && !working;
+  const body = useRef<HTMLDivElement>(null);
   return (
     <div className="ask-msg-in my-6 flex gap-3">
       {thinking ? <KavoLoader size={28} className="mt-1" /> : <KavoMark size={28} className="mt-1" />}
       <div className="min-w-0 flex-1">
         {/* Before the first words: the live timeline. Once text arrives: chips, and the step at the bottom. */}
-        {working && !m.text ? <CheckTimeline checks={m.checks} status={m.status!} /> : <CheckChips checks={m.checks} />}
-        {m.text ? <AskMarkdown text={m.text} streaming={streaming} checklist={finished ? checklist : undefined} /> : null}
+        {working && !m.text ? <CheckTimeline checks={m.checks} status={m.status!} /> : <Evidence checks={m.checks} />}
+        {finished && m.text ? <FindingsStrip text={m.text} body={body} /> : null}
+        {m.text ? (
+          <div ref={body}>
+            <AskMarkdown text={m.text} streaming={streaming} checklist={finished ? checklist : undefined} onVerify={isLast && finished ? onAsk : undefined} />
+          </div>
+        ) : null}
         {m.proposals?.map((p) => (
           <ProposalCard key={p.id} initial={p} onAsk={onAsk} />
         ))}
         {working && m.text ? (
-          <p className="mt-2 flex items-center gap-2 text-[13.5px] text-[#6B6B60]" aria-live="polite">
+          <p className="mt-2 flex items-center gap-2 text-[13.5px] text-kv-mut" aria-live="polite">
             <KavoLoader size={18} /> {m.status}...
           </p>
         ) : null}
-        {m.stopped ? <p className="mt-2 text-[13px] italic text-[#6B6B60]">You stopped this answer.</p> : null}
+        {m.stopped ? <p className="mt-2 text-[13px] italic text-kv-mut">You stopped this answer.</p> : null}
         {m.error ? <ErrorCard error={m.error} /> : null}
         {finished && (m.text || m.stopped || m.error) ? (
           <ActionRow message={m} isLast={isLast} onRetry={onRetry} onFeedback={onFeedback} onReport={onReport} />
         ) : null}
-        {isLast && finished && !m.error && !m.stopped && m.text ? <FollowUps onPick={onAsk} /> : null}
+        {isLast && finished && !m.error && !m.stopped && m.text ? <FollowUps message={m} onPick={onAsk} /> : null}
         {isLast && finished && !m.error && m.text && watchSite ? <WatchSite site={watchSite} onHide={onHideWatch} /> : null}
       </div>
     </div>
@@ -115,8 +149,8 @@ export function AssistantMessage({
 function CheckTimeline({ checks, status }: { checks: string[]; status: string }) {
   const statusIsCheck = checks.includes(status);
   return (
-    <div className="mb-3 rounded-xl border border-[#151515]/10 bg-white px-3.5 py-2.5" aria-live="polite">
-      <p className="mb-1.5 flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-[#6B6B60]">
+    <div className="mb-3 rounded-xl border border-kv-ink/10 bg-kv-card px-3.5 py-2.5" aria-live="polite">
+      <p className="mb-1.5 flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-kv-mut">
         <KavoLoader size={20} />
         {checks.length > 0 ? "Kavo is checking..." : "Kavo is on it..."}
       </p>
@@ -124,13 +158,13 @@ function CheckTimeline({ checks, status }: { checks: string[]; status: string })
         {checks.map((c) => {
           const live = c === status;
           return (
-            <li key={c} className="ask-step flex items-start gap-2 text-[13px] leading-5 text-[#3D3D36]">
+            <li key={c} className="ask-step flex items-start gap-2 text-[13px] leading-5 text-kv-body">
               {live ? (
-                <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-[#151515] motion-reduce:animate-none" aria-hidden />
+                <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin text-kv-ink motion-reduce:animate-none" aria-hidden />
               ) : (
                 <Check className="mt-0.5 size-3.5 shrink-0 text-[#12B76A]" aria-hidden />
               )}
-              <span className={`min-w-0 break-words ${live ? "font-medium text-[#151515]" : ""}`}>
+              <span className={`min-w-0 break-words ${live ? "font-medium text-kv-ink" : ""}`}>
                 {c}
                 {live ? "..." : ""}
                 <span className="sr-only">{live ? " (in progress)" : " (done)"}</span>
@@ -139,7 +173,7 @@ function CheckTimeline({ checks, status }: { checks: string[]; status: string })
           );
         })}
         {!statusIsCheck ? (
-          <li className="ask-step flex items-start gap-2 text-[13px] font-medium leading-5 text-[#151515]">
+          <li className="ask-step flex items-start gap-2 text-[13px] font-medium leading-5 text-kv-ink">
             <Loader2 className="mt-0.5 size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden />
             <span className="min-w-0 break-words">{status}...</span>
           </li>
@@ -149,25 +183,120 @@ function CheckTimeline({ checks, status }: { checks: string[]; status: string })
   );
 }
 
-/** Settled: the checks as small chips, the evidence behind the answer. */
-function CheckChips({ checks }: { checks: string[] }) {
+/** Settled: what the answer is based on, folded into one line. */
+function Evidence({ checks }: { checks: string[] }) {
   if (checks.length === 0) return null;
   return (
-    <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="Checks Kavo ran">
-      {checks.map((c) => (
-        <li
-          key={c}
-          className="inline-flex max-w-full items-center gap-1 rounded-full border border-[#151515]/10 bg-white px-2.5 py-0.5 text-[12px] text-[#6B6B60]"
-        >
-          <Check className="size-3 shrink-0 text-[#12B76A]" aria-hidden /> <span className="truncate">{c}</span>
-        </li>
-      ))}
-    </ul>
+    <details className="group mb-3">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-full border border-kv-ink/12 bg-kv-card px-2.5 py-1 text-[12.5px] font-medium text-kv-mut transition hover:border-kv-ink/40 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink [&::-webkit-details-marker]:hidden">
+        <ShieldCheck className="size-3.5 text-[#12B76A]" aria-hidden />
+        Based on {checks.length} live {checks.length === 1 ? "check" : "checks"}
+        <ChevronDown className="size-3.5 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+      </summary>
+      <ul className="mt-2 space-y-1 border-l-2 border-[#12B76A]/50 pl-3">
+        {checks.map((c) => (
+          <li key={c} className="break-words text-[13px] leading-5 text-kv-body">
+            {c}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+const FINDING: Record<CalloutKind, { one: string; many: string; style: string }> = {
+  critical: { one: "critical", many: "critical", style: "bg-kv-red-bg text-kv-red hover:ring-kv-red" },
+  warning: { one: "warning", many: "warnings", style: "bg-kv-amber-bg text-kv-amber hover:ring-kv-amber" },
+  tip: { one: "tip", many: "tips", style: "bg-kv-blue-bg text-kv-blue hover:ring-kv-blue" },
+  ok: { one: "looks good", many: "look good", style: "bg-kv-green-bg text-kv-green hover:ring-kv-green" },
+};
+
+/** The answer at a glance: how many findings of each kind. Pressing one walks through them. */
+function FindingsStrip({ text, body }: { text: string; body: React.RefObject<HTMLDivElement | null> }) {
+  const at = useRef<Partial<Record<CalloutKind, number>>>({});
+  const { counts, total } = readFindings(text);
+  if (total < 2) return null;
+  const jump = (kind: CalloutKind) => {
+    const found = body.current?.querySelectorAll<HTMLElement>(`[data-finding="${kind}"]`);
+    if (!found?.length) return;
+    const n = (at.current[kind] ?? -1) + 1;
+    at.current[kind] = n;
+    const el = found[n % found.length];
+    el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    el.classList.remove("ask-flash");
+    void el.offsetWidth; // restart the highlight when the same one is pressed again
+    el.classList.add("ask-flash");
+  };
+  return (
+    <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="Findings in this answer">
+      {(Object.keys(FINDING) as CalloutKind[])
+        .filter((k) => counts[k] > 0)
+        .map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => jump(k)}
+            className={`rounded-lg px-2.5 py-1 text-[12.5px] font-semibold ring-1 ring-transparent transition focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink ${FINDING[k].style}`}
+          >
+            {counts[k]} {counts[k] === 1 ? FINDING[k].one : FINDING[k].many}
+          </button>
+        ))}
+    </div>
+  );
+}
+
+/** Reads an answer aloud with the browser's own voices: free, private and offline. */
+function ListenButton({ text }: { text: string }) {
+  const [speaking, setSpeaking] = useState(false);
+  const mine = useRef(false);
+
+  // Leaving the answer stops the voice.
+  useEffect(
+    () => () => {
+      if (mine.current) window.speechSynthesis?.cancel();
+    },
+    [],
+  );
+
+  return (
+    <button
+      type="button"
+      className={actionBtn}
+      aria-pressed={speaking}
+      title={speaking ? "Stop reading" : "Read this answer aloud"}
+      onClick={() => {
+        const synth = window.speechSynthesis;
+        if (!synth) return;
+        synth.cancel();
+        if (speaking) {
+          mine.current = false;
+          setSpeaking(false);
+          return;
+        }
+        const chunks = speechChunks(text);
+        const finish = () => {
+          mine.current = false;
+          setSpeaking(false);
+        };
+        chunks.forEach((chunk, i) => {
+          const u = new SpeechSynthesisUtterance(chunk);
+          u.lang = document.documentElement.lang || "en";
+          u.onerror = finish;
+          if (i === chunks.length - 1) u.onend = finish;
+          synth.speak(u);
+        });
+        mine.current = chunks.length > 0;
+        setSpeaking(chunks.length > 0);
+      }}
+    >
+      {speaking ? <Square className="size-3 fill-current" aria-hidden /> : <Volume2 className="size-3.5" aria-hidden />}
+      {speaking ? "Stop" : "Listen"}
+    </button>
   );
 }
 
 const actionBtn =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-[#6B6B60] transition hover:bg-[#151515]/5 hover:text-[#151515] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515]";
+  "inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[12.5px] font-medium text-kv-mut transition hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink";
 
 function ActionRow({
   message: m,
@@ -208,7 +337,7 @@ function ActionRow({
           <>
             <button
               type="button"
-              className={`${actionBtn} ${m.feedback === "up" ? "bg-[#E6F6EC] text-[#0E7A45] hover:bg-[#E6F6EC] hover:text-[#0E7A45]" : ""}`}
+              className={`${actionBtn} ${m.feedback === "up" ? "bg-kv-green-bg text-kv-green hover:bg-kv-green-bg hover:text-kv-green" : ""}`}
               aria-pressed={m.feedback === "up"}
               aria-label="Good answer"
               title="Good answer"
@@ -218,7 +347,7 @@ function ActionRow({
             </button>
             <button
               type="button"
-              className={`${actionBtn} ${m.feedback === "down" ? "bg-[#FFF1F0] text-[#B42318] hover:bg-[#FFF1F0] hover:text-[#B42318]" : ""}`}
+              className={`${actionBtn} ${m.feedback === "down" ? "bg-kv-red-bg text-kv-red hover:bg-kv-red-bg hover:text-kv-red" : ""}`}
               aria-pressed={m.feedback === "down"}
               aria-label="Not helpful"
               title="Not helpful"
@@ -229,6 +358,7 @@ function ActionRow({
             <button type="button" className={actionBtn} onClick={onReport} title="Print or save as PDF" data-tour="report">
               <FileDown className="size-3.5" aria-hidden /> Report
             </button>
+            <ListenButton text={m.text} />
           </>
         ) : null}
         {isLast && onRetry ? (
@@ -238,48 +368,31 @@ function ActionRow({
         ) : null}
       </div>
       {m.feedback === "down" && isLast ? (
-        <p className="mt-1 text-[12px] text-[#6B6B60]">Thanks. Tell Kavo what was off in your next message and it will try again.</p>
+        <p className="mt-1 text-[12px] text-kv-mut">Thanks. Tell Kavo what was off in your next message and it will try again.</p>
       ) : null}
     </div>
   );
 }
-
-/** One-click next steps under Kavo's latest answer. */
-const FOLLOW_UPS = [
-  {
-    label: "Check my fix",
-    question: "I've applied the fixes. Check the page again now and tell me which issues are fixed and which still need work.",
-  },
-  {
-    label: "Explain it for my client",
-    question:
-      "Rewrite your findings as a short, friendly note I can send to my client: no jargon, what was wrong, why it matters for their business, and what we're doing about it.",
-  },
-  {
-    label: "What should I fix first?",
-    question: "Give me a prioritised to-do list from this conversation: the single most important fix first, with how long each will take.",
-  },
-];
 
 /** A quiet nudge to keep watching the site this conversation was about. */
 function WatchSite({ site, onHide }: { site: string; onHide?: () => void }) {
   return (
     <aside
       aria-label={`Monitor ${site}`}
-      className="ask-msg-in mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-[#151515]/25 bg-white/70 px-3.5 py-3"
+      className="ask-msg-in mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-dashed border-kv-ink/25 bg-kv-card/70 px-3.5 py-3"
     >
-      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-[#151515] bg-[#FFD400]">
+      <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border border-kv-ink bg-[#FFD400]">
         <Radar className="size-4" aria-hidden />
       </span>
-      <p className="min-w-0 flex-1 basis-56 text-[13px] leading-5 text-[#3D3D36]">
-        <span className="font-semibold text-[#151515]">Monitor {site} with MyKavo.</span> Get an alert when its tags, redirects, scripts or
+      <p className="min-w-0 flex-1 basis-56 text-[13px] leading-5 text-kv-body">
+        <span className="font-semibold text-kv-ink">Monitor {site} with MyKavo.</span> Get an alert when its tags, redirects, scripts or
         pages change.
       </p>
       <span className="flex items-center gap-1">
         <Link
           href={monitorHref(site)}
           prefetch={false}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#151515] px-3 py-1.5 text-[12.5px] font-semibold text-[#FFD400] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515]"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-kv-solid px-3 py-1.5 text-[12.5px] font-semibold text-[#FFD400] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
         >
           Start monitoring <ArrowRight className="size-3.5" aria-hidden />
         </Link>
@@ -287,7 +400,7 @@ function WatchSite({ site, onHide }: { site: string; onHide?: () => void }) {
           <button
             type="button"
             onClick={onHide}
-            className="rounded-md p-1.5 text-[#9C9E93] hover:bg-[#151515]/5 hover:text-[#151515] focus-visible:outline-2 focus-visible:outline-[#151515]"
+            className="rounded-md p-1.5 text-kv-faint hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink"
             aria-label={`Don't suggest monitoring ${site} again`}
             title="Don't suggest this again"
           >
@@ -299,17 +412,19 @@ function WatchSite({ site, onHide }: { site: string; onHide?: () => void }) {
   );
 }
 
-function FollowUps({ onPick }: { onPick: (question: string) => void }) {
+/** One-click next steps, chosen from what this answer contains. */
+function FollowUps({ message, onPick }: { message: AssistantView; onPick: (question: string) => void }) {
   return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {FOLLOW_UPS.map((f) => (
+    <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Ask next">
+      {followUpsFor(message).map((f) => (
         <button
           key={f.label}
           type="button"
           onClick={() => onPick(f.question)}
-          className="rounded-full border border-[#151515]/15 bg-white px-3 py-1.5 text-[12.5px] font-medium text-[#3D3D36] transition hover:border-[#151515]/40 hover:text-[#151515]"
+          className="group inline-flex items-center gap-1.5 rounded-full border border-kv-ink/20 bg-kv-card px-3 py-1.5 text-[13px] font-medium transition hover:border-kv-ink hover:bg-kv-pale focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink"
         >
           {f.label}
+          <ArrowRight className="size-3 text-kv-faint group-hover:text-kv-ink" aria-hidden />
         </button>
       ))}
     </div>
@@ -320,7 +435,7 @@ export function ErrorCard({ error }: { error: AskErrorView }) {
   const upgrade = error.code === "quota" || error.code === "model_locked";
   return (
     <div
-      className={`mt-3 rounded-xl border px-4 py-3 text-[14px] ${upgrade ? "border-[#151515] bg-[#FFF8D6]" : "border-[#F04438]/30 bg-[#FFF1F0] text-[#7A271A]"}`}
+      className={`mt-3 rounded-xl border px-4 py-3 text-[14px] ${upgrade ? "border-kv-ink bg-kv-pale2" : "border-[#F04438]/30 bg-kv-red-bg text-kv-red"}`}
       role="alert"
     >
       <p>{error.message}</p>
@@ -328,7 +443,7 @@ export function ErrorCard({ error }: { error: AskErrorView }) {
         <Link
           href="/pricing"
           prefetch={false}
-          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#151515] px-4 py-1.5 text-[13px] font-semibold text-[#FFD400]"
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-kv-solid px-4 py-1.5 text-[13px] font-semibold text-[#FFD400]"
         >
           See plans
         </Link>

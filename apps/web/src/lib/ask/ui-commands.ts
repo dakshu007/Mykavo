@@ -1,69 +1,162 @@
 /**
- * Ask Kavo prompt library: typing "/" at the start of the composer opens
- * these quick commands. Each one inserts a ready-made prompt; when the
- * person has a recent site, it is filled in for them.
+ * Ask Kavo's playbooks: ready-made jobs, grouped by what the person came to
+ * do. The first screen shows them as cards and typing "/" in the composer
+ * searches the same list. When the person has a recent site, it is filled in.
  */
+
+export type PlaybookGroup = "audit" | "traffic" | "fix" | "write" | "client";
+
+export const PLAYBOOK_GROUPS: readonly { id: PlaybookGroup; label: string }[] = [
+  { id: "audit", label: "Audit" },
+  { id: "traffic", label: "Traffic" },
+  { id: "fix", label: "Fix" },
+  { id: "write", label: "Write" },
+  { id: "client", label: "Clients" },
+];
 
 export interface SlashCommand {
   /** What follows the slash, e.g. "audit" for /audit. */
   id: string;
+  group: PlaybookGroup;
   label: string;
   description: string;
   /** The prompt, written so the site goes at the very end. */
   prompt: string;
+  /** Needs a conversation to work from: offered under "/" but not on the first screen. */
+  needsThread?: boolean;
 }
 
 export const SLASH_COMMANDS: readonly SlashCommand[] = [
   {
     id: "audit",
+    group: "audit",
     label: "Full audit",
     description: "SEO tags, indexing, redirects, tracking and scripts",
     prompt: "Audit this site and tell me what to fix first, most important first, with the evidence for each issue: ",
   },
   {
-    id: "traffic",
-    label: "Traffic drop",
-    description: "Find what changed and what to check",
-    prompt:
-      "My traffic dropped. Check what could have changed (indexing, robots.txt, canonicals, redirects, tracking) and tell me what to check first on ",
-  },
-  {
     id: "robots",
+    group: "audit",
     label: "Can Google crawl it?",
     description: "robots.txt, noindex, canonicals and sitemaps",
     prompt: "Can Google crawl and index this site? Check robots.txt, noindex tags, canonicals and the sitemap on ",
   },
   {
-    id: "redirects",
-    label: "Redirect check",
-    description: "Chains, loops and http to https",
-    prompt: "Check the redirects on this site: chains, loops, http to https and www handling. Show each hop for ",
+    id: "launch",
+    group: "audit",
+    label: "Launch checklist",
+    description: "Is this site ready to go live?",
+    prompt:
+      "I'm about to launch this site. Check everything that usually breaks at launch (leftover noindex, robots.txt, canonicals pointing to staging, redirects, titles, tracking, HTTPS) and give me a go or no-go verdict with a fix list for ",
+  },
+  {
+    id: "compare",
+    group: "audit",
+    label: "Compare two pages",
+    description: "Yours and a competitor's, side by side",
+    prompt:
+      "Compare these two pages side by side (titles, meta tags, headings, canonicals, structured data, scripts and page weight) in a table, and tell me what mine is missing: ",
+  },
+  {
+    id: "traffic",
+    group: "traffic",
+    label: "Why did traffic drop?",
+    description: "Match the drop to what changed",
+    prompt:
+      "My traffic dropped. Check what could have changed (indexing, robots.txt, canonicals, redirects, tracking) and tell me what to check first on ",
   },
   {
     id: "tracking",
+    group: "traffic",
     label: "Tracking check",
     description: "Analytics, tag manager and pixels",
     prompt: "Are analytics, tag manager and ad pixels installed correctly, and firing only once? Check ",
   },
   {
-    id: "fix",
-    label: "Write the fix",
-    description: "Exact code or settings for the top issue",
+    id: "redirects",
+    group: "traffic",
+    label: "Redirect check",
+    description: "Chains, loops and http to https",
+    prompt: "Check the redirects on this site: chains, loops, http to https and www handling. Show each hop for ",
+  },
+  {
+    id: "ai-search",
+    group: "traffic",
+    label: "Ready for AI search?",
+    description: "What ChatGPT and other AI crawlers can read",
     prompt:
-      "Take the most important issue you found and write the exact fix: the code or setting to change, where it goes, and how I can confirm it worked.",
+      "Is this page easy for AI assistants and AI search crawlers to read and quote? Check robots.txt rules for AI crawlers, structured data, headings and how clearly the page answers a question. Be honest about what cannot be guaranteed. Check ",
+  },
+  {
+    id: "fix",
+    group: "fix",
+    label: "Write the top fix",
+    description: "Exact code or settings for the worst issue",
+    prompt: "Find the most important issue on my site and write the exact fix: what to change, where it goes, and how I can confirm it worked. My site is ",
+  },
+  {
+    id: "heavy",
+    group: "fix",
+    label: "Why is it slow?",
+    description: "Scripts, images and requests",
+    prompt: "Which scripts, images and third-party tags make this page heavy, and what can I remove safely? Check ",
+  },
+  {
+    id: "undo",
+    group: "fix",
+    label: "What changed and broke?",
+    description: "Read recent changes and find the culprit",
+    prompt:
+      "Something on my site stopped working. Look at the most recent changes MyKavo detected, tell me which one is the likely cause and how to undo it safely. My site is ",
+  },
+  {
+    id: "titles",
+    group: "write",
+    label: "Better titles",
+    description: "Three title and description options",
+    prompt:
+      "Read this page and write three better title tags (under 60 characters) and three meta descriptions (under 155 characters), in a table with the length of each, and say which one you would pick and why: ",
+  },
+  {
+    id: "schema",
+    group: "write",
+    label: "Structured data",
+    description: "JSON-LD that matches the page",
+    prompt:
+      "Read this page and write valid JSON-LD structured data for it, using only facts that are visible on the page. Say where to paste it and how to test it: ",
+  },
+  {
+    id: "faq",
+    group: "write",
+    label: "FAQ for this page",
+    description: "Questions buyers really ask",
+    prompt:
+      "Read this page and write five short FAQ questions and answers a real customer would ask, using only what the page says. Mark anything I need to confirm: ",
+  },
+  {
+    id: "client-email",
+    group: "client",
+    label: "Client update email",
+    description: "What was checked, in plain words",
+    prompt:
+      "Audit this site, then write a short, friendly email I can send my client: what we checked, what needs attention, why it matters for their business and what happens next. No jargon. The site is ",
+  },
+  {
+    id: "pitch",
+    group: "client",
+    label: "Win a new client",
+    description: "Honest findings to open a conversation",
+    prompt:
+      "Audit this prospect's website and write a short, polite outreach note with the two or three most valuable things I could fix for them, each with the evidence. No scare tactics. Their site is ",
   },
   {
     id: "client-report",
-    label: "Client report",
+    group: "client",
+    label: "Report from this chat",
     description: "A plain-language summary to send a client",
     prompt:
       "Write a short client report from this conversation: what we checked, what was wrong, why it matters for the business, and what we are fixing next. No jargon.",
-  },
-  {
-    id: "compare",
-    label: "Compare two pages",
-    description: "Titles, tags, speed signals and scripts side by side",
-    prompt: "Compare these two pages side by side (titles, meta tags, canonicals, scripts and page weight) and tell me what differs: ",
+    needsThread: true,
   },
 ];
 

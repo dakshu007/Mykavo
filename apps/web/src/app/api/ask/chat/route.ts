@@ -11,6 +11,7 @@ import {
   MAX_HISTORY_MESSAGES,
   MAX_QUESTION_CHARS,
 } from "@/lib/ask/limits";
+import { ANSWER_STYLES } from "@/lib/ask/answer-style";
 import { logger } from "@/lib/logger";
 import { closeOpenToolCalls, discardLastTurn } from "@/lib/ask/turns";
 import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
@@ -33,6 +34,8 @@ const bodySchema = z.object({
     .optional(),
   /** Retry or a sent edit: drop the last question and its answer first. */
   replaceLastTurn: z.boolean().optional(),
+  /** How the person wants the answer written. */
+  style: z.enum(ANSWER_STYLES).optional(),
 });
 
 export async function POST(request: Request) {
@@ -103,6 +106,7 @@ export async function POST(request: Request) {
     workspaceId: viewer.workspaceId,
     userId: viewer.userId,
     question: input.question,
+    style: input.style,
     earlier: restoring ? earlierTranscript(input.history) : null,
   });
   const conversationId = conversation.id;

@@ -12,8 +12,11 @@ import {
   GitPullRequest,
   Globe,
   Link2Off,
+  ListChecks,
   Lock,
   MonitorSmartphone,
+  Moon,
+  Quote,
   Radar,
   RotateCcw,
   Route,
@@ -21,6 +24,8 @@ import {
   ShieldCheck,
   Smartphone,
   Tags,
+  Volume2,
+  Zap,
   type LucideIcon,
 } from "lucide-react";
 import { AUDIT_CHECK_COUNT } from "@mykavo/seo-audit";
@@ -32,6 +37,7 @@ import { TrackedLink } from "@/components/landing/tracked-link";
 import { eyebrow, eyebrowOnDark, fontDisplay, fontSans } from "@/components/landing/style";
 import { BRANDS, BrandTile } from "@/components/ask/brand-logos";
 import { LogoTile } from "@/components/brand/logo";
+import { LiteYouTube } from "@/components/video/lite-youtube";
 import { TrackOnView } from "@/components/track-on-view";
 import { withSocial } from "@/lib/social-metadata";
 import { ASK_MODELS, askQuotaFor } from "@/lib/ask/limits";
@@ -63,6 +69,26 @@ export const metadata: Metadata = withSocial({
     url: PATH,
   },
 });
+
+/** The Ask Kavo film, as published on the MyKavo YouTube channel. */
+const VIDEO = {
+  id: "aoyGcno-w0E",
+  title: "What if your website could tell you what's wrong and help you fix it automatically?",
+  description:
+    "Ask Kavo in 36 seconds: connect your website and tools, ask in simple English, review and approve the fix, and let Kavo check the live site.",
+  uploadDate: "2026-12-17T04:17:45-08:00",
+  duration: "PT36S",
+};
+
+/** What makes the workspace itself pleasant to use every day. */
+const DAILY: { icon: LucideIcon; title: string; desc: string }[] = [
+  { icon: Radar, title: "Your sites, the moment you open it", desc: "See which monitored sites need a look and what changed, then press Find the cause." },
+  { icon: ListChecks, title: "A fix board", desc: "Every fix from every conversation in one list, by site. Tick them off, then have Kavo check them on the live site." },
+  { icon: Zap, title: "Playbooks", desc: "Ready-made jobs for audits, traffic drops, launches, better titles and client emails. No prompt writing." },
+  { icon: Quote, title: "Highlight and ask", desc: "Select any words in an answer to ask about exactly that part, or have it explained simply." },
+  { icon: Volume2, title: "Speak and listen", desc: "Ask with your voice where your browser supports it, and have answers read aloud." },
+  { icon: Moon, title: "Your way", desc: "Simple, balanced or technical answers, and a night look for late fixes." },
+];
 
 /** The connections Kavo works with, and what it does with each. */
 const CONNECTIONS: { id: keyof typeof BRANDS; does: string }[] = [
@@ -227,6 +253,16 @@ const appJsonLd = {
       publisher: { "@id": ORGANIZATION_ID },
       offers: offers(),
     },
+    {
+      "@type": "VideoObject",
+      name: VIDEO.title,
+      description: VIDEO.description,
+      thumbnailUrl: `https://i.ytimg.com/vi/${VIDEO.id}/maxresdefault.jpg`,
+      uploadDate: VIDEO.uploadDate,
+      duration: VIDEO.duration,
+      embedUrl: `https://www.youtube-nocookie.com/embed/${VIDEO.id}`,
+      publisher: { "@id": ORGANIZATION_ID },
+    },
   ],
 };
 
@@ -355,6 +391,32 @@ export default function AskKavoLandingPage() {
             <div className="mx-auto mt-14 max-w-5xl sm:mt-16">
               <AskKavoPreview />
             </div>
+          </div>
+        </section>
+
+        {/* The film */}
+        <section aria-labelledby="film-title" className="mx-auto max-w-5xl px-4 pb-16 sm:px-5 lg:px-8 lg:pb-24">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+            <h2 id="film-title" className={`${fontDisplay} text-[28px] leading-[1.1] sm:text-4xl`}>
+              See Ask Kavo in 36 seconds.
+            </h2>
+            <a
+              href={`https://www.youtube.com/watch?v=${VIDEO.id}`}
+              target="_blank"
+              rel="noopener"
+              className="text-[13.5px] font-semibold underline decoration-[#FFD400] decoration-2 underline-offset-4 hover:decoration-[#151515]"
+            >
+              Watch on YouTube
+            </a>
+          </div>
+          <div className="relative aspect-video overflow-hidden rounded-2xl border-2 border-[#151515] bg-[#151515] shadow-[8px_8px_0_#FFD400]">
+            <LiteYouTube
+              id={VIDEO.id}
+              title={VIDEO.title}
+              thumbnail={`https://i.ytimg.com/vi/${VIDEO.id}/maxresdefault.jpg`}
+              fallbackThumbnail={`https://i.ytimg.com/vi/${VIDEO.id}/hqdefault.jpg`}
+              placement="ask_kavo_landing"
+            />
           </div>
         </section>
 
@@ -494,6 +556,26 @@ export default function AskKavoLandingPage() {
                 <c.icon className="size-5" aria-hidden />
                 <p className="mt-3 text-[15px] font-semibold">{c.title}</p>
                 <p className="mt-1 text-[13px] leading-5 text-[#6B6B60]">{c.desc}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {/* Everyday use */}
+        <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-5 lg:px-8 lg:pb-28">
+          <SectionHeading
+            kicker="made for every day"
+            title="A workspace you will want open."
+            body="Kavo remembers what is left to fix, starts you off with the right question and checks its own work on your live site."
+          />
+          <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-[#151515] bg-[#151515]/15 sm:grid-cols-2 lg:grid-cols-3">
+            {DAILY.map((d) => (
+              <li key={d.title} className="flex gap-4 bg-white p-6">
+                <d.icon className="mt-0.5 size-5 shrink-0" aria-hidden />
+                <div>
+                  <h3 className="text-[15.5px] font-semibold">{d.title}</h3>
+                  <p className="mt-1 text-[13.5px] leading-6 text-[#6B6B60]">{d.desc}</p>
+                </div>
               </li>
             ))}
           </ul>
