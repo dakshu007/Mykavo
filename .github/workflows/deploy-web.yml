@@ -247,3 +247,10 @@ jobs:
             sleep 10
           done
           echo "::warning::/blog still shows the build-time placeholder; it will regenerate on the next visit."
+
+      # The sitemap must list the blog posts. Without them search engines are
+      # told most of the site is gone, and nothing else would show it: the
+      # page still answers 200. Author pages are not counted as posts. This
+      # one does fail the run, so a short sitemap is noticed the same day.
+      - name: Check the sitemap lists the blog posts
+        run: bash infra/check-sitemap.sh "https://mykavo.app/sitemap.xml"
