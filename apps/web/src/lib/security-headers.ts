@@ -111,12 +111,13 @@ export const securityHeaders: Array<{ key: string; value: string }> = [
   // Send the full URL to ourselves, only the origin cross-site. Dashboard
   // URLs carry website and scan ids that should not leak in Referer headers.
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  // This app never needs any of these; denying them means an injected script
-  // cannot ask for them either.
+  // Denied so an injected script cannot ask for them either. The one
+  // exception is the microphone, for our own pages only: Ask Kavo's voice
+  // input needs it, and the browser still asks the person first.
   {
     key: "Permissions-Policy",
     value:
-      "camera=(), microphone=(), geolocation=(), usb=(), magnetometer=(), browsing-topics=()",
+      "camera=(), microphone=(self), geolocation=(), usb=(), magnetometer=(), browsing-topics=()",
   },
   { key: "X-DNS-Prefetch-Control", value: "on" },
   cspHeader(),

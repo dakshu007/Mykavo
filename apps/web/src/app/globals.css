@@ -1152,6 +1152,52 @@ html[data-promo="black-friday"] body:has([data-landing-nav])::before {
   animation: ask-caret 1s step-end infinite;
 }
 
+/* Ask Kavo's colours. One set of names, two looks: paper (day) and ink (night).
+   The theme lives on <html data-ask-theme>, so menus and dialogs follow it too. */
+:root {
+  --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #74766b;
+  --kv-bg: #fbfaf3; --kv-side: #f3f1e6; --kv-card: #ffffff; --kv-pale: #fff3b0; --kv-pale2: #fff8d6;
+  --kv-red: #b42318; --kv-red-bg: #fff1f0; --kv-green: #05603a; --kv-green-bg: #ecfdf3; --kv-amber: #b54708; --kv-amber-bg: #fffaeb; --kv-blue: #175cd3; --kv-blue-bg: #eff8ff;
+}
+html[data-ask-theme="night"] {
+  color-scheme: dark;
+  --kv-ink: #f4f2e4; --kv-solid: #34332c; --kv-shadow: #ffd400; --kv-text: #e4e2d3; --kv-body: #d2d0c1; --kv-mut: #aeac9d; --kv-faint: #929082;
+  --kv-bg: #14140f; --kv-side: #1b1b16; --kv-card: #21211b; --kv-pale: #3b3413; --kv-pale2: #2f2a14;
+  --kv-red: #ff9b8f; --kv-red-bg: #3a1b18; --kv-green: #75e0a7; --kv-green-bg: #12301f; --kv-amber: #fec84b; --kv-amber-bg: #38280d; --kv-blue: #9ccbff; --kv-blue-bg: #14293f;
+}
+@theme inline {
+  --color-kv-ink: var(--kv-ink); --color-kv-solid: var(--kv-solid); --color-kv-text: var(--kv-text); --color-kv-body: var(--kv-body);
+  --color-kv-mut: var(--kv-mut); --color-kv-faint: var(--kv-faint); --color-kv-bg: var(--kv-bg); --color-kv-side: var(--kv-side);
+  --color-kv-card: var(--kv-card); --color-kv-pale: var(--kv-pale); --color-kv-pale2: var(--kv-pale2);
+  --color-kv-red: var(--kv-red); --color-kv-red-bg: var(--kv-red-bg); --color-kv-green: var(--kv-green); --color-kv-green-bg: var(--kv-green-bg);
+  --color-kv-amber: var(--kv-amber); --color-kv-amber-bg: var(--kv-amber-bg); --color-kv-blue: var(--kv-blue); --color-kv-blue-bg: var(--kv-blue-bg);
+}
+
+/* The first screen's faint graph paper, and the logo's slow yellow glow. */
+.ask-grid {
+  background-image: linear-gradient(color-mix(in srgb, var(--kv-ink) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--kv-ink) 5%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: center top;
+}
+@keyframes ask-spark { 0%, 100% { opacity: 0.35; transform: scale(0.96); } 50% { opacity: 0.75; transform: scale(1.12); } }
+.ask-spark::before { content: ""; position: absolute; inset: -14px; border-radius: 999px; background: radial-gradient(closest-side, #ffd400, transparent); animation: ask-spark 4s ease-in-out infinite; }
+.ask-spark > * { position: relative; }
+
+/* A site that is down pulses; a finding jumped to flashes; the fix board slides in. */
+@keyframes ask-live { 0% { box-shadow: 0 0 0 0 rgba(217, 45, 32, 0.5); } 100% { box-shadow: 0 0 0 7px rgba(217, 45, 32, 0); } }
+.ask-live { animation: ask-live 1.5s ease-out infinite; }
+@keyframes ask-flash { 0%, 60% { box-shadow: 0 0 0 3px #ffd400; } 100% { box-shadow: 0 0 0 3px transparent; } }
+.ask-flash { animation: ask-flash 1.4s ease-out; }
+@keyframes ask-drawer { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.ask-drawer { animation: ask-drawer 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+
+/* The last fix ticked: paper falls once over the list. */
+@keyframes ask-party { from { transform: translateY(-14px) rotate(0); opacity: 1; } to { transform: translateY(190px) rotate(300deg); opacity: 0; } }
+.ask-party { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.ask-party > i { position: absolute; top: 0; width: 7px; height: 11px; border-radius: 2px; animation: ask-party 1.15s ease-in both; }
+.ask-party > .ask-party-end { opacity: 0; animation-duration: 1.6s; background: none; }
+
 /* New steps in the "Kavo is checking" timeline, and small floating notices. */
 @keyframes ask-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .ask-step { animation: ask-in 0.22s ease-out both; }
@@ -1176,12 +1222,20 @@ html[data-promo="black-friday"] body:has([data-landing-nav])::before {
 @media (prefers-reduced-motion: reduce) {
   .ask-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
   .ask-streaming > :is(ul, ol):last-child > li:last-child::after { animation: none; }
-  .ask-step, .ask-pop, .ask-msg-in, .ask-mic-ring, .ask-tour-ring { animation: none; }
+  .ask-step, .ask-pop, .ask-msg-in, .ask-mic-ring, .ask-tour-ring, .ask-spark::before, .ask-live, .ask-flash, .ask-drawer { animation: none; }
+  .ask-party { display: none; }
 }
 
 /* "Download report" (ask-print.tsx): only the report sheet is printed. */
 .ask-print-sheet { display: none; }
 @media print {
+  /* A report is always printed on paper colours, whatever the screen shows. */
+  html[data-ask-theme="night"][data-ask-print] {
+    color-scheme: light;
+    --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #74766b;
+    --kv-bg: #fbfaf3; --kv-side: #f3f1e6; --kv-card: #ffffff; --kv-pale: #fff3b0; --kv-pale2: #fff8d6;
+    --kv-red: #b42318; --kv-red-bg: #fff1f0; --kv-green: #05603a; --kv-green-bg: #ecfdf3; --kv-amber: #b54708; --kv-amber-bg: #fffaeb; --kv-blue: #175cd3; --kv-blue-bg: #eff8ff;
+  }
   html[data-ask-print] body > *:not(.ask-print-sheet) { display: none !important; }
   html[data-ask-print] body { background: #fff !important; }
   html[data-ask-print] .ask-print-sheet {

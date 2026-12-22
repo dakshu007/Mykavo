@@ -67,7 +67,13 @@ const nextConfig: NextConfig = {
     // Shopify admin must be able to frame. That route sends its own
     // headers, with frame-ancestors limited to the store's admin.
     const secure = [{ source: "/:path((?!shopify$).*)", headers: securityHeaders }];
-    if (process.env.NODE_ENV === "production") return secure;
+    // Files that never change under the same name. Without this, browsers and
+    // crawlers re-check them on every visit.
+    const cached = ["/ask/:path*.svg", "/videos/:path*"].map((source) => ({
+      source,
+      headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }],
+    }));
+    if (process.env.NODE_ENV === "production") return [...secure, ...cached];
     return [
       ...secure,
       {

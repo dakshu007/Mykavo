@@ -89,23 +89,20 @@ export async function loadAndroidAppUsers(db: Db): Promise<AppUserRow[]> {
         memberships: { select: { workspaceId: true, role: true }, orderBy: { createdAt: "asc" } },
       },
     }),
-    db.activityEvent
-      .findMany({
-        where: { userId: { in: ids }, channel: "android", createdAt: { gte: since } },
-        select: { userId: true, meta: true },
-        orderBy: { createdAt: "desc" },
-        take: 5000,
-      })
+    // One row per person, picked by the database. This runs every few minutes
+    // in the worker, and used to download everyone's 90 days of events each time.
+    db.$queryRaw<{ userId: string; version: string }[]>`
+      SELECT DISTINCT ON ("userId") "userId", meta->>'version' AS version
+      FROM activity_event
+      WHERE "userId" = ANY(${ids}) AND channel = 'android' AND "createdAt" >= ${since}
+        AND jsonb_typeof(meta->'version') = 'string' AND meta->>'version' <> ''
+      ORDER BY "userId", "createdAt" DESC`
       .catch((err: unknown) => {
         if (isMissingTableError(err)) return [];
         throw err;
       }),
   ]);
-  const version = new Map<string, string>();
-  for (const e of events) {
-    const v = (e.meta as { version?: unknown } | null)?.version;
-    if (typeof v === "string" && v && !version.has(e.userId)) version.set(e.userId, v);
-  }
+  const version = new Map(events.map((e) => [e.userId, e.version]));
   return users.flatMap((u) => {
     const ws = u.memberships.find((m) => m.role === "OWNER") ?? u.memberships[0];
     return ws ? [{ userId: u.id, email: u.email, name: u.name, workspaceId: ws.workspaceId, version: version.get(u.id) ?? null }] : [];

@@ -1,17 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { ArrowDown, Download, FileDown, Globe, Menu, Pin, PinOff, Plug, Plus, Radar, RotateCcw } from "lucide-react";
-import { ConnectionsPanel } from "@/components/ask/connections-panel";
 import { Composer, type ModelInfo } from "@/components/ask/ask-composer";
 import { EmptyState } from "@/components/ask/ask-empty";
 import { ActionsMenu } from "@/components/ask/ask-menu";
-import { AssistantMessage, UserMessage, type AskErrorView, type AssistantView } from "@/components/ask/ask-message";
-import { PrintSheet, type PrintReport } from "@/components/ask/ask-print";
+import { AssistantMessage, preloadAnswer, UserMessage, type AskErrorView, type AssistantView } from "@/components/ask/ask-message";
+import type { PrintReport } from "@/components/ask/ask-print";
+import { SelectionAsk } from "@/components/ask/ask-selection";
 import { isTypingTarget, ShortcutsDialog } from "@/components/ask/ask-shortcuts";
 import { AskSidebar, BetaPill, type QuotaView } from "@/components/ask/ask-sidebar";
-import { WelcomeTour } from "@/components/ask/ask-tour";
+import type { AnswerStyle } from "@/lib/ask/answer-style";
+import type { Briefing } from "@/lib/ask/briefing";
 import type { ProposalView } from "@/lib/ask/proposals";
 import {
   clearRecentSites,
@@ -39,11 +41,19 @@ import {
   withTick,
   type ChecklistState,
 } from "@/lib/ask/ui-checklist";
-import { hideWatch, loadHiddenWatch, markTourSeen, tourSeen } from "@/lib/ask/ui-prefs";
+import { buildFixBoard, openFixCount, type FixItem } from "@/lib/ask/ui-fixboard";
+import { hideWatch, loadAnswerStyle, loadHiddenWatch, markTourSeen, saveAnswerStyle, tourSeen } from "@/lib/ask/ui-prefs";
 import { extractDomains, mergeRecentSites, monitorHref } from "@/lib/ask/ui-sites";
 import { dropLastTurn, lastUserIndex, questionFor, siteFor } from "@/lib/ask/ui-thread";
+import { applyTheme, preferredTheme, saveTheme } from "@/lib/ask/ui-theme";
 import { track } from "@/lib/analytics";
 import { readConsent } from "@/lib/consent";
+
+// Opened on demand, so they are downloaded on demand.
+const ConnectionsPanel = dynamic(() => import("@/components/ask/connections-panel").then((m) => m.ConnectionsPanel), { ssr: false });
+const FixBoard = dynamic(() => import("@/components/ask/fix-board").then((m) => m.FixBoard), { ssr: false });
+const PrintSheet = dynamic(() => import("@/components/ask/ask-print").then((m) => m.PrintSheet), { ssr: false });
+const WelcomeTour = dynamic(() => import("@/components/ask/ask-tour").then((m) => m.WelcomeTour), { ssr: false });
 
 /**
  * Ask Kavo: the chat. A sidebar of past conversations, the thread, and one
@@ -54,7 +64,7 @@ import { readConsent } from "@/lib/consent";
  * (or Esc) aborts the request and keeps what was written so far.
  *
  * Everything the person keeps (conversations, pins, names, thumbs, recent
- * sites, an unsent draft, fix-list ticks, the tour) lives in this browser only.
+ * sites, an unsent draft, fix-list ticks, the theme, the answer style, the tour) lives in this browser only.
  */
 
 type ChatMessage = { role: "user"; text: string } | AssistantView;
@@ -154,6 +164,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [hiddenWatch, setHiddenWatch] = useState<string[]>([]);
   const [showTour, setShowTour] = useState(false);
   const [tourPending, setTourPending] = useState(false);
+  const [briefing, setBriefing] = useState<Briefing | null>(null);
+  const [style, setStyle] = useState<AnswerStyle>("balanced");
+  const [night, setNight] = useState(false);
+  const [showFixes, setShowFixes] = useState(false);
   const tourChecked = useRef(false);
   const modelTouched = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -181,6 +195,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
 
   /** The composer's text, kept on this device until it is sent. */
   const setInput = useCallback((value: string) => {
+    if (value) preloadAnswer();
     setInputState(value);
     if (storageKey.current) saveDraft(storageKey.current, value);
   }, []);
@@ -209,6 +224,31 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     },
     [checkState, conversationId],
   );
+
+  /** The same tick, from the fix board: it names the conversation it belongs to. */
+  const toggleFix = useCallback((item: FixItem, ticked: boolean) => {
+    const sk = storageKey.current;
+    if (!sk) return;
+    setCheckState((prev) => {
+      const next = withTick(prev, item.conversationId, item.answerIndex, item.key, ticked);
+      saveChecklistState(sk, next);
+      return next;
+    });
+  }, []);
+  const fixes = useMemo(() => buildFixBoard(saved, checkState), [saved, checkState]);
+  const openFixes = openFixCount(fixes);
+
+  const toggleTheme = useCallback(() => {
+    setNight((prev) => {
+      saveTheme(prev ? "day" : "night");
+      return !prev;
+    });
+  }, []);
+
+  const pickStyle = useCallback((next: AnswerStyle) => {
+    setStyle(next);
+    saveAnswerStyle(next);
+  }, []);
 
   /** Save the conversation on this device. `touch` moves it to the top as just used. */
   const persist = useCallback(
@@ -457,7 +497,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   }, []);
 
   const send = useCallback(
-    async (question: string, opts?: { replaceLast?: boolean }) => {
+    async (question: string, opts?: { replaceLast?: boolean; fresh?: boolean }) => {
       const q = question.trim();
       if (!q || busy) return;
       if (!signedIn) {
@@ -466,8 +506,11 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         return;
       }
       // Retry, or a sent edit: the last question and its answer make way for the new one.
-      const replacing = opts?.replaceLast ?? editingLast;
-      const base = replacing ? dropLastTurn(messages) : messages;
+      const replacing = !opts?.fresh && (opts?.replaceLast ?? editingLast);
+      const threadId = opts?.fresh ? null : conversationId;
+      const base = opts?.fresh ? [] : replacing ? dropLastTurn(messages) : messages;
+      if (opts?.fresh) setConversationId(null);
+      preloadAnswer();
       const controller = new AbortController();
       abortRef.current = controller;
       stick.current = true;
@@ -476,7 +519,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       setEditingLast(false);
       setMessages([...base, { role: "user", text: q }, { role: "assistant", text: "", checks: [], status: "Thinking" }]);
       rememberSites(q);
-      track("ask_kavo_question", { first: conversationId ? 0 : 1 });
+      track("ask_kavo_question", { first: threadId ? 0 : 1 });
       try {
         const res = await fetch("/api/ask/chat", {
           method: "POST",
@@ -485,9 +528,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           body: JSON.stringify({
             question: q,
             ...(models.allowed.includes(model) ? { model } : {}),
-            ...(conversationId
+            ...(style !== "balanced" ? { style } : {}),
+            ...(threadId
               ? {
-                  conversationId,
+                  conversationId: threadId,
                   ...(replacing ? { replaceLastTurn: true } : {}),
                   // Used only if the server's 24-hour copy has expired.
                   history: toLocal(base).map((m) => ({ role: m.role, text: m.text.slice(0, 20_000) })),
@@ -508,7 +552,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           return;
         }
         const end = await readStream(res);
-        const cid = end.id ?? conversationId;
+        const cid = end.id ?? threadId;
         if (!end.settled) {
           if (!end.more) trimTail(end.tail);
           if (cid) await continueAnswer(cid, controller.signal, end);
@@ -520,6 +564,12 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       } finally {
         abortRef.current = null;
         setBusy(false);
+        // Working in another tab? Say so in this one's title until they are back.
+        if (document.hidden && !controller.signal.aborted) {
+          const title = document.title;
+          document.title = "Answer ready · Ask Kavo";
+          document.addEventListener("visibilitychange", () => (document.title = title), { once: true });
+        }
         // Read the settled messages and the final id, then save them on this device.
         setConversationId((currentId) => {
           setMessages((all) => {
@@ -545,6 +595,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       router,
       model,
       models,
+      style,
       persist,
       setInput,
       rememberSites,
@@ -754,6 +805,32 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // This device's look and answer style; the look belongs to this page only.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const theme = preferredTheme();
+      applyTheme(theme);
+      setNight(theme === "night");
+      setStyle(loadAnswerStyle());
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      applyTheme(null);
+    };
+  }, []);
+
+  // How their sites are doing, for the first screen. Not needed when a chat is opened directly.
+  const wantsBriefing = signedIn && messages.length === 0 && briefing === null;
+  const briefingAsked = useRef(false);
+  useEffect(() => {
+    if (!wantsBriefing || briefingAsked.current || initialQuestion || new URLSearchParams(window.location.search).get("c")) return;
+    briefingAsked.current = true;
+    void fetch("/api/ask/briefing")
+      .then((res) => (res.ok ? (res.json() as Promise<Briefing>) : null))
+      .then((data) => data && setBriefing(data))
+      .catch(() => undefined);
+  }, [wantsBriefing, initialQuestion]);
+
   // The welcome tour waits for the first screen to settle and for the cookie banner to be answered,
   // so the two never stack on top of each other.
   useEffect(() => {
@@ -771,10 +848,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     return () => window.clearInterval(timer);
   }, [tourPending]);
 
-  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, "?" lists shortcuts.
+  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, F fixes, N night, "?" lists shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || showConnections || showShortcuts || report) return;
+      if (e.defaultPrevented || showConnections || showShortcuts || showFixes || report) return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         newChat();
@@ -792,17 +869,23 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       } else if (e.key === "?") {
         e.preventDefault();
         setShowShortcuts(true);
+      } else if (e.key.toLowerCase() === "f" && signedIn) {
+        e.preventDefault();
+        setShowFixes(true);
+      } else if (e.key.toLowerCase() === "n") {
+        toggleTheme();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, report]);
+  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, showFixes, report, signedIn, toggleTheme]);
 
   const empty = messages.length === 0;
   const lastUser = lastUserIndex(messages);
   const current = conversationId ? saved.find((c) => c.id === conversationId) : undefined;
   const threadTitle = current?.title ?? titleOf(messages);
-  const site = recentSites[0] ?? null;
+  // Filled into playbooks: the last site asked about, else the monitored one that needs it most.
+  const site = recentSites[0] ?? briefing?.sites[0]?.host ?? null;
   // The site this conversation is about: offered for monitoring under the latest answer.
   const threadSite = empty ? null : siteFor(messages, messages.length);
   const watchSite = signedIn && threadSite && !hiddenWatch.includes(threadSite) ? threadSite : null;
@@ -831,17 +914,50 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       models={models}
       model={model}
       onModel={onModel}
+      style={style}
+      onStyle={pickStyle}
       site={site}
       placeholder={big ? "Paste your website, e.g. yourstore.com, or ask anything..." : "Ask a follow-up, or paste another page..."}
     />
   );
 
   return (
-    <div className="ask-app flex h-svh bg-[#FBFAF3] text-[#151515]">
+    <div className="ask-app flex h-svh bg-kv-bg text-kv-ink">
       {showConnections ? <ConnectionsPanel onClose={() => setShowConnections(false)} /> : null}
       {showShortcuts ? <ShortcutsDialog onClose={() => setShowShortcuts(false)} /> : null}
+      {showFixes ? (
+        <FixBoard
+          board={fixes}
+          busy={busy}
+          onToggle={toggleFix}
+          onOpen={(id) => {
+            setShowFixes(false);
+            void openConversation(id);
+          }}
+          onAsk={(q) => {
+            setShowFixes(false);
+            setDrawer(false);
+            void send(q, { fresh: true });
+          }}
+          onPrompt={(q) => {
+            setShowFixes(false);
+            setDrawer(false);
+            setInput(q);
+            focusComposer();
+          }}
+          onClose={() => setShowFixes(false)}
+        />
+      ) : null}
+      {!empty && !busy ? (
+        <SelectionAsk
+          onPick={(q) => {
+            setInput(q);
+            focusComposer();
+          }}
+        />
+      ) : null}
       {report ? <PrintSheet report={report} onDone={closeReport} /> : null}
-      {showTour && empty && !showConnections && !showShortcuts ? <WelcomeTour onDone={endTour} /> : null}
+      {showTour && empty && !showConnections && !showShortcuts && !showFixes ? <WelcomeTour onDone={endTour} /> : null}
 
       <AskSidebar
         open={drawer}
@@ -857,13 +973,17 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         onExport={exportConversation}
         onConnections={() => setShowConnections(true)}
         onShortcuts={() => setShowShortcuts(true)}
+        onFixes={() => setShowFixes(true)}
+        openFixes={openFixes}
+        night={night}
+        onTheme={toggleTheme}
         quota={quota}
       />
 
       {/* Thread */}
       <main className="flex min-w-0 flex-1 flex-col">
         <header
-          className={`${empty ? "md:hidden" : ""} sticky top-0 z-20 flex min-h-[56px] items-center gap-1.5 border-b border-[#151515]/10 bg-[#FBFAF3]/95 px-3 py-2 md:px-5`}
+          className={`${empty ? "md:hidden" : ""} sticky top-0 z-20 flex min-h-[56px] items-center gap-1.5 border-b border-kv-ink/10 bg-kv-bg/95 px-3 py-2 md:px-5`}
         >
           <button type="button" onClick={() => setDrawer(true)} className="rounded-md p-1.5 md:hidden" aria-label="Conversations">
             <Menu className="size-5" aria-hidden />
@@ -879,10 +999,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 <span className="truncate">{threadTitle}</span>
               </h1>
               {threadSite ? (
-                <p className="flex min-w-0 items-center gap-1 text-[11.5px] leading-4 text-[#6B6B60]">
+                <p className="flex min-w-0 items-center gap-1 text-[11.5px] leading-4 text-kv-mut">
                   <Globe className="size-3 shrink-0" aria-hidden />
                   <span className="truncate">{threadSite}</span>
-                  {busy ? <span className="shrink-0 text-[#9C9E93]">· Kavo is working</span> : null}
+                  {busy ? <span className="shrink-0 text-kv-faint">· Kavo is working</span> : null}
                 </p>
               ) : null}
             </div>
@@ -893,7 +1013,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 type="button"
                 onClick={() => setShowConnections(true)}
                 data-tour="connections-header"
-                className="rounded-md p-1.5 text-[#3D3D36] hover:bg-[#151515]/5 hover:text-[#151515] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#151515] md:hidden"
+                className="rounded-md p-1.5 text-kv-body hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink md:hidden"
                 aria-label="Connections"
               >
                 <Plug className="size-[18px]" aria-hidden />
@@ -922,7 +1042,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               type="button"
               onClick={newChat}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-[13px] font-semibold hover:bg-[#151515]/5 disabled:opacity-40 md:px-2.5"
+              className="inline-flex items-center gap-1.5 rounded-md p-1.5 text-[13px] font-semibold hover:bg-kv-ink/5 disabled:opacity-40 md:px-2.5"
               aria-label="New conversation"
             >
               <Plus className="size-5 md:size-4" aria-hidden />
@@ -938,8 +1058,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 composer={composer(true)}
                 recentSites={recentSites}
                 signedIn={signedIn}
+                briefing={briefing}
+                fixes={fixes}
+                onFixes={() => setShowFixes(true)}
                 onPrompt={(prompt) => {
-                  setInput(site && prompt.endsWith(" ") ? `${prompt}${site}` : prompt);
+                  setInput(prompt);
+                  focusComposer();
+                }}
+                onPlaybook={(playbook) => {
+                  track("ask_kavo_playbook", { id: playbook.id });
+                  setInput(applySlashCommand(playbook, site));
                   focusComposer();
                 }}
                 onSite={(s) => {
@@ -982,7 +1110,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
             <button
               type="button"
               onClick={scrollToLatest}
-              className="ask-pop absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-[#151515] bg-white px-3.5 py-1.5 text-[12.5px] font-semibold shadow-[2px_2px_0_#151515] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#151515]"
+              className="ask-pop absolute bottom-3 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-kv-ink bg-kv-card px-3.5 py-1.5 text-[12.5px] font-semibold shadow-[2px_2px_0_var(--kv-shadow)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink"
             >
               <ArrowDown className="size-3.5" aria-hidden />
               {busy ? "Kavo is writing" : "Jump to latest"}
@@ -991,11 +1119,11 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         </div>
 
         {!empty ? (
-          <div className="border-t border-[#151515]/10 bg-[#FBFAF3] px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
+          <div className="border-t border-kv-ink/10 bg-kv-bg px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-4">
             <div className="mx-auto max-w-3xl">
               {!busy && !input && !editingLast && recentSites.length > 0 ? (
                 <div className="ask-chips mb-2 flex items-center gap-1.5 overflow-x-auto pb-0.5" data-lenis-prevent>
-                  <span className="shrink-0 text-[11.5px] text-[#9C9E93]">Audit again:</span>
+                  <span className="shrink-0 text-[11.5px] text-kv-faint">Audit again:</span>
                   {recentSites.slice(0, 4).map((s) => (
                     <button
                       key={s}
@@ -1004,7 +1132,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                         setInput(`Audit ${s} again and tell me what changed since the last check.`);
                         focusComposer();
                       }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#151515]/15 bg-white px-2.5 py-1 text-[12px] font-medium text-[#3D3D36] transition hover:border-[#151515] hover:text-[#151515]"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border border-kv-ink/15 bg-kv-card px-2.5 py-1 text-[12px] font-medium text-kv-body transition hover:border-kv-ink hover:text-kv-ink"
                     >
                       <RotateCcw className="size-3" aria-hidden /> {s}
                     </button>
@@ -1012,7 +1140,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 </div>
               ) : null}
               {composer(false)}
-              <p className="mt-2 text-center text-[11.5px] text-[#9C9E93]">
+              <p className="mt-2 text-center text-[11.5px] text-kv-faint">
                 Kavo can make mistakes. Check important changes before you apply them.
               </p>
             </div>
@@ -1026,7 +1154,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       {notice ? (
         <div
           aria-hidden
-          className="ask-pop pointer-events-none fixed left-1/2 top-3 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-[#151515] px-4 py-2 text-[13px] font-medium text-white shadow-[2px_2px_0_#FFD400]"
+          className="ask-pop pointer-events-none fixed left-1/2 top-3 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-kv-solid px-4 py-2 text-[13px] font-medium text-white shadow-[2px_2px_0_#FFD400]"
         >
           {notice}
         </div>

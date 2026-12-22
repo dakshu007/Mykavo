@@ -4,10 +4,30 @@
  * Every access is guarded; without storage the defaults simply apply.
  */
 
+import { isAnswerStyle, type AnswerStyle } from "@/lib/ask/answer-style";
+
 const TOUR_KEY = "mykavo-ask-tour";
 const TOUR_VERSION = "1";
 const WATCH_PREFIX = "mykavo-ask-watch-hidden:";
 const MAX_HIDDEN = 30;
+const STYLE_KEY = "mykavo-ask-style";
+
+export function loadAnswerStyle(): AnswerStyle {
+  try {
+    const saved = window.localStorage.getItem(STYLE_KEY);
+    return isAnswerStyle(saved) ? saved : "balanced";
+  } catch {
+    return "balanced";
+  }
+}
+
+export function saveAnswerStyle(style: AnswerStyle): void {
+  try {
+    window.localStorage.setItem(STYLE_KEY, style);
+  } catch {
+    // kept for this visit only
+  }
+}
 
 export function tourSeen(): boolean {
   try {

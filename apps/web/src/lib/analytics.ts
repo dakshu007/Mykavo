@@ -68,6 +68,7 @@ export type AnalyticsEvent =
   | "ai_post_ready_toast_clicked"
   | "campaign_code_copied"
   | "seasonal_snow_toggled"
+  | "ask_kavo_playbook"
   | "ask_kavo_question"
   // The /ask-kavo landing page
   | "ask_kavo_landing_viewed"

@@ -61,7 +61,9 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const rows: [string[], string][] = [
     [[mod, "K"], "New conversation"],
     [["/"], "Focus the message box"],
-    [["/", "in the box"], "Open the prompt library"],
+    [["/", "in the box"], "Open the playbooks"],
+    [["F"], "Open your fix board"],
+    [["N"], "Day or night"],
     [["Enter"], "Send"],
     [["Shift", "Enter"], "New line"],
     [["Up"], "Edit your last question (empty box)"],
@@ -77,7 +79,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="ask-shortcuts-title"
-        className="max-h-[88svh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-[#151515] bg-[#FBFAF3] p-5 shadow-[4px_4px_0_#151515]"
+        className="max-h-[88svh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-kv-ink bg-kv-bg p-5 shadow-[4px_4px_0_var(--kv-shadow)]"
         data-lenis-prevent
       >
         <div className="mb-3 flex items-center gap-2">
@@ -89,26 +91,26 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
             ref={closeBtn}
             type="button"
             onClick={onClose}
-            className="ml-auto rounded-md p-1 hover:bg-[#151515]/5 focus-visible:outline-2 focus-visible:outline-[#151515]"
+            className="ml-auto rounded-md p-1 hover:bg-kv-ink/5 focus-visible:outline-2 focus-visible:outline-kv-ink"
             aria-label="Close shortcuts"
           >
             <X className="size-4" aria-hidden />
           </button>
         </div>
-        <dl className="divide-y divide-[#151515]/10">
+        <dl className="divide-y divide-kv-ink/10">
           {rows.map(([keys, what]) => (
             <div key={what} className="flex items-center justify-between gap-3 py-2 text-[13.5px]">
-              <dt className="text-[#3D3D36]">{what}</dt>
+              <dt className="text-kv-body">{what}</dt>
               <dd className="flex shrink-0 items-center gap-1">
                 {keys.map((k) =>
                   k === "in the box" ? (
-                    <span key={k} className="text-[11.5px] text-[#9C9E93]">
+                    <span key={k} className="text-[11.5px] text-kv-faint">
                       {k}
                     </span>
                   ) : (
                     <kbd
                       key={k}
-                      className="min-w-6 rounded-md border border-[#151515]/20 bg-white px-1.5 py-0.5 text-center font-mono text-[11.5px] font-semibold shadow-[1px_1px_0_#151515]"
+                      className="min-w-6 rounded-md border border-kv-ink/20 bg-kv-card px-1.5 py-0.5 text-center font-mono text-[11.5px] font-semibold shadow-[1px_1px_0_var(--kv-shadow)]"
                     >
                       {k}
                     </kbd>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getSession } from "@/lib/session";
+import { THEME_SCRIPT } from "@/lib/ask/ui-theme";
 import { withSocial } from "@/lib/social-metadata";
 import { AskApp } from "@/components/ask/ask-app";
 import { fontSans } from "@/components/landing/style";
@@ -23,6 +24,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const q = typeof params.q === "string" ? params.q.slice(0, 4000) : null;
   return (
     <div className={fontSans}>
+      <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       <AskApp signedIn={Boolean(session)} initialQuestion={q} />
     </div>
   );

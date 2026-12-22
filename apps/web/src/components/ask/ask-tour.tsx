@@ -23,8 +23,8 @@ const STEPS: Step[] = [
   {
     targets: ['[data-tour="composer"]'],
     icon: Slash,
-    title: "Type / for the prompt library",
-    body: "Ready-made checks in one keystroke: a full audit, a traffic drop, redirects, tracking and more. Your last site is filled in for you.",
+    title: "Playbooks for every job",
+    body: "Audits, traffic drops, launch checks, better titles, client emails. Pick one below, or type / in the box. Your last site is filled in for you.",
   },
   {
     targets: ['[data-tour="connections"]', '[data-tour="connections-header"]', '[data-tour="connections-inline"]'],
@@ -130,7 +130,7 @@ export function WelcomeTour({ onDone }: { onDone: () => void }) {
         aria-modal="false"
         aria-labelledby="ask-tour-title"
         aria-describedby="ask-tour-body"
-        className="ask-pop fixed z-[65] rounded-2xl border border-[#151515] bg-[#151515] p-4 text-white shadow-[4px_4px_0_#FFD400]"
+        className="ask-pop fixed z-[65] rounded-2xl border border-kv-ink bg-kv-solid p-4 text-white shadow-[4px_4px_0_#FFD400]"
         style={{ ...place.card, width: Math.min(CARD_W, typeof window === "undefined" ? CARD_W : window.innerWidth - 32) }}
       >
         <div className="flex items-start gap-3">
@@ -149,7 +149,7 @@ export function WelcomeTour({ onDone }: { onDone: () => void }) {
           <button
             type="button"
             onClick={onDone}
-            className="-mr-1 -mt-1 rounded-md p-1 text-[#9C9E93] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#FFD400]"
+            className="-mr-1 -mt-1 rounded-md p-1 text-[#B5B6AA] hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-[#FFD400]"
             aria-label="Close the tour"
           >
             <X className="size-4" aria-hidden />
@@ -163,7 +163,7 @@ export function WelcomeTour({ onDone }: { onDone: () => void }) {
             {STEPS.map((s, i) => (
               <span key={s.title} className={`h-1.5 rounded-full transition-all motion-reduce:transition-none ${i === index ? "w-4 bg-[#FFD400]" : "w-1.5 bg-white/25"}`} />
             ))}
-            <span className="ml-1.5 font-mono text-[10.5px] text-[#9C9E93]">
+            <span className="ml-1.5 font-mono text-[10.5px] text-[#B5B6AA]">
               {index + 1}/{STEPS.length}
             </span>
           </span>
