@@ -127,37 +127,56 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   }
 
-  try {
-    const posts = await prisma.blogPost.findMany({
-      where: livePostWhere(),
-      select: { slug: true, updatedAt: true },
-      orderBy: { publishedAt: "desc" },
+  const { posts, authors } = await loadBlogEntries();
+  for (const post of posts) {
+    entries.push({
+      url: `${site.url}/blog/${post.slug}`,
+      lastModified: post.updatedAt,
+      changeFrequency: "monthly",
+      priority: 0.7,
     });
-    for (const post of posts) {
-      entries.push({
-        url: `${site.url}/blog/${post.slug}`,
-        lastModified: post.updatedAt,
-        changeFrequency: "monthly",
-        priority: 0.7,
-      });
-    }
-  } catch {
-    // Database unavailable (e.g. build without DB) - serve the static routes.
   }
-
-  try {
-    const authors = await prisma.blogAuthor.findMany({ select: { slug: true, updatedAt: true } });
-    for (const a of authors) {
-      entries.push({
-        url: `${site.url}/blog/author/${a.slug}`,
-        lastModified: a.updatedAt,
-        changeFrequency: "monthly",
-        priority: 0.5,
-      });
-    }
-  } catch {
-    // No blog_author table yet (migration applied by hand) - skip.
+  for (const a of authors) {
+    entries.push({
+      url: `${site.url}/blog/author/${a.slug}`,
+      lastModified: a.updatedAt,
+      changeFrequency: "monthly",
+      priority: 0.5,
+    });
   }
 
   return entries;
+}
+
+interface DatedSlug {
+  slug: string;
+  updatedAt: Date;
+}
+
+/**
+ * Every live post and author. A database hiccup used to drop them all, so
+ * search engines were told for an hour that two thirds of the site was gone.
+ * Now it is tried again, and if it still fails the refresh fails too: Next
+ * keeps serving the last good sitemap. Only a build without a database is
+ * allowed to go on without them.
+ */
+async function loadBlogEntries(): Promise<{ posts: DatedSlug[]; authors: DatedSlug[] }> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const posts = await prisma.blogPost.findMany({
+        where: livePostWhere(),
+        select: { slug: true, updatedAt: true },
+        orderBy: { publishedAt: "desc" },
+      });
+      const authors = await prisma.blogAuthor.findMany({ select: { slug: true, updatedAt: true } });
+      return { posts, authors };
+    } catch (err) {
+      if (attempt < 3) {
+        await new Promise((r) => setTimeout(r, 400 * attempt));
+        continue;
+      }
+      if (process.env.NEXT_PHASE === "phase-production-build") return { posts: [], authors: [] };
+      throw err;
+    }
+  }
 }

@@ -4,7 +4,7 @@ import {
   mergePeriods, buildOpportunities, gscDate,
   GscAuthError, isGscReauthMessage, searchConsoleSitemapsUrl,
   searchConsoleInsightsUrl, searchConsolePerformanceUrl,
-  summarizeSurfaces, summarizeBranded,
+  summarizeSurfaces, summarizeBranded, completeRow,
 } from "./gsc";
 
 const KEY = "a".repeat(64);
@@ -157,5 +157,14 @@ describe("Search Console report links", () => {
     expect(searchConsolePerformanceUrl("https://example.com/")).toBe(
       "https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fexample.com%2F",
     );
+  });
+});
+
+describe("completeRow", () => {
+  it("fills in what Google leaves out (Discover has no position)", () => {
+    expect(completeRow({ keys: ["https://example.com/"], clicks: 3, impressions: 40, ctr: 0.075 })).toEqual({
+      keys: ["https://example.com/"], clicks: 3, impressions: 40, ctr: 0.075, position: 0,
+    });
+    expect(completeRow({ clicks: 1 }).keys).toEqual([]);
   });
 });
