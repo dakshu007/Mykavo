@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/session";
-import { ASK_ORIGIN, askAddress, isAskHost, isMainHost, SIGNED_IN_PARAM, WORKSPACE_PARAM } from "@/lib/ask/host";
+import { ASK_ORIGIN, askAddress, guestSignup, isAskHost, isMainHost, SIGNED_IN_PARAM, WORKSPACE_PARAM } from "@/lib/ask/host";
 import { THEME_SCRIPT } from "@/lib/ask/ui-theme";
 import { withSocial } from "@/lib/social-metadata";
 import { WORKSPACE_COOKIE } from "@/lib/team";
@@ -31,9 +31,11 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const [params, jar, head] = await Promise.all([searchParams, cookies(), headers()]);
   const host = head.get("host");
   const workspaceId = jar.get(WORKSPACE_COOKIE)?.value ?? null;
+  // Only whether a sign-in cookie is there: ask.mykavo.app asks for the real thing.
+  const signedIn = jar.getAll().some((c) => c.name.endsWith("better-auth.session_token"));
+  const signup = isAskHost(host) ? null : guestSignup(params, signedIn);
+  if (signup) redirect(signup);
   if (isMainHost(host)) {
-    // Only whether a sign-in cookie is there: ask.mykavo.app asks for the real thing.
-    const signedIn = jar.getAll().some((c) => c.name.endsWith("better-auth.session_token"));
     redirect(askAddress(params, { signedIn, workspaceId }));
   }
 

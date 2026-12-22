@@ -17,6 +17,16 @@ export const SIGNED_IN_PARAM = "in";
 /** The workspace they were in, so both addresses show the same one. Only a hint: membership is checked. */
 export const WORKSPACE_PARAM = "w";
 
+/** Set by the box on /ask-kavo: the person pressed Enter there, so a guest goes straight to sign up. */
+export const ASK_NOW_PARAM = "go";
+
+/** Where a guest who asked from the landing page signs up, with the question waiting on the other side; null otherwise. */
+export function guestSignup(params: Record<string, string | string[] | undefined>, signedIn: boolean): string | null {
+  const q = typeof params.q === "string" ? params.q.trim().slice(0, 4000) : "";
+  if (signedIn || !q || params[ASK_NOW_PARAM] !== "1") return null;
+  return `/signup?next=${encodeURIComponent(`/ask?q=${encodeURIComponent(q)}`)}`;
+}
+
 function bareHost(host: string | null | undefined): string {
   return (host ?? "").trim().toLowerCase().replace(/:\d+$/, "");
 }
@@ -38,7 +48,7 @@ export function askAddress(
 ): string {
   const url = new URL("/", ASK_ORIGIN);
   for (const [key, value] of Object.entries(params)) {
-    if (key === SIGNED_IN_PARAM || key === WORKSPACE_PARAM) continue;
+    if (key === SIGNED_IN_PARAM || key === WORKSPACE_PARAM || key === ASK_NOW_PARAM) continue;
     for (const v of Array.isArray(value) ? value : [value]) if (v !== undefined) url.searchParams.append(key, v);
   }
   if (viewer.signedIn) {

@@ -14,23 +14,31 @@ export interface MenuAction {
   icon: LucideIcon;
   onSelect: () => void;
   danger?: boolean;
+  /** A key that does the same, shown at the end of the row. */
+  hint?: string;
 }
 
 interface Place {
   top?: number;
   bottom?: number;
-  right: number;
+  left?: number;
+  right?: number;
 }
 
 export function ActionsMenu({
   label,
   actions,
   buttonClassName = "",
+  icon: Icon = MoreHorizontal,
+  align = "right",
 }: {
   /** Accessible name for the button, e.g. "Options for Audit acme.com". */
   label: string;
   actions: MenuAction[];
   buttonClassName?: string;
+  icon?: LucideIcon;
+  /** Which edge of the button the menu lines up with. */
+  align?: "left" | "right";
 }) {
   const [place, setPlace] = useState<Place | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -41,9 +49,9 @@ export function ActionsMenu({
   function openMenu() {
     const r = button.current?.getBoundingClientRect();
     if (!r) return;
-    const right = Math.max(8, window.innerWidth - r.right);
+    const side = align === "left" ? { left: Math.max(8, r.left) } : { right: Math.max(8, window.innerWidth - r.right) };
     const roomBelow = window.innerHeight - r.bottom;
-    setPlace(roomBelow < 48 * actions.length + 24 ? { bottom: window.innerHeight - r.top + 4, right } : { top: r.bottom + 4, right });
+    setPlace(roomBelow < 48 * actions.length + 24 ? { bottom: window.innerHeight - r.top + 6, ...side } : { top: r.bottom + 6, ...side });
   }
 
   function close(returnFocus: boolean) {
@@ -103,9 +111,9 @@ export function ActionsMenu({
             openMenu();
           }
         }}
-        className={`inline-flex items-center justify-center rounded-md p-1.5 text-kv-mut transition hover:bg-kv-ink/5 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink ${buttonClassName}`}
+        className={`inline-flex items-center justify-center rounded-lg p-1.5 text-kv-mut transition-colors hover:bg-kv-ink/6 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-kv-ink ${buttonClassName}`}
       >
-        <MoreHorizontal className="size-4" aria-hidden />
+        <Icon className={Icon === MoreHorizontal ? "size-4" : "size-[18px]"} aria-hidden />
       </button>
       {open ? (
         <div
@@ -114,8 +122,8 @@ export function ActionsMenu({
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKey}
-          style={{ top: place.top, bottom: place.bottom, right: place.right }}
-          className="fixed z-[60] max-h-[70svh] w-56 overflow-y-auto overscroll-contain rounded-xl border border-kv-ink bg-kv-card p-1 shadow-[3px_3px_0_var(--kv-shadow)]"
+          style={place}
+          className="ask-pop ask-float fixed z-[60] max-h-[70svh] w-60 overflow-y-auto overscroll-contain rounded-2xl p-1.5"
           data-lenis-prevent
         >
           {actions.map((a) => (
@@ -128,10 +136,11 @@ export function ActionsMenu({
                 close(false);
                 a.onSelect();
               }}
-              className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13.5px] outline-none focus:bg-kv-side ${a.danger ? "text-kv-red" : "text-kv-ink"} hover:bg-kv-side`}
+              className={`flex h-10 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] outline-none hover:bg-kv-ink/6 focus:bg-kv-ink/6 ${a.danger ? "text-kv-red" : "text-kv-ink"}`}
             >
-              <a.icon className="size-3.5 shrink-0" aria-hidden />
-              {a.label}
+              <a.icon className={`size-4 shrink-0 ${a.danger ? "" : "text-kv-mut"}`} aria-hidden />
+              <span className="min-w-0 flex-1 truncate">{a.label}</span>
+              {a.hint ? <kbd className="shrink-0 font-mono text-[12px] text-kv-faint">{a.hint}</kbd> : null}
             </button>
           ))}
         </div>

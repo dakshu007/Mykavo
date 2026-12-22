@@ -64,6 +64,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
     [["/", "in the box"], "Open the playbooks"],
     [["F"], "Open your fix board"],
     [["N"], "Day or night"],
+    [["B"], "Hide or show the sidebar"],
     [["Enter"], "Send"],
     [["Shift", "Enter"], "New line"],
     [["Up"], "Edit your last question (empty box)"],
@@ -79,7 +80,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="ask-shortcuts-title"
-        className="max-h-[88svh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-kv-ink bg-kv-bg p-5 shadow-[4px_4px_0_var(--kv-shadow)]"
+        className="max-h-[88svh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-kv-ink/12 bg-kv-bg p-5 shadow-[var(--kv-lift)]"
         data-lenis-prevent
       >
         <div className="mb-3 flex items-center gap-2">
@@ -110,7 +111,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
                   ) : (
                     <kbd
                       key={k}
-                      className="min-w-6 rounded-md border border-kv-ink/20 bg-kv-card px-1.5 py-0.5 text-center font-mono text-[11.5px] font-semibold shadow-[1px_1px_0_var(--kv-shadow)]"
+                      className="min-w-6 rounded-md border border-kv-ink/20 bg-kv-card px-1.5 py-0.5 text-center font-mono text-[11.5px] font-semibold"
                     >
                       {k}
                     </kbd>

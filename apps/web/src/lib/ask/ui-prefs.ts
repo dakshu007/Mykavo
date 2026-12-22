@@ -11,6 +11,24 @@ const TOUR_VERSION = "1";
 const WATCH_PREFIX = "mykavo-ask-watch-hidden:";
 const MAX_HIDDEN = 30;
 const STYLE_KEY = "mykavo-ask-style";
+const SIDEBAR_KEY = "mykavo-ask-sidebar";
+
+export function loadSidebarHidden(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_KEY) === "hidden";
+  } catch {
+    return false;
+  }
+}
+
+export function saveSidebarHidden(hidden: boolean): void {
+  try {
+    if (hidden) window.localStorage.setItem(SIDEBAR_KEY, "hidden");
+    else window.localStorage.removeItem(SIDEBAR_KEY);
+  } catch {
+    // kept for this visit only
+  }
+}
 
 export function loadAnswerStyle(): AnswerStyle {
   try {

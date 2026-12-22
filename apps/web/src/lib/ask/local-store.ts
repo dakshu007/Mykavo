@@ -158,14 +158,6 @@ export function saveRecentSites(storageKey: string, sites: readonly string[]): v
   }
 }
 
-export function clearRecentSites(storageKey: string): void {
-  try {
-    window.localStorage.removeItem(`${SITES_PREFIX}${storageKey}`);
-  } catch {
-    // nothing to do
-  }
-}
-
 /* An unsent question, so a reload or a closed tab does not lose it. */
 
 const DRAFT_PREFIX = "mykavo-ask-draft:";

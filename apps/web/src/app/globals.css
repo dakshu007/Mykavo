@@ -267,8 +267,11 @@
     font-family: var(--font-poppins), var(--font-sans);
   }
 
+  /* Fixed colours: many pages keep a light look in dark mode, where a themed
+     highlight turned dark behind dark words. */
   ::selection {
-    background-color: var(--fx-primary-soft);
+    background-color: #ffd400;
+    color: #151515;
   }
 
   :focus-visible {
@@ -1138,30 +1141,64 @@ html[data-promo="black-friday"] body:has([data-landing-nav])::before {
 }
 
 /* Ask Kavo chat (components/ask). */
-/* A blinking caret after the last words while an answer streams in. */
-@keyframes ask-caret { 0%, 50% { opacity: 1; } 50.01%, 100% { opacity: 0; } }
-.ask-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
-.ask-streaming > :is(ul, ol):last-child > li:last-child::after {
-  content: "";
-  display: inline-block;
-  width: 0.5em;
-  height: 1.05em;
-  margin-left: 2px;
-  vertical-align: -0.15em;
-  background: #151515;
-  animation: ask-caret 1s step-end infinite;
+/* The /ask-kavo landing page. */
+@keyframes kl-fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.kl-fill { animation: kl-fill 4.2s linear both; }
+.kl-ray { transition: d 0.35s ease, fill 0.35s ease; }
+/* The x-ray lens: a round window that glides to a finding, or follows the pointer. */
+@property --x { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+@property --y { syntax: "<percentage>"; inherits: true; initial-value: 50%; }
+.kl-lens { clip-path: circle(21% at var(--x) var(--y)); transition: --x 0.7s cubic-bezier(0.22, 1, 0.36, 1), --y 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.kl-lens[data-follow="yes"] { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .kl-fill { animation: none; }
+  .kl-ray, .kl-lens { transition: none; }
 }
+
+/* The line that says what Kavo is doing: a slow light passes over the words. */
+@keyframes ask-shimmer { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+.ask-shimmer {
+  color: transparent;
+  background: linear-gradient(100deg, var(--kv-mut) 40%, var(--kv-ink) 50%, var(--kv-mut) 60%) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: ask-shimmer 2.4s linear infinite;
+}
+
+/* The composer: one quiet surface that wakes up when it is written in. */
+.ask-box {
+  border-color: color-mix(in srgb, var(--kv-ink) 14%, transparent);
+  box-shadow: 0 1px 2px rgba(21, 21, 21, 0.03), 0 10px 30px -18px rgba(21, 21, 21, 0.18);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ask-box:hover { border-color: color-mix(in srgb, var(--kv-ink) 24%, transparent); }
+.ask-box:focus-within {
+  border-color: color-mix(in srgb, var(--kv-ink) 55%, transparent);
+  box-shadow: 0 1px 2px rgba(21, 21, 21, 0.03), 0 16px 40px -20px rgba(21, 21, 21, 0.28);
+}
+.ask-box textarea:focus-visible { outline: none; }
+
+/* Menus and dialogs float: a hairline and a soft shadow. */
+.ask-float {
+  background: var(--kv-card);
+  border: 1px solid color-mix(in srgb, var(--kv-ink) 12%, transparent);
+  box-shadow: var(--kv-lift);
+}
+
+/* The highlighter stroke behind a word, drawn once. */
+@keyframes ask-swipe { from { clip-path: inset(0 100% 0 0 round 6px); } to { clip-path: inset(0 0 0 0 round 6px); } }
+.ask-swipe { animation: ask-swipe 0.5s 0.12s cubic-bezier(0.65, 0, 0.35, 1) both; }
 
 /* Ask Kavo's colours. One set of names, two looks: paper (day) and ink (night).
    The theme lives on <html data-ask-theme>, so menus and dialogs follow it too. */
 :root {
-  --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #74766b;
+  --kv-ink: #151515; --kv-solid: #151515; --kv-shadow: #151515; --kv-lift: 0 18px 50px -18px rgba(21, 21, 21, 0.28), 0 2px 8px -3px rgba(21, 21, 21, 0.1); --kv-text: #2a2a25; --kv-body: #3d3d36; --kv-mut: #66665b; --kv-faint: #74766b;
   --kv-bg: #fbfaf3; --kv-side: #f3f1e6; --kv-card: #ffffff; --kv-pale: #fff3b0; --kv-pale2: #fff8d6;
   --kv-red: #b42318; --kv-red-bg: #fff1f0; --kv-green: #05603a; --kv-green-bg: #ecfdf3; --kv-amber: #b54708; --kv-amber-bg: #fffaeb; --kv-blue: #175cd3; --kv-blue-bg: #eff8ff;
 }
 html[data-ask-theme="night"] {
   color-scheme: dark;
-  --kv-ink: #f4f2e4; --kv-solid: #34332c; --kv-shadow: #ffd400; --kv-text: #e4e2d3; --kv-body: #d2d0c1; --kv-mut: #aeac9d; --kv-faint: #929082;
+  --kv-ink: #f4f2e4; --kv-solid: #34332c; --kv-shadow: #ffd400; --kv-lift: 0 18px 50px -14px rgba(0, 0, 0, 0.7); --kv-text: #e4e2d3; --kv-body: #d2d0c1; --kv-mut: #aeac9d; --kv-faint: #929082;
   --kv-bg: #14140f; --kv-side: #1b1b16; --kv-card: #21211b; --kv-pale: #3b3413; --kv-pale2: #2f2a14;
   --kv-red: #ff9b8f; --kv-red-bg: #3a1b18; --kv-green: #75e0a7; --kv-green-bg: #12301f; --kv-amber: #fec84b; --kv-amber-bg: #38280d; --kv-blue: #9ccbff; --kv-blue-bg: #14293f;
 }
@@ -1172,17 +1209,6 @@ html[data-ask-theme="night"] {
   --color-kv-red: var(--kv-red); --color-kv-red-bg: var(--kv-red-bg); --color-kv-green: var(--kv-green); --color-kv-green-bg: var(--kv-green-bg);
   --color-kv-amber: var(--kv-amber); --color-kv-amber-bg: var(--kv-amber-bg); --color-kv-blue: var(--kv-blue); --color-kv-blue-bg: var(--kv-blue-bg);
 }
-
-/* The first screen's faint graph paper, and the logo's slow yellow glow. */
-.ask-grid {
-  background-image: linear-gradient(color-mix(in srgb, var(--kv-ink) 5%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--kv-ink) 5%, transparent) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-position: center top;
-}
-@keyframes ask-spark { 0%, 100% { opacity: 0.35; transform: scale(0.96); } 50% { opacity: 0.75; transform: scale(1.12); } }
-.ask-spark::before { content: ""; position: absolute; inset: -14px; border-radius: 999px; background: radial-gradient(closest-side, #ffd400, transparent); animation: ask-spark 4s ease-in-out infinite; }
-.ask-spark > * { position: relative; }
 
 /* A site that is down pulses; a finding jumped to flashes; the fix board slides in. */
 @keyframes ask-live { 0% { box-shadow: 0 0 0 0 rgba(217, 45, 32, 0.5); } 100% { box-shadow: 0 0 0 7px rgba(217, 45, 32, 0); } }
@@ -1215,14 +1241,16 @@ html[data-ask-theme="night"] {
 @keyframes ask-tour { 0%, 100% { box-shadow: 0 0 0 3px rgba(255, 212, 0, 0.35); } 50% { box-shadow: 0 0 0 7px rgba(255, 212, 0, 0.12); } }
 .ask-tour-ring { animation: ask-tour 1.8s ease-in-out infinite; }
 
-/* The "Audit again" chip row scrolls sideways on small screens, without a bar. */
+/* The conversation scrolls with a thin, quiet bar. */
+.ask-scroll { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--kv-ink) 18%, transparent) transparent; }
+
+/* The row of ways to start scrolls sideways on small screens, without a bar. */
 .ask-chips { scrollbar-width: none; }
 .ask-chips::-webkit-scrollbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ask-streaming > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
-  .ask-streaming > :is(ul, ol):last-child > li:last-child::after { animation: none; }
-  .ask-step, .ask-pop, .ask-msg-in, .ask-mic-ring, .ask-tour-ring, .ask-spark::before, .ask-live, .ask-flash, .ask-drawer { animation: none; }
+  .ask-step, .ask-pop, .ask-msg-in, .ask-mic-ring, .ask-tour-ring, .ask-shimmer, .ask-swipe, .ask-live, .ask-flash, .ask-drawer { animation: none; }
+  .ask-shimmer { color: var(--kv-mut); background: none; }
   .ask-party { display: none; }
 }
 

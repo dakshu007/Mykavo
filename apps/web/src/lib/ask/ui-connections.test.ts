@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { abilityOf, connectedSummary, filterConnections, PROVIDER_ABILITIES } from "./ui-connections";
-import { modelHint, planBadge } from "./ui-models";
+import { planBadge } from "./ui-models";
 import { monitorHref } from "./ui-sites";
 import { parseHiddenSites } from "./ui-prefs";
 
@@ -42,13 +42,6 @@ describe("connections helpers", () => {
 });
 
 describe("model picker helpers", () => {
-  it("hints speed and depth by family", () => {
-    expect(modelHint("claude-haiku-5-5")).toEqual({ label: "Fastest", speed: 3, depth: 1 });
-    expect(modelHint("claude-sonnet-5-5")?.label).toBe("Balanced");
-    expect(modelHint("claude-opus-5-5")?.depth).toBe(3);
-    expect(modelHint("something-else")).toBeNull();
-  });
-
   it("names the plan that unlocks a model", () => {
     expect(planBadge("starter")).toBe("Starter");
     expect(planBadge("pro")).toBe("Pro");

@@ -1,10 +1,11 @@
 "use client";
 
-import { Children, createContext, isValidElement, memo, useContext, useDeferredValue, useState } from "react";
+import { Children, createContext, isValidElement, memo, useContext, useState } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Check, CircleCheck, Copy, Lightbulb, ListChecks, OctagonAlert, TriangleAlert, type LucideIcon } from "lucide-react";
 import { isCalloutKind, remarkCallouts, type CalloutKind } from "@/lib/ask/ui-callouts";
+import { settleMarkdown, splitSections } from "@/lib/ask/ui-stream";
 import { checklistKey, checklistProgress, isTicked, type AnswerTicks } from "@/lib/ask/ui-checklist";
 
 /**
@@ -179,28 +180,28 @@ const CALLOUTS: Record<CalloutKind, { label: string; icon: LucideIcon; box: stri
   critical: {
     label: "Critical",
     icon: OctagonAlert,
-    box: "border-[#F04438]/35 bg-kv-red-bg before:bg-[#F04438]",
+    box: "bg-kv-red-bg before:bg-[#F04438]",
     icon_: "text-kv-red",
     title: "text-kv-red",
   },
   warning: {
     label: "Warning",
     icon: TriangleAlert,
-    box: "border-[#F79009]/40 bg-kv-amber-bg before:bg-[#F79009]",
+    box: "bg-kv-amber-bg before:bg-[#F79009]",
     icon_: "text-kv-amber",
     title: "text-kv-amber",
   },
   tip: {
     label: "Tip",
     icon: Lightbulb,
-    box: "border-[#2E90FA]/35 bg-kv-blue-bg before:bg-[#2E90FA]",
+    box: "bg-kv-blue-bg before:bg-[#2E90FA]",
     icon_: "text-kv-blue",
     title: "text-kv-blue",
   },
   ok: {
     label: "Looks good",
     icon: CircleCheck,
-    box: "border-[#12B76A]/40 bg-kv-green-bg before:bg-[#12B76A]",
+    box: "bg-kv-green-bg before:bg-[#12B76A]",
     icon_: "text-kv-green",
     title: "text-kv-green",
   },
@@ -213,9 +214,9 @@ function Callout({ kind, children }: { kind: CalloutKind; children: React.ReactN
       role="note"
       data-finding={kind}
       aria-label={c.label}
-      className={`relative my-4 overflow-hidden rounded-xl border py-3 pl-5 pr-4 text-kv-text before:absolute before:inset-y-0 before:left-0 before:w-1 ${c.box} [&>*:first-of-type]:mt-1 [&>*:last-child]:mb-0 [&_p]:my-1.5 [&_p]:leading-6`}
+      className={`relative my-4 overflow-hidden rounded-2xl py-3.5 pl-5 pr-4 text-kv-text before:absolute before:inset-y-0 before:left-0 before:w-1 ${c.box} [&>*:first-of-type]:mt-1 [&>*:last-child]:mb-0 [&_p]:my-1.5 [&_p]:leading-6`}
     >
-      <p className={`!mt-0 flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] ${c.title}`}>
+      <p className={`!mt-0 flex items-center gap-1.5 text-[13px] font-semibold ${c.title}`}>
         <c.icon className={`size-4 ${c.icon_}`} aria-hidden />
         {c.label}
       </p>
@@ -229,9 +230,9 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
   const text = extractText(children);
   const language = languageOf(children);
   return (
-    <div className="group relative my-4 overflow-hidden rounded-xl border border-kv-ink bg-kv-solid">
+    <div className="group relative my-4 overflow-hidden rounded-2xl bg-kv-solid">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-1.5">
-        <span className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#B5B6AA]">{language ?? "code"}</span>
+        <span className="font-mono text-[11.5px] text-[#B5B6AA]">{language ?? "code"}</span>
         <button
           type="button"
           onClick={async () => {
@@ -282,8 +283,8 @@ function extractText(node: React.ReactNode): string {
 const components: Components = {
   h1: ({ children }) => <h2 className="mb-3 mt-7 text-[21px] font-semibold leading-7 tracking-tight text-kv-ink first:mt-1">{children}</h2>,
   h2: ({ children }) => (
-    <h2 className="mb-3 mt-8 flex items-baseline gap-2 border-b border-kv-ink/8 pb-2 text-[18px] font-semibold leading-7 tracking-tight text-kv-ink first:mt-1">
-      <span aria-hidden className="inline-block size-2 shrink-0 translate-y-[-2px] rounded-[2px] bg-[#FFD400] ring-1 ring-kv-ink" />
+    <h2 className="mb-2 mt-9 flex items-baseline gap-2.5 text-[19px] font-semibold leading-7 tracking-tight text-kv-ink first:mt-1">
+      <span aria-hidden className="inline-block size-2 shrink-0 translate-y-[-2px] rounded-[2px] bg-[#FFD400]" />
       <span className="min-w-0">{children}</span>
     </h2>
   ),
@@ -338,7 +339,7 @@ const components: Components = {
     </div>
   ),
   th: ({ children }) => (
-    <th className="whitespace-nowrap border-b border-kv-ink/12 bg-kv-side px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-kv-body">
+    <th className="whitespace-nowrap border-b border-kv-ink/12 bg-kv-side px-3 py-2 text-[12.5px] font-semibold text-kv-body">
       {children}
     </th>
   ),
@@ -354,8 +355,8 @@ const components: Components = {
 const remarkPlugins = [remarkGfm, remarkCallouts];
 
 /**
- * Parsing markdown is the expensive part of this page. Memoised on the text,
- * so an answer arriving at the bottom never re-parses the ones above it;
+ * Parsing markdown is the expensive part of this page. Memoised on the text of
+ * one section, so while an answer grows only its last section is parsed again;
  * ticks and callbacks reach the lists through context instead of props.
  */
 const Rendered = memo(function Rendered({ text }: { text: string }) {
@@ -367,8 +368,8 @@ const Rendered = memo(function Rendered({ text }: { text: string }) {
 });
 
 /**
- * `streaming` shows a blinking caret after the last words while the answer
- * arrives. `checklist` makes task lists tickable.
+ * `streaming` means the end of the text is still being written, so half-typed
+ * markdown is tidied first. `checklist` makes task lists tickable.
  */
 export function AskMarkdown({
   text,
@@ -381,14 +382,14 @@ export function AskMarkdown({
   checklist?: ChecklistBinding;
   onVerify?: (question: string) => void;
 }) {
-  // While words pour in, typing and scrolling go first and the text catches up.
-  const deferred = useDeferredValue(text);
-  const shown = streaming ? deferred : text;
+  const sections = splitSections(streaming ? settleMarkdown(text) : text);
   return (
     <VerifyContext.Provider value={onVerify ?? null}>
       <ChecklistContext.Provider value={checklist ?? null}>
-        <div className={`ask-answer break-words text-[15px] text-kv-text ${streaming ? "ask-streaming" : ""}`}>
-          <Rendered text={shown} />
+        <div className="ask-answer break-words text-[15px] text-kv-text">
+          {sections.map((section, i) => (
+            <Rendered key={i} text={section} />
+          ))}
         </div>
       </ChecklistContext.Provider>
     </VerifyContext.Provider>

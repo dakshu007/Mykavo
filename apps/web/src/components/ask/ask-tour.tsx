@@ -24,10 +24,10 @@ const STEPS: Step[] = [
     targets: ['[data-tour="composer"]'],
     icon: Slash,
     title: "Playbooks for every job",
-    body: "Audits, traffic drops, launch checks, better titles, client emails. Pick one below, or type / in the box. Your last site is filled in for you.",
+    body: "Audits, traffic drops, launch checks, better titles, client emails. Pick one below the box, or type / in it. Your last site is filled in for you.",
   },
   {
-    targets: ['[data-tour="connections"]', '[data-tour="connections-header"]', '[data-tour="connections-inline"]'],
+    targets: ['[data-tour="connections"]'],
     icon: Plug,
     title: "Connect your stack",
     body: "Add GitHub, Netlify, Cloudflare and more. Kavo reads them to find the real cause, and proposes fixes that wait for your approval.",
@@ -130,7 +130,7 @@ export function WelcomeTour({ onDone }: { onDone: () => void }) {
         aria-modal="false"
         aria-labelledby="ask-tour-title"
         aria-describedby="ask-tour-body"
-        className="ask-pop fixed z-[65] rounded-2xl border border-kv-ink bg-kv-solid p-4 text-white shadow-[4px_4px_0_#FFD400]"
+        className="ask-pop fixed z-[65] rounded-2xl border border-kv-ink bg-kv-solid p-4 text-white shadow-[var(--kv-lift)]"
         style={{ ...place.card, width: Math.min(CARD_W, typeof window === "undefined" ? CARD_W : window.innerWidth - 32) }}
       >
         <div className="flex items-start gap-3">
