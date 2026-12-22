@@ -318,13 +318,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       const existing = touch ? null : findConversation(key, id);
       saveConversation(
         key,
-        { id, title: titleOf(all), model, updatedAt: existing?.updatedAt ?? Date.now(), messages: toLocal(all) },
+        { id, title: titleOf(all), model, updatedAt: existing?.updatedAt ?? Date.now(), messages: toLocal(all), ...(picked ? { site: picked } : {}) },
         replacing.current,
       );
       replacing.current = null;
       showLocal();
     },
-    [model, showLocal],
+    [model, picked, showLocal],
   );
 
   const refreshSidebar = useCallback(async () => {
@@ -349,7 +349,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       }
       if (!draftRestored.current) {
         draftRestored.current = true;
-        setPicked(loadPickedSite(data.storageKey));
+        // A conversation being opened brings its own.
+        if (!new URLSearchParams(window.location.search).get("c")) setPicked(loadPickedSite(data.storageKey));
         const draft = initialQuestion ? "" : loadDraft(data.storageKey);
         if (draft) setInputState((prev) => prev || draft);
       }
@@ -756,7 +757,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       setAtBottom(true);
       const local = storageKey.current ? findConversation(storageKey.current, id) : null;
       // Back to the website that conversation is about.
-      setPicked(null);
+      setPicked(local?.site ?? null);
       setConversationId(id);
       setMessages(local ? local.messages.map((m) => (m.role === "user" ? m : { ...m })) : []);
       const kept = local?.model ? currentModelId(local.model) : null;

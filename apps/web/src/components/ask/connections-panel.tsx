@@ -51,6 +51,10 @@ type Values = Partial<Record<FieldName, string>>;
 /** Google Search Console among the services: no token, connected per website. */
 const SEARCH_CONSOLE = "search-console";
 
+function isSearchReady(site: AskSite): boolean {
+  return site.search === "ready" || site.search === "syncing";
+}
+
 function slug(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 }
@@ -115,7 +119,7 @@ export function ConnectionsPanel({
       }
       const data = (await res.json()) as { providers: ProviderRow[]; groups?: Group[]; canManage: boolean };
       const search = sites?.ok ? ((await sites.json()) as { sites: AskSite[]; searchConsole: boolean; canConnect: boolean }) : null;
-      const on = search?.sites.filter((s) => s.search !== "connect") ?? [];
+      const on = search?.sites.filter(isSearchReady) ?? [];
       const row: ProviderRow[] = search?.searchConsole
         ? [
             {
@@ -262,7 +266,7 @@ export function ConnectionsPanel({
     const ability = abilityOf(r.provider);
     const expanded = open === r.provider;
     const search = r.provider === SEARCH_CONSOLE;
-    const count = google?.sites.filter((s) => s.search !== "connect").length ?? 0;
+    const count = google?.sites.filter(isSearchReady).length ?? 0;
     const as = search ? `for ${count} ${count === 1 ? "website" : "websites"}` : r.connection?.accountLabel ? `as ${r.connection.accountLabel}` : "";
     return (
       <li
@@ -383,7 +387,7 @@ export function ConnectionsPanel({
     return (
       <div className="grid gap-4 border-t border-kv-ink/10 pt-4 md:grid-cols-[1fr_1fr]">
           <div>
-            <p className="mb-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.14em] text-kv-mut">How to get it</p>
+            <p className="mb-2 text-[12.5px] font-semibold text-kv-body">How to get it</p>
             <ol className="space-y-2 text-[13px] leading-5 text-kv-body">
               {[
                 <a

@@ -333,13 +333,13 @@ export default async function ChangeDetailPage({
             <div>
               <p className="label-micro mb-2">Baseline</p>
               <div className="rounded-tile bg-success-soft px-4 py-3 font-mono text-[13px] break-words text-success-strong">
-                {change.previousValue ?? "-"}
+                {change.previousValue ?? (pages.length > 0 ? "Different on each page, listed below" : "-")}
               </div>
             </div>
             <div>
               <p className="label-micro mb-2">Current</p>
               <div className="rounded-tile bg-critical-soft px-4 py-3 font-mono text-[13px] break-words text-critical-strong">
-                {change.currentValue ?? "-"}
+                {change.currentValue ?? (pages.length > 0 ? "Different on each page, listed below" : "-")}
               </div>
             </div>
           </div>

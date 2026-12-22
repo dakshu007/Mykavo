@@ -37,6 +37,8 @@ export interface LocalConversation {
   messages: LocalMessage[];
   /** Kept at the top of the sidebar. Optional: older saves have none. */
   pinned?: boolean;
+  /** The website picked under the box while it was going on. */
+  site?: string;
   /** True once the person renamed it, so later saves keep their title. */
   renamed?: boolean;
 }
