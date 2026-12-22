@@ -1,7 +1,7 @@
 import type { ConnectField, MoreProvider } from "@/lib/ask/providers";
 
 /**
- * The connect screen for the read-only services (more-services.ts): where to
+ * The connect screen for the read-only services (more-services.ts and extra-services.ts): where to
  * create each key, the least it needs, and the fields to fill in. Every step
  * asks for read access only. Never ask for access to orders, customers or
  * contacts: Kavo looks after websites, not people's data.
@@ -125,6 +125,115 @@ export const MORE_HELP: Record<MoreProvider, { url: string; linkLabel?: string; 
       "Copy the key.",
     ],
   },
+  circleci: {
+    url: "https://app.circleci.com/settings/user/tokens",
+    steps: [
+      "Create New Token, name it MyKavo, and copy it straight away. It starts with CCIPAT_.",
+      "CircleCI has no read-only personal tokens. Kavo only ever reads with it, and you can delete it at any time.",
+      "A project token (made in a project's settings) does not work here.",
+    ],
+  },
+  azuredevops: {
+    url: "https://dev.azure.com/",
+    linkLabel: "Open Azure DevOps",
+    steps: [
+      "Open User settings (top right) > Personal access tokens > New Token, and name it MyKavo.",
+      "Organization: only the one Kavo should read. Set an expiry date.",
+      "Scopes: Custom defined, then Build: Read, and Project and Team: Read. Leave the rest off.",
+      "Copy the token: Azure DevOps shows it once.",
+    ],
+  },
+  linode: {
+    url: "https://cloud.linode.com/profile/tokens",
+    steps: [
+      "Create a Personal Access Token, name it MyKavo and set an expiry date.",
+      "Set everything to No Access, then Linodes and Domains to Read Only.",
+      "Copy the token: Linode shows it once.",
+    ],
+  },
+  vultr: {
+    url: "https://my.vultr.com/settings/#settingsapi",
+    linkLabel: "Open Vultr API settings",
+    steps: [
+      "Enable the API, then copy the API key.",
+      "In Access Control, choose Allow All IPv4 and Allow All IPv6: Kavo has no fixed address.",
+      "This key is not limited to reading. Kavo only ever reads with it, and you can replace it at any time.",
+    ],
+  },
+  hetzner: {
+    url: "https://console.hetzner.com/projects",
+    linkLabel: "Open Hetzner projects",
+    steps: [
+      "Open the project, then Security > API tokens > Generate API token.",
+      "Name it MyKavo and choose Read.",
+      "Copy the token: Hetzner shows it once. Each project has its own.",
+    ],
+  },
+  kinsta: {
+    url: "https://my.kinsta.com/",
+    linkLabel: "Open MyKinsta",
+    steps: [
+      "Open your username > Company settings > API Keys > Create API Key.",
+      "Name it MyKavo and choose when it expires.",
+      "A key can do what your user can do. Kavo only ever reads with it, and you can revoke it at any time.",
+      "Copy the key: Kinsta shows it once.",
+    ],
+  },
+  wpengine: {
+    url: "https://my.wpengine.com/api_access",
+    linkLabel: "Open WP Engine API access",
+    steps: [
+      "Turn on API access for the account, then Generate Credentials.",
+      "Copy both the API user ID and the API password: WP Engine shows the password once.",
+      "They can do what your user can do. Kavo only ever reads with them, and you can delete them at any time.",
+    ],
+  },
+  bigcommerce: {
+    url: "https://login.bigcommerce.com/deep-links/settings/api-accounts",
+    linkLabel: "Open BigCommerce API accounts",
+    steps: [
+      "In Settings > Store-level API accounts, Create API Account. Token type: V2/V3 API token. Name it MyKavo.",
+      "Scopes: Information & Settings: read-only, and Products: read-only. Leave Orders and Customers on None.",
+      "Save, then copy the access token: BigCommerce shows it once.",
+      "Store hash: the code after /stores/ in the API path on the same screen.",
+    ],
+  },
+  contentful: {
+    url: "https://app.contentful.com/",
+    linkLabel: "Open Contentful",
+    steps: [
+      "Open the space's Settings > API keys > Add API key, and name it MyKavo.",
+      "Copy the Space ID and the Content Delivery API access token. That token only reads what is already published.",
+      "Kavo reads the master environment.",
+    ],
+  },
+  sanity: {
+    url: "https://www.sanity.io/manage",
+    linkLabel: "Open Sanity projects",
+    steps: [
+      "Open the project. The project ID is at the top of its page.",
+      "Open API > Tokens > Add API token, name it MyKavo and choose Viewer (read only).",
+      "Copy the token: Sanity shows it once.",
+      "Dataset: usually production. Kavo reads published documents, never drafts.",
+    ],
+  },
+  storyblok: {
+    url: "https://app.storyblok.com/",
+    linkLabel: "Open Storyblok",
+    steps: [
+      "Open the space's Settings > Access Tokens.",
+      "Copy a token with the access level Public, or create one. It only reads what is already published.",
+    ],
+  },
+  prismic: {
+    url: "https://prismic.io/dashboard",
+    linkLabel: "Open Prismic",
+    steps: [
+      "Open the repository's Settings > API & Security.",
+      "Under Generate an Access Token, add an application named MyKavo and copy its permanent access token.",
+      "Repository name: the first part of its address, before .prismic.io.",
+    ],
+  },
 };
 
 export const MORE_FIELDS: Record<MoreProvider, ConnectField[]> = {
@@ -148,4 +257,16 @@ export const MORE_FIELDS: Record<MoreProvider, ConnectField[]> = {
   squarespace: [key("API key")],
   ghost: [text("site", "Site address (API URL)", "https://example.ghost.io"), key("Content API key", "26 letters and numbers")],
   hubspot: [key("Service key", "Paste the key")],
+  circleci: [key("Personal API token", "CCIPAT_...")],
+  azuredevops: [text("user", "Organization", "acme, from dev.azure.com/acme"), key("Personal access token")],
+  linode: [key("Personal access token")],
+  vultr: [key("API key")],
+  hetzner: [key("API token (Read)")],
+  kinsta: [key("API key")],
+  wpengine: [text("user", "API user ID", "00000000-0000-0000-0000-000000000000"), key("API password", "Paste the password")],
+  bigcommerce: [text("user", "Store hash", "abc123xyz"), key("Access token")],
+  contentful: [text("user", "Space ID", "abc123def456"), key("Content Delivery API access token")],
+  sanity: [text("user", "Project ID", "abc12xyz"), text("site", "Dataset", "production", false), key("API token (Viewer)", "sk...")],
+  storyblok: [key("Public access token")],
+  prismic: [text("user", "Repository name", "your-site"), key("Permanent access token")],
 };

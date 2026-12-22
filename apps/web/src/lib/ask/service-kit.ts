@@ -1,0 +1,137 @@
+import { ProviderError, label, type Credential, type FetchLike, type Provider } from "@/lib/ask/providers";
+import { clipText, hostOf } from "@/lib/ask/tool-kit";
+
+/** What the read-only services (more-services.ts, extra-services.ts) share. */
+
+/** What a service can be asked for: the connected_service tool's `what`. */
+export type What = "builds" | "cdn" | "content" | "deploys" | "dns" | "domains" | "pages" | "posts" | "products" | "servers" | "site";
+
+export interface Read {
+  what: What;
+  name?: string;
+  fetchImpl?: FetchLike;
+}
+
+export const enc = encodeURIComponent;
+/** Lists stop at this size, so an answer is never cut in the middle of a row. */
+const MAX_LIST_CHARS = 10_500;
+export const bareHost = (s: string) => hostOf(s).replace(/^www\./, "");
+
+/** Same name or same address, whole: never part of one. */
+export function isSame(query: string, ...names: (string | null | undefined)[]): boolean {
+  const q = query.trim().toLowerCase();
+  const host = bareHost(query);
+  return names.some((n) => !!n && (n.toLowerCase() === q || bareHost(n) === host));
+}
+
+export function listed<T>(key: string, rows: T[], more = false): Record<string, unknown> {
+  let size = 0;
+  let shown = 0;
+  while (shown < rows.length && (size += JSON.stringify(rows[shown]).length + 1) <= MAX_LIST_CHARS) shown++;
+  const cut = shown < rows.length || more;
+  return { [key]: rows.slice(0, shown), ...(cut ? { total: more ? `at least ${rows.length}` : rows.length, note: `Only the first ${shown} are listed.` } : {}) };
+}
+
+export const countLabel = (n: number, one: string, many: string, first?: string | null) =>
+  `${n} ${n === 1 ? one : many}${first ? ` (${first}${n > 1 ? ", ..." : ""})` : ""}`;
+
+/** "No app called x. Kavo can see: a, b." */
+export function missing(service: string, noun: string, query: string, names: string[]): ProviderError["message"] {
+  const seen = names.slice(0, 15).map((n) => clipText(n, 100)).join(", ");
+  return `No ${service} ${noun} called "${query}". ${
+    names.length ? `The connected key can see: ${seen}${names.length > 15 ? ` and ${names.length - 15} more` : ""}.` : "The connected key can't see any."
+  } If the right one is missing, the key may belong to another account.`;
+}
+
+/** The end of a build log, without colour codes. */
+export function logTail(text: string, max = 3_000): string {
+  const clean = text.replace(/\u001b\[[0-9;]*[A-Za-z]/g, "").replace(/\r+/g, "\n").replace(/section_(start|end):\d+:[^\n]*\n?/g, "").trim();
+  return clean.length > max ? `...${clean.slice(-max)}` : clean;
+}
+
+export const refused = (err: unknown): err is ProviderError & { status: 401 | 403 } => err instanceof ProviderError && (err.status === 401 || err.status === 403);
+
+/** The closest zone a domain belongs to: shop.example.com is in example.com. */
+export function zoneFor<T>(query: string, zones: T[], nameOf: (z: T) => string): T | null {
+  const host = bareHost(query);
+  return (
+    zones
+      .filter((z) => nameOf(z) && (host === nameOf(z).toLowerCase() || host.endsWith(`.${nameOf(z).toLowerCase()}`)))
+      .sort((a, b) => nameOf(b).length - nameOf(a).length)[0] ?? null
+  );
+}
+
+export const bearer = (cred: Credential) => ({ authorization: `Bearer ${cred.token}` });
+
+/** The first of these reads the key allows. A key made with only some permissions still connects. */
+export async function firstAllowed<T>(reads: (() => Promise<T>)[]): Promise<T> {
+  let error: unknown;
+  for (const read of reads) {
+    try {
+      return await read();
+    } catch (err) {
+      if (!refused(err)) throw err;
+      error ??= err;
+    }
+  }
+  throw error;
+}
+
+export type RecordRow = { type: string | null; name: string | null; value: string | null; ttl?: number | null; priority?: number | null };
+
+/** DNS: the domains there, or the records of the closest one to `name`. */
+export async function readDns<T>(
+  provider: Provider,
+  name: string | undefined,
+  zones: T[],
+  nameOf: (z: T) => string,
+  records: (z: T) => Promise<RecordRow[]>,
+): Promise<Record<string, unknown>> {
+  const names = zones.map(nameOf);
+  if (!name) return listed("domains", names);
+  const zone = zoneFor(name, zones, nameOf);
+  if (!zone) throw new ProviderError(provider, 404, missing(label(provider), "domain", name, names));
+  return { domain: nameOf(zone), ...listed("records", (await records(zone)).map((r) => ({ ...r, value: clipText(r.value, 200) }))) };
+}
+
+/** Rows with this name, or a clear "not there". Without a name, all of them. */
+export function named<T>(provider: Provider, noun: string, name: string | undefined, rows: T[], namesOf: (r: T) => (string | null | undefined)[]): T[] {
+  if (!name) return rows;
+  const kept = rows.filter((r) => isSame(name, ...namesOf(r)));
+  if (kept.length === 0) throw new ProviderError(provider, 404, missing(label(provider), noun, name, rows.map((r) => namesOf(r).find(Boolean) ?? "")));
+  return kept;
+}
+
+const NOT_CONTENT = /^(_.*|sys|id|uuid|nodeType|marks|markDefs|spans|direction|dimensions|variation|slice_label|link_type|isBroken)$/;
+const MAX_FIELDS = 60;
+const MAX_FIELD_CHARS = 4_000;
+
+/** The words, numbers and switches in a CMS entry, as "price: 29", however deep the CMS nests them. */
+export function contentFields(entry: unknown): { fields: Record<string, string | number | boolean>; cut?: true } {
+  const fields: Record<string, string | number | boolean> = {};
+  let count = 0;
+  let size = 0;
+  let cut = false;
+  const walk = (value: unknown, path: string, depth: number): void => {
+    if (cut || value === null || value === undefined || value === "") return;
+    if (typeof value === "object") {
+      if (depth > 9) return;
+      // A line of rich text: the words matter, not that it is a "paragraph".
+      const line = value as { text?: unknown; spans?: unknown };
+      if (typeof line.text === "string" && Array.isArray(line.spans)) return walk(line.text, path, depth + 1);
+      for (const [k, v] of Object.entries(value)) if (!NOT_CONTENT.test(k)) walk(v, path ? `${path}.${k}` : k, depth + 1);
+      return;
+    }
+    if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return;
+    const shown = typeof value === "string" ? (clipText(value, 300) ?? "") : value;
+    if (count >= MAX_FIELDS || size + path.length + String(shown).length > MAX_FIELD_CHARS) {
+      cut = true;
+      return;
+    }
+    fields[path || "value"] = shown;
+    count++;
+    size += path.length + String(shown).length;
+  };
+  walk(entry, "", 0);
+  return { fields, ...(cut ? { cut: true as const } : {}) };
+}
