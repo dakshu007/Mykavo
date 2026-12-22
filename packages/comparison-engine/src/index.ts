@@ -1,7 +1,6 @@
+export { isBotChallengeTitle, isLoginUrl } from "@mykavo/shared";
 export {
   compareSnapshots,
-  isBotChallengeTitle,
-  isLoginUrl,
   bothSignInScreens,
   type ComparableSnapshot,
   type SnapshotLink,

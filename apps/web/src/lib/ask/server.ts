@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
+import { appClientFrom } from "@/lib/activity/core";
 import { getSession, resolveCurrentMembership } from "@/lib/session";
 import { getWorkspacePlan } from "@/lib/billing/subscription";
 import type { AskEvent, RunOutcome } from "@/lib/ask/agent";
@@ -43,6 +44,11 @@ export async function findOwnConversation(viewer: AskViewer, id: string) {
 
 export function jsonError(message: string, status: number, code?: string) {
   return NextResponse.json({ error: message, code }, { status });
+}
+
+/** The MyKavo phone app, which does not know every kind of card. */
+export function isPhoneApp(request: Request): boolean {
+  return appClientFrom(request.headers.get("user-agent"), request.headers.get("x-mykavo-client")) !== null;
 }
 
 /** One event per line, so the browser can read the answer as it is written. */

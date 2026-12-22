@@ -36,6 +36,13 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     prompt: "Audit this site and tell me what to fix first, most important first, with the evidence for each issue: ",
   },
   {
+    id: "customer-view",
+    group: "audit",
+    label: "Check what customers see",
+    description: "The right price, plan, offer and button link on a page",
+    prompt: "Check what customers see on a page. Ask me which price, text or button to check, and what it should be. The site is ",
+  },
+  {
     id: "add-site",
     group: "audit",
     label: "Add a website",

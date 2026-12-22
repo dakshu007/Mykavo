@@ -18,6 +18,8 @@ import {
   STORAGE_AUDIT_QUEUE,
   type AiAgentJob,
   type StorageAuditJob,
+  CUSTOMER_CHECK_QUEUE,
+  type CustomerCheckJob,
   type PushTestJob,
   type AdminSignupJob,
   type WelcomeEmailJob,
@@ -170,6 +172,12 @@ export async function enqueueSiteAudit(job: SiteAuditJob): Promise<string | null
 export async function enqueuePushTest(job: PushTestJob): Promise<string | null> {
   const boss = await getBoss();
   return boss.send(PUSH_TEST_QUEUE, { ...job });
+}
+
+/** Enqueue one run of a "Check what customers see" check (its row already exists). */
+export async function enqueueCustomerCheck(job: CustomerCheckJob): Promise<string | null> {
+  const boss = await getBoss();
+  return boss.send(CUSTOMER_CHECK_QUEUE, { ...job });
 }
 
 /** Enqueue an AI Keyword Agent job (the ai_job row already exists). */

@@ -1,3 +1,4 @@
+import type { Page } from "playwright";
 import type { PlatformFingerprint, TechEntry } from "@mykavo/shared";
 
 export type ElementImportance = "NORMAL" | "IMPORTANT" | "CRITICAL";
@@ -23,6 +24,12 @@ export interface MonitoredElementCheck extends MonitoredElementInput {
   href: string | null;
 }
 
+/** What an `inspect` step is told about the page it gets. */
+export interface InspectContext {
+  /** Requests were cut off by the page budget, so parts of the page may be missing. */
+  incomplete: boolean;
+}
+
 export interface ScanPageOptions {
   /** Navigation timeout in ms. Default 30_000. */
   timeoutMs?: number;
@@ -38,6 +45,11 @@ export interface ScanPageOptions {
    * one-object-per-scan key under `artifactPrefix`.
    */
   screenshotPrefix?: string;
+  /**
+   * Looks at the settled page before the screenshot is taken ("Check what
+   * customers see"). It must only look: no clicks, typing or navigation.
+   */
+  inspect?: (page: Page, context: InspectContext) => Promise<void>;
   /** Conversion elements to check on this page (Phase 9). */
   elements?: MonitoredElementInput[];
   /**

@@ -1,4 +1,5 @@
 import { prisma } from "@mykavo/database";
+import { CUSTOMER_CHECK_KIND } from "@mykavo/shared/customer-check";
 import { mayUseWriter } from "@/lib/ask/blog-post";
 import { canUseFixes } from "@/lib/ask/proposals";
 import { getAskViewer, jsonError, type AskViewer } from "@/lib/ask/server";
@@ -29,7 +30,7 @@ export async function authorizeProposal(id: string, opts: { blogPosts?: boolean 
   if (!viewer.canManage) {
     return { ok: false, response: jsonError("Only workspace owners and admins can approve changes.", 403, "forbidden") };
   }
-  if (!proposal || proposal.kind === "blog_post") return { ok: false, response: jsonError("Not found.", 404, "not_found") };
+  if (!proposal || proposal.kind === "blog_post" || proposal.kind === CUSTOMER_CHECK_KIND) return { ok: false, response: jsonError("Not found.", 404, "not_found") };
   return { ok: true, viewer, proposal };
 }
 

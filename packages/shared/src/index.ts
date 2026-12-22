@@ -43,3 +43,4 @@ export * from "./storage-retention";
 export * from "./storage-cost";
 export * from "./striking-distance";
 export * from "./indexnow";
+export * from "./blocked-page";

@@ -35,6 +35,7 @@ import {
   filterValidSelectorsInPage,
   type InPageExtraction,
   type ElementObservation,
+  type ElementProbe,
 } from "./extract";
 import type { ArtifactStorage } from "./storage";
 import {
@@ -202,6 +203,13 @@ async function waitForNetworkQuiet(page: Page, maxWaitMs: number): Promise<void>
   } catch {
     // Busy pages never go idle - proceed after the bounded wait.
   }
+}
+
+/** The state of each selector's first match, exactly as a scheduled scan records it. */
+export async function observeElements(page: Page, probes: ElementProbe[]): Promise<ElementObservation[]> {
+  return page.evaluate(
+    `(() => { const __name = (fn) => fn; const probes = ${JSON.stringify(probes)}; return (${checkElementsInPage.toString()})(probes); })()`,
+  );
 }
 
 export async function scanPage(
@@ -418,9 +426,7 @@ export async function scanPage(
     let elements: MonitoredElementCheck[] = [];
     if (elementInputs.length > 0) {
       const probes = elementInputs.map((e) => ({ id: e.id, selector: e.selector }));
-      const observed: ElementObservation[] = await activePage.evaluate(
-        `(() => { const __name = (fn) => fn; const probes = ${JSON.stringify(probes)}; return (${checkElementsInPage.toString()})(probes); })()`,
-      );
+      const observed = await observeElements(activePage, probes);
       const byId = new Map(observed.map((o) => [o.id, o]));
       elements = elementInputs.map((e) => {
         const o = byId.get(e.id);
@@ -433,6 +439,8 @@ export async function scanPage(
         };
       });
     }
+
+    if (options.inspect) await options.inspect(activePage, { incomplete: resourceLimit !== null });
 
     // Revalidated again here: client-side navigation during stabilization
     // can move the page after goto returned.

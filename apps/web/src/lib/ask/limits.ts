@@ -10,7 +10,19 @@
  *    ai_usage ledger, so no single day can drain the credit.
  */
 
+import { CUSTOMER_CHECK_FEATURE } from "@mykavo/shared/customer-check";
+
 export const ASK_FEATURE = "ask_kavo";
+
+/**
+ * Everything that uses a workspace's AI credits: the answers, and checks of
+ * what customers see (a flat price, set with the feature's other limits in
+ * packages/shared/src/customer-check.ts). Only answers are model spend.
+ */
+export const CREDIT_FEATURES: string[] = [ASK_FEATURE, CUSTOMER_CHECK_FEATURE];
+
+/** Ledger rows that are real money paid for AI: everything but the flat credit price of a check. */
+export const AI_SPEND = { feature: { not: CUSTOMER_CHECK_FEATURE } };
 
 /**
  * The models Ask Kavo offers, fastest first, under Kavo's own names: Swift is
