@@ -44,6 +44,7 @@ import {
   type Provider,
 } from "@/lib/ask/providers";
 import { findCloudflareZone, noMatch } from "@/lib/ask/service-lists";
+import { parseBlogPayload, type BlogPostView } from "@/lib/ask/blog-post-payload";
 import { credentialOf } from "@/lib/ask/tool-kit";
 
 /**
@@ -71,7 +72,8 @@ import { credentialOf } from "@/lib/ask/tool-kit";
  */
 
 export type ActionKind = "cloudflare_purge" | "netlify_redeploy" | "vercel_redeploy" | "render_redeploy" | "webflow_publish";
-export type ProposalKind = "pull_request" | "gitlab_merge_request" | ActionKind;
+/** "blog_post": a draft from MyKavo's blog writer (blog-post.ts). It publishes nothing. */
+export type ProposalKind = "pull_request" | "gitlab_merge_request" | "blog_post" | ActionKind;
 
 /** The service each hosting action runs against. */
 export const ACTION_PROVIDER: Record<ActionKind, Provider> = {
@@ -268,6 +270,8 @@ export interface ProposalView {
   rollback?: { provider: "netlify" | "vercel"; commit: string | null; at: string };
   /** Read live from GitHub or GitLab and the host (GET only): checks, preview, production deploy, rollback. */
   live?: LiveStatus;
+  /** For blog posts: what is being written and how far it is. */
+  post?: BlogPostView;
 }
 
 /**
@@ -325,6 +329,10 @@ export function toView(row: {
       isNew: c.newContent !== undefined,
       preview: c.newContent !== undefined ? [{ before: "", after: clip(c.newContent) }] : (c.edits ?? []).map((e) => ({ before: clip(e.find), after: clip(e.replace) })),
     }));
+  } else if (row.kind === "blog_post") {
+    const p = parseBlogPayload(row.payload);
+    view.target = p?.host ?? "";
+    if (p) view.post = { websiteId: p.websiteId, keyword: p.keyword, postId: p.postId ?? null };
   } else {
     view.target = (row.payload as ActionPayload).target;
   }

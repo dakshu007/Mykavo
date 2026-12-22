@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { trialDaysLeft } from "@mykavo/database";
 import type { Plan } from "@/config/plans";
-import type { Campaign } from "@/config/campaign";
+import { hasPixelBar, type Campaign } from "@/config/campaign";
 import { UpgradeCard } from "@/components/dashboard/upgrade-card";
 import { Dismissible } from "@/components/dashboard/dismissible";
 import { PromoBar } from "@/components/promo/promo-bar";
@@ -79,8 +79,8 @@ export async function OfferBar({ campaign }: { campaign: Promise<Campaign | null
       value={live.id}
       days={40}
       label="Close this offer"
-      // Centred in the bar, which is taller at Christmas.
-      buttonClassName={`right-2 ${live.theme === "christmas" ? "top-[26px]" : "top-[20px]"} -translate-y-1/2 text-[#9C9E93] hover:bg-white/10 hover:text-white`}
+      // Centred in the bar, which is taller at Christmas and New Year.
+      buttonClassName={`right-2 ${hasPixelBar(live.theme) ? "top-[26px]" : "top-[20px]"} -translate-y-1/2 text-[#9C9E93] hover:bg-white/10 hover:text-white`}
     >
       <PromoBar campaign={live} variant="inline" href="/dashboard/billing" placement="dashboard_bar" closable />
     </Dismissible>

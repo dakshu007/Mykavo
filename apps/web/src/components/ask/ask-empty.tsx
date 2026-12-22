@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ClipboardCheck, ListChecks, PenLine, ScanSearch, TrendingDown, Users, Wrench, X, type LucideIcon } from "lucide-react";
+import { ListChecks, PenLine, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { auditFixPrompt } from "@/lib/ask/audit-prompt";
 import type { Briefing, BriefingSite, SiteState } from "@/lib/ask/briefing";
+import { improvePrompt, pagePath } from "@/lib/ask/ui-keywords";
+import type { KeywordTeaser } from "@/lib/ask/keyword-data";
 import { openFixCount, type SiteFixes } from "@/lib/ask/ui-fixboard";
 import { PLAYBOOK_GROUPS, SLASH_COMMANDS, type PlaybookGroup, type SlashCommand } from "@/lib/ask/ui-commands";
 
@@ -17,6 +19,7 @@ import { PLAYBOOK_GROUPS, SLASH_COMMANDS, type PlaybookGroup, type SlashCommand 
 
 const GROUP_ICONS: Record<PlaybookGroup, LucideIcon> = {
   audit: ScanSearch,
+  rank: TrendingUp,
   traffic: TrendingDown,
   fix: Wrench,
   write: PenLine,
@@ -31,6 +34,7 @@ export function EmptyState({
   onPlaybook,
   onSite,
   onFixes,
+  onKeywords,
   signedIn,
 }: {
   composer: React.ReactNode;
@@ -40,6 +44,7 @@ export function EmptyState({
   onPlaybook: (playbook: SlashCommand) => void;
   onSite: (site: string) => void;
   onFixes: () => void;
+  onKeywords: (websiteId: string | null) => void;
   signedIn: boolean;
 }) {
   const [group, setGroup] = useState<PlaybookGroup | null>(null);
@@ -82,12 +87,8 @@ export function EmptyState({
           );
         })}
         {openFixes > 0 ? (
-          <button type="button" onClick={onFixes} className={pill}>
+          <button type="button" onClick={onFixes} className={`${pill} md:hidden`}>
             <ListChecks className="size-4" aria-hidden /> {openFixes} open {openFixes === 1 ? "fix" : "fixes"}
-          </button>
-        ) : signedIn ? (
-          <button type="button" onClick={() => onPrompt(auditFixPrompt())} className={pill}>
-            <ClipboardCheck className="size-4" aria-hidden /> My audit
           </button>
         ) : null}
       </div>
@@ -104,17 +105,11 @@ export function EmptyState({
               <X className="size-4" aria-hidden />
             </button>
             <ul className="divide-y divide-kv-ink/8 border-y border-kv-ink/8">
+              {group === "audit" && signedIn ? (
+                <PlaybookRow label="Fix my site audit" description="Work through your latest MyKavo audit" onClick={() => onPrompt(auditFixPrompt())} />
+              ) : null}
               {SLASH_COMMANDS.filter((c) => c.group === group && !c.needsThread).map((c) => (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => onPlaybook(c)}
-                    className="flex w-full flex-col gap-x-4 py-3 pl-3 pr-12 text-left transition-colors hover:bg-kv-ink/4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink sm:flex-row sm:items-baseline"
-                  >
-                    <span className="shrink-0 text-[14.5px] font-medium">{c.label}</span>
-                    <span className="min-w-0 text-[13.5px] text-kv-mut sm:truncate">{c.description}</span>
-                  </button>
-                </li>
+                <PlaybookRow key={c.id} label={c.label} description={c.description} onClick={() => onPlaybook(c)} />
               ))}
             </ul>
           </section>
@@ -122,7 +117,84 @@ export function EmptyState({
       </div>
 
       {briefing && briefing.totalSites > 0 && !group ? <SitesNow briefing={briefing} onSite={onSite} onPrompt={onPrompt} /> : null}
+      {briefing?.keywords && !group ? <CloseToTheTop teaser={briefing.keywords} onKeywords={onKeywords} onPrompt={onPrompt} /> : null}
     </div>
+  );
+}
+
+function PlaybookRow({ label, description, onClick }: { label: string; description: string; onClick: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex w-full flex-col gap-x-4 py-3 pl-3 pr-12 text-left transition-colors hover:bg-kv-ink/4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink sm:flex-row sm:items-baseline"
+      >
+        <span className="shrink-0 text-[14.5px] font-medium">{label}</span>
+        <span className="min-w-0 text-[13.5px] text-kv-mut sm:truncate">{description}</span>
+      </button>
+    </li>
+  );
+}
+
+/** The best searches to win next, or a way to find them. */
+function CloseToTheTop({
+  teaser,
+  onKeywords,
+  onPrompt,
+}: {
+  teaser: KeywordTeaser;
+  onKeywords: (websiteId: string | null) => void;
+  onPrompt: (prompt: string) => void;
+}) {
+  if (teaser.connect) {
+    return (
+      <button
+        type="button"
+        onClick={() => onKeywords(null)}
+        className="ask-msg-in group mt-8 flex w-full items-center gap-3 border-y border-kv-ink/8 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink"
+      >
+        <TrendingUp className="size-4 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1 text-[14px] leading-5">See which Google searches you are close to winning</span>
+        <span className="shrink-0 text-[13px] text-kv-mut transition-colors group-hover:text-kv-ink">Connect</span>
+      </button>
+    );
+  }
+  return (
+    <section aria-labelledby="close-to-top" className="ask-msg-in mt-8">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 id="close-to-top" className="min-w-0 truncate font-sans text-[13px] text-kv-mut">
+          Searches {teaser.host} is close to winning
+        </h2>
+        <button
+          type="button"
+          onClick={() => onKeywords(teaser.websiteId)}
+          className="shrink-0 rounded text-[13px] text-kv-mut hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink"
+        >
+          See all
+        </button>
+      </div>
+      <ul className="mt-2 divide-y divide-kv-ink/8 border-y border-kv-ink/8">
+        {teaser.picks.map((p) => (
+          <li key={p.query}>
+            <button
+              type="button"
+              onClick={() => onPrompt(improvePrompt({ ...p, kind: "close", clicks: 0, ctrPercent: 0, extraClicks: null, alsoRanking: [] }))}
+              className="group flex w-full items-center gap-3 py-3 text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-kv-ink"
+            >
+              <span className="w-7 shrink-0 text-[15px] font-semibold tabular-nums" aria-label={`Position ${p.position}`}>
+                {Math.round(p.position)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] leading-5">{p.query}</span>
+                <span className="block truncate text-[12.5px] leading-5 text-kv-mut">{pagePath(p.page)}</span>
+              </span>
+              <span className="shrink-0 text-[13px] text-kv-mut transition-colors group-hover:text-kv-ink">Improve it</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

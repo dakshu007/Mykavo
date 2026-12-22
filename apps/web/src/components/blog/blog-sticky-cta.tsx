@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GoogleIcon } from "@/components/brand/integration-icons";
+import { hasPixelBar } from "@/config/campaign";
 import { useLiveCampaign } from "@/lib/campaign-client";
 
 /**
@@ -17,7 +18,7 @@ export function BlogStickyCta({ variant = "monitor" }: { variant?: "monitor" | "
   // their CTAs (lib/content-topic.ts); every other post pitches monitoring.
   const writer = variant === "writer";
   const campaign = useLiveCampaign();
-  const christmas = campaign && campaign.theme === "christmas" ? campaign : null;
+  const holiday = campaign && hasPixelBar(campaign.theme) ? campaign : null;
   const [visible, setVisible] = useState(false);
   const [closed, setClosed] = useState(false);
 
@@ -62,9 +63,9 @@ export function BlogStickyCta({ variant = "monitor" }: { variant?: "monitor" | "
           <span className="font-semibold text-white">
             {writer ? "Get your next SEO blog post drafted." : "Get alerted when your site breaks."}
           </span>{" "}
-          {christmas ? (
-            <span className="text-[#FF8A80]">
-              {christmas.percent}% off paid plans with <span className="font-mono font-semibold">{christmas.code}</span>.
+          {holiday ? (
+            <span className="text-[#FFD400]">
+              {holiday.percent}% off paid plans with <span className="font-mono font-semibold">{holiday.code}</span>.
             </span>
           ) : (
             <span className="text-[#9C9E93]">Free, no card.</span>

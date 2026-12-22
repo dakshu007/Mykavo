@@ -10,6 +10,7 @@ import {
   countdownParts,
   formatUsd,
   nextCampaign,
+  welcomedYear,
 } from "./campaign";
 
 const ist = (iso: string) => new Date(`${iso}+05:30`);
@@ -88,7 +89,7 @@ describe("Black Friday every year", () => {
 });
 
 describe("Christmas every year", () => {
-  it("discounts every paid plan from 16 December through New Year's Day", () => {
+  it("discounts every paid plan from 16 to 26 December", () => {
     const x = campaignsForYear(2027).find((c) => c.id === "christmas-2027")!;
     expect(x).toMatchObject({
       code: "XMAS30",
@@ -99,22 +100,26 @@ describe("Christmas every year", () => {
       page: "/pricing",
     });
     expect(x.startsAt).toEqual(ist("2027-12-16T00:00:00"));
-    expect(x.endsAt).toEqual(ist("2028-01-02T00:00:00"));
+    expect(x.endsAt).toEqual(ist("2027-12-27T00:00:00"));
+    expect(x.renews).toBe(true);
   });
 
   it("started a day early in 2026, straight after Black Friday", () => {
     const x = campaignsForYear(2026).find((c) => c.id === "christmas-2026")!;
     expect(x.startsAt).toEqual(ist("2026-12-15T00:00:00"));
-    expect(x.endsAt).toEqual(ist("2027-01-02T00:00:00"));
+    expect(x.endsAt).toEqual(ist("2026-12-27T00:00:00"));
   });
 
-  it("takes over the moment Black Friday ends and runs across New Year", () => {
+  it("takes over the moment Black Friday ends, every year", () => {
     expect(activeCampaign(ist("2026-12-14T23:59:59"))?.id).toBe("black-friday-2026");
     expect(activeCampaign(ist("2026-12-15T00:00:00"))?.id).toBe("christmas-2026");
     expect(activeCampaign(ist("2026-12-25T12:00:00"))?.id).toBe("christmas-2026");
-    expect(activeCampaign(ist("2027-01-01T23:59:59"))?.id).toBe("christmas-2026");
-    expect(activeCampaign(ist("2027-01-02T00:00:00"))).toBeNull();
-    expect(activeCampaign(ist("2027-12-20T00:00:00"))?.id).toBe("christmas-2027");
+    expect(activeCampaign(ist("2026-12-26T23:59:59"))?.id).toBe("christmas-2026");
+    expect(activeCampaign(ist("2027-12-15T23:59:59"))?.id).toBe("black-friday-2027");
+    for (const y of [2027, 2028, 2031]) {
+      expect(activeCampaign(ist(`${y}-12-16T00:00:00`))?.id).toBe(`christmas-${y}`);
+      expect(activeCampaign(ist(`${y}-12-26T23:59:59`))?.id).toBe(`christmas-${y}`);
+    }
   });
 
   it("covers Starter, Pro and Agency", () => {
@@ -124,6 +129,37 @@ describe("Christmas every year", () => {
     expect(campaignPlansLabel(x)).toBe("Starter, Pro and Agency");
     expect(campaignPrice(7, 30)).toBe(4.9);
     expect(formatUsd(4.9)).toBe("$4.90");
+  });
+});
+
+describe("New Year every year", () => {
+  it("takes 40% off every paid plan from 27 December through 5 January", () => {
+    const n = campaignsForYear(2026).find((c) => c.id === "new-year-2026")!;
+    expect(n).toMatchObject({ code: "NEWYEAR40", percent: 40, cycles: 3, plans: ["starter", "pro", "agency"], theme: "new-year" });
+    expect(n.startsAt).toEqual(ist("2026-12-27T00:00:00"));
+    expect(n.endsAt).toEqual(ist("2027-01-06T00:00:00"));
+  });
+
+  it("follows Christmas without a gap and ends after 5 January", () => {
+    for (const y of [2026, 2027, 2030]) {
+      expect(activeCampaign(ist(`${y}-12-26T23:59:59`))?.id).toBe(`christmas-${y}`);
+      expect(activeCampaign(ist(`${y}-12-27T00:00:00`))?.id).toBe(`new-year-${y}`);
+      expect(activeCampaign(ist(`${y + 1}-01-05T23:59:59`))?.id).toBe(`new-year-${y}`);
+      expect(activeCampaign(ist(`${y + 1}-01-06T00:00:00`))).toBeNull();
+    }
+  });
+
+  it("names the year it welcomes, before and after midnight", () => {
+    expect(welcomedYear(campaignsForYear(2026).find((c) => c.theme === "new-year")!)).toBe(2027);
+  });
+
+  it("only Christmas turns its own code back on", () => {
+    expect(campaignsForYear(2027).filter((c) => c.renews).map((c) => c.theme)).toEqual(["christmas"]);
+  });
+
+  it("never overlaps another offer", () => {
+    const all = [2026, 2027, 2028].flatMap(campaignsForYear).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+    for (let i = 1; i < all.length; i++) expect(all[i]!.startsAt.getTime()).toBeGreaterThanOrEqual(all[i - 1]!.endsAt.getTime());
   });
 
   it("gives the boot script a window that covers New Year's Day", () => {

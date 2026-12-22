@@ -16,6 +16,7 @@ import {
   Search,
   Sun,
   Trash2,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
@@ -62,6 +63,7 @@ export function AskSidebar({
   onExport,
   onConnections,
   onShortcuts,
+  onKeywords,
   onFixes,
   openFixes,
   night,
@@ -84,6 +86,7 @@ export function AskSidebar({
   onExport: (id: string) => void;
   onConnections: () => void;
   onShortcuts: () => void;
+  onKeywords: () => void;
   onFixes: () => void;
   /** Fixes still to do, across every conversation. */
   openFixes: number;
@@ -132,6 +135,9 @@ export function AskSidebar({
         </button>
         {signedIn ? (
           <>
+            <button type="button" onClick={onKeywords} className={navRow}>
+              <TrendingUp className="size-4" aria-hidden /> Keywords
+            </button>
             <button type="button" onClick={onFixes} className={navRow}>
               <ListChecks className="size-4" aria-hidden /> Fix board
               {openFixes > 0 ? (

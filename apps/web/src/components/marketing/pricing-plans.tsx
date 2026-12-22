@@ -127,7 +127,7 @@ export function PricingPlans({
               <div className="mt-7 flex items-end gap-2">
                 <span
                   key={`${amount}-${period}`}
-                  className={`${display} inline-block animate-[price-in_.35s_ease-out] text-[52px] font-semibold leading-none motion-reduce:animate-none`}
+                  className={`${display} inline-block animate-[price-in_.35s_ease-out] ${amount.length > 5 ? "text-[40px]" : "text-[52px]"} font-semibold leading-none motion-reduce:animate-none`}
                 >
                   {amount}
                 </span>
@@ -136,9 +136,9 @@ export function PricingPlans({
                     ${plan.priceMonthlyUsd}
                   </span>
                 )}
-                <span className={`pb-1.5 text-sm ${inv ? "text-white/55" : "text-[#151515]/50"}`}>/ {period}</span>
+                <span className={`whitespace-nowrap pb-1.5 text-sm ${inv ? "text-white/55" : "text-[#151515]/50"}`}>/ {period}</span>
               </div>
-              <p className={`mt-2 min-h-5 text-[13px] ${offer ? "font-semibold text-[#FFCF00]" : inv ? "text-white/60" : "text-[#151515]/55"}`}>
+              <p className={`mt-2 min-h-5 text-[13px] ${offer ? `font-semibold ${inv ? "text-[#FFCF00]" : "text-[#151515]"}` : inv ? "text-white/60" : "text-[#151515]/55"}`}>
                 {note}
               </p>
               <p className={`mt-4 min-h-12 text-[14px] leading-6 ${inv ? "text-white/70" : "text-[#151515]/65"}`}>{plan.headline}</p>

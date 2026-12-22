@@ -619,8 +619,9 @@
 html[data-promo] {
   --promo-h: 40px;
 }
-/* Christmas has a scene to fit in: Kavo, a snowman and Santa overhead. */
-html[data-promo][data-season="christmas"] {
+/* Christmas and New Year have a scene to fit in: Kavo and friends below, Santa
+   or fireworks overhead. */
+html[data-promo]:is([data-season="christmas"], [data-season="new-year"]) {
   --promo-h: 56px;
 }
 /* The bar's backdrop, painted with the page: until the bar itself mounts
@@ -712,15 +713,15 @@ html[data-promo] body:has([data-landing-nav])::before {
   box-shadow: 0 0 14px 2px rgb(255 122 26 / 0.55);
   animation: glow-pulse 2.8s ease-in-out infinite;
 }
-html[data-promo][data-season="christmas"] body:has([data-landing-nav])::before {
+html[data-promo]:is([data-season="christmas"], [data-season="new-year"]) body:has([data-landing-nav])::before {
   background: #151515;
 }
 
 /* ---------------------------------------------------------------------------
    Christmas season (html[data-season="christmas"], set by the <head> boot
    script from the campaign calendar). Every rule here is scoped to that
-   attribute or to markup that only renders in season, so the day after New
-   Year the site is back to normal with no deploy. */
+   attribute or to markup that only renders in season, so the day after it ends
+   the site is back to normal with no deploy. */
 
 /* Snowfall (components/seasonal/seasonal-snow.tsx): each flake falls the
    height of the screen while swaying sideways on its own pace. */
@@ -740,7 +741,7 @@ html[data-promo][data-season="christmas"] body:has([data-landing-nav])::before {
   .xmas-flake:nth-child(2n) { display: none; }
 }
 
-/* The Christmas bar (components/promo/christmas-bar.tsx) and Kavo's character
+/* The Christmas and New Year bar (components/promo/pixel-bar.tsx) and Kavo's character
    (components/mascot): pixel art moves in steps, like an old game. */
 @keyframes xm-star { 50% { opacity: 0.2; } }
 .xm-star { animation: xm-star 3s steps(2) infinite; }
@@ -768,6 +769,16 @@ html[data-promo][data-season="christmas"] body:has([data-landing-nav])::before {
   66%, 100% { transform: translateY(8px); opacity: 0; }
 }
 .xm-gift { animation: xm-gift 18s linear calc(1.2s + var(--at, 1.5s)) infinite both; }
+
+/* New Year: a firework opens in steps, hangs, and fades. */
+@keyframes ny-burst {
+  0% { transform: translateY(14px) scale(0.1); opacity: 0; }
+  4% { opacity: 1; }
+  16% { transform: translateY(0) scale(1); }
+  40% { transform: translateY(1px) scale(1.06); opacity: 1; }
+  54%, 100% { transform: translateY(5px) scale(1.1); opacity: 0; }
+}
+.ny-burst { animation: ny-burst 4.4s steps(3) var(--at, 0s) infinite backwards; }
 
 @keyframes pal-blink { 0%, 93%, 100% { transform: scaleY(1); } 94%, 97% { transform: scaleY(0.2); } }
 .pal-eyes { transform-box: fill-box; transform-origin: center; animation: pal-blink 4.6s step-end infinite; }
@@ -803,6 +814,7 @@ html[data-season="christmas"] .mk-read-progress {
   }
   .xm-star,
   .xm-gift,
+  .ny-burst,
   .pal-eyes,
   .pal-idle,
   .pal-step-a {

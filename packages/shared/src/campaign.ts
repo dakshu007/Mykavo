@@ -10,12 +10,14 @@
  * a code that was never created, has expired or has the wrong percent shows
  * no offer at all, so the site never promises a discount checkout can't give.
  *
- * EVERY YEAR: extend the code's start and expiry dates in Dodo to cover the
- * window below (or create it again). Nothing in the code needs to change.
+ * EVERY YEAR: a campaign marked `renews` extends last year's code in Dodo by
+ * itself when its window opens (campaign-server.ts). For the others, extend
+ * the code's expiry date in Dodo to cover the window below (or create it
+ * again). Nothing in the code needs to change.
  */
 
 /** The look a campaign's offer bar and banners take. */
-export type CampaignTheme = "halloween" | "black-friday" | "christmas";
+export type CampaignTheme = "halloween" | "black-friday" | "christmas" | "new-year";
 
 /** Paid plans a campaign's code can discount (monthly billing only). */
 export type CampaignPlan = "starter" | "pro" | "agency";
@@ -39,6 +41,8 @@ export interface Campaign {
   startsAt: Date;
   /** Exclusive: the campaign is over at this instant. */
   endsAt: Date;
+  /** Last year's expired code is extended in Dodo when this year's window opens. */
+  renews: boolean;
 }
 
 interface Window {
@@ -55,6 +59,8 @@ interface SeasonalCampaign {
   plans: CampaignPlan[];
   theme: CampaignTheme;
   page: string;
+  /** See Campaign.renews. Off unless set: it turns a real discount back on. */
+  renews?: boolean;
   /** The yearly window. */
   window: (year: number) => Window;
   /** A year that runs on different dates (or with a different code). */
@@ -111,13 +117,26 @@ export const SEASONAL_CAMPAIGNS: readonly SeasonalCampaign[] = [
     plans: ["starter", "pro", "agency"],
     theme: "christmas",
     page: "/pricing",
-    // The day after Black Friday ends, through New Year's Day. The window
-    // crosses into the next year, which activeCampaign already looks back for.
-    window: (year) => ({ startsAt: istMidnight(year, 12, 16), endsAt: istMidnight(year + 1, 1, 2) }),
+    renews: true,
+    // The day after Black Friday ends, through 26 December.
+    window: (year) => ({ startsAt: istMidnight(year, 12, 16), endsAt: istMidnight(year, 12, 27) }),
     overrides: {
       // Started a day early in 2026, straight after Black Friday ended.
       2026: { startsAt: istMidnight(2026, 12, 15) },
     },
+  },
+  {
+    key: "new-year",
+    name: "New Year",
+    code: "NEWYEAR40",
+    percent: 40,
+    cycles: 3,
+    plans: ["starter", "pro", "agency"],
+    theme: "new-year",
+    page: "/pricing",
+    // Straight after Christmas, through 5 January. The window crosses into
+    // the next year, which activeCampaign already looks back for.
+    window: (year) => ({ startsAt: istMidnight(year, 12, 27), endsAt: istMidnight(year + 1, 1, 6) }),
   },
 ];
 
@@ -135,6 +154,7 @@ export function campaignsForYear(year: number): Campaign[] {
       plans: s.plans,
       theme: s.theme,
       page: s.page,
+      renews: s.renews === true,
       startsAt: o?.startsAt ?? w.startsAt,
       endsAt: o?.endsAt ?? w.endsAt,
     };
@@ -200,6 +220,16 @@ export function nextCampaign(key: string, now: Date = new Date()): Campaign | nu
   return null;
 }
 
+/** Christmas and New Year share a taller bar with a pixel scene. */
+export function hasPixelBar(theme: CampaignTheme): boolean {
+  return theme === "christmas" || theme === "new-year";
+}
+
+/** The year a New Year offer welcomes: 2027 for the run that starts in December 2026. */
+export function welcomedYear(campaign: Pick<Campaign, "endsAt">): number {
+  return new Date(campaign.endsAt.getTime() + 86_400_000).getUTCFullYear();
+}
+
 /** Whole days left, counting a part day as one: "ends in 3 days". */
 export function campaignDaysLeft(campaign: Campaign, now: Date = new Date()): number {
   return Math.max(0, Math.ceil((campaign.endsAt.getTime() - now.getTime()) / 86_400_000));
@@ -237,6 +267,7 @@ export interface CampaignJson {
   page: string;
   startsAt: string;
   endsAt: string;
+  renews: boolean;
 }
 
 export function campaignToJson(c: Campaign): CampaignJson {

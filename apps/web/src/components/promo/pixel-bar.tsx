@@ -6,17 +6,20 @@ import { ArrowRight, Check, Copy } from "lucide-react";
 import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import { KavoPal } from "@/components/mascot/kavo-pal";
 import { PixelGift, Sleigh, SnowGround, Snowman } from "@/components/mascot/christmas";
+import { CityGround, Firework, PixelYear } from "@/components/mascot/new-year";
 import { track } from "@/lib/analytics";
-import { campaignPlansLabel, campaignPrice, formatUsd, type Campaign, type countdownParts } from "@/config/campaign";
+import { campaignPlansLabel, campaignPrice, formatUsd, welcomedYear, type Campaign, type countdownParts } from "@/config/campaign";
 
 /**
- * Christmas: a small winter night in pixels, in MyKavo's own black, gold and
- * white. Kavo and a snowman stand in the snow, and every so often Santa flies
- * past and drops two presents. The sky fades behind the offer (.xm-sky), so
- * the words are always easy to read. Sizes follow the bar's own width, not
- * the window's: in the dashboard the sidebar takes a share. Everything stands still for reduced motion.
+ * The end-of-year offer bars: a small night in pixels, in MyKavo's own black,
+ * gold and white. At Christmas Kavo and a snowman stand in the snow, and
+ * every so often Santa flies past and drops two presents. From 27 December
+ * Kavo puts on a party hat and fireworks go up over the city. The sky fades
+ * behind the offer (.xm-sky), so the words are always easy to read. Sizes
+ * follow the bar's own width, not the window's: in the dashboard the sidebar
+ * takes a share. Everything stands still for reduced motion.
  */
-export function ChristmasBar({
+export function PixelBar({
   campaign,
   variant,
   href,
@@ -41,6 +44,8 @@ export function ChristmasBar({
   const time: [string, string][] = left
     ? [[String(left.days), "d"], [pad(left.hours), "h"], [pad(left.minutes), "m"], [pad(left.seconds), "s"]]
     : [["--", "d"], ["--", "h"], ["--", "m"], ["--", "s"]];
+  const newYear = campaign.theme === "new-year";
+  const year = welcomedYear(campaign);
   return (
     <div
       role="region"
@@ -52,43 +57,44 @@ export function ChristmasBar({
           : "relative mb-4 h-14 rounded-2xl"
       }`}
     >
-      {/* The sky: a pixel moon, stars, falling snow */}
       <div aria-hidden className="xm-sky pointer-events-none absolute inset-0">
-        <span className="absolute right-[7%] top-[9px] hidden size-[14px] bg-[#FFD400] shadow-[2px_0_0_#FFD400,-2px_0_0_#FFD400,0_2px_0_#FFD400,0_-2px_0_#FFD400] @min-[1240px]:block" />
         {STARS.map(([x, y], i) => (
           <span key={x} className="xm-star absolute size-[2px] bg-white" style={{ left: `${x}%`, top: y, animationDelay: `${-(i * 0.7) % 3}s` }} />
         ))}
-        {FLAKES.map((f) => (
+        {FLAKES.map((f, i) => (
           <span
             key={f.x}
-            className="bf-spark absolute top-0 bg-white"
-            style={{ left: `${f.x}%`, width: f.s, height: f.s, ["--fall" as string]: `${f.t}s`, ["--delay" as string]: `${f.d}s` }}
+            className="bf-spark absolute top-0"
+            style={{
+              left: `${f.x}%`,
+              width: f.s,
+              height: f.s,
+              background: newYear ? CONFETTI[i % CONFETTI.length] : "#fff",
+              ["--fall" as string]: `${f.t}s`,
+              ["--delay" as string]: `${f.d}s`,
+            }}
           />
         ))}
-        <span className="xm-sleigh absolute left-0 top-[3px]">
-          <Sleigh scale={1.75} />
-        </span>
-        <span className="xm-gift absolute bottom-[4px] left-[16%] hidden @min-[1240px]:block">
-          <PixelGift scale={1.75} />
-        </span>
-        <span className="xm-gift absolute bottom-[4px] left-[83%] hidden @min-[1240px]:block" style={{ ["--at" as string]: "6.8s" }}>
-          <PixelGift scale={1.75} />
-        </span>
+        {newYear ? <Fireworks /> : <SantasNight />}
       </div>
 
-      <SnowGround className="absolute inset-x-0 bottom-0" />
+      {newYear ? <CityGround className="absolute inset-x-0 bottom-0" /> : <SnowGround className="absolute inset-x-0 bottom-0" />}
 
-      {/* Kavo and the snowman. Say hello to Kavo and it hops. */}
+      {/* Kavo and the snowman, or the new year. Say hello to Kavo and it hops. */}
       <div className="absolute bottom-[3px] left-2 flex items-end gap-0.5 @min-[560px]:left-5" onPointerEnter={() => setHops((n) => n + 1)}>
         <span key={hops} className={hops ? "pal-hop" : ""}>
-          <KavoPal scale={2.25} hat />
+          <KavoPal scale={2.25} hat={newYear ? "party" : true} />
         </span>
-        <Snowman scale={2} className="hidden @min-[760px]:block" />
+        {newYear ? (
+          <PixelYear year={year} scale={3} outlined className="mb-px ml-1 hidden @min-[900px]:block" />
+        ) : (
+          <Snowman scale={2} className="hidden @min-[760px]:block" />
+        )}
       </div>
 
-      <div className={`relative flex h-full items-center justify-center gap-3 pb-1.5 pl-12 text-[13.5px] @min-[560px]:gap-4 @min-[560px]:pl-16 @min-[760px]:pl-24 ${closable ? "pr-11" : "pr-3 @min-[1000px]:pr-24"}`}>
+      <div className={`relative flex h-full items-center justify-center gap-3 pb-1.5 pl-12 text-[13.5px] @min-[560px]:gap-4 @min-[560px]:pl-16 @min-[760px]:pl-24 @min-[900px]:pl-28 ${closable ? "pr-11" : "pr-3 @min-[1000px]:pr-24"}`}>
         <p className="min-w-0 truncate">
-          <span className="hidden font-semibold text-[#FFD400] @min-[760px]:inline">{campaign.name} sale</span>
+          <span className="hidden font-semibold text-[#FFD400] @min-[760px]:inline">{newYear ? `Start ${year} with Ask Kavo` : `${campaign.name} sale`}</span>
           <span className="font-semibold @min-[760px]:ml-2.5">
             {campaign.percent}% off<span className="hidden @min-[480px]:inline @min-[760px]:hidden @min-[860px]:inline"> {campaignPlansLabel(campaign)}</span>
           </span>
@@ -125,6 +131,41 @@ export function ChristmasBar({
   );
 }
 
+/** A moon, and Santa with his presents. */
+function SantasNight() {
+  return (
+    <>
+      <span className="absolute right-[7%] top-[9px] hidden size-[14px] bg-[#FFD400] shadow-[2px_0_0_#FFD400,-2px_0_0_#FFD400,0_2px_0_#FFD400,0_-2px_0_#FFD400] @min-[1240px]:block" />
+      <span className="xm-sleigh absolute left-0 top-[3px]">
+        <Sleigh scale={1.75} />
+      </span>
+      <span className="xm-gift absolute bottom-[4px] left-[16%] hidden @min-[1240px]:block">
+        <PixelGift scale={1.75} />
+      </span>
+      <span className="xm-gift absolute bottom-[4px] left-[83%] hidden @min-[1240px]:block" style={{ ["--at" as string]: "6.8s" }}>
+        <PixelGift scale={1.75} />
+      </span>
+    </>
+  );
+}
+
+/** Fireworks on both sides of the offer, one after the other. */
+function Fireworks() {
+  return BURSTS.map((b) => (
+    <span key={b.x} className={`ny-burst absolute ${b.wide ? "hidden @min-[1000px]:block" : ""}`} style={{ left: b.x, top: b.y, ["--at" as string]: `${b.at}s` }}>
+      <Firework scale={b.s} />
+    </span>
+  ));
+}
+
+const CONFETTI = ["#FFD400", "#FFFFFF", "#CFE0F0"];
+const BURSTS = [
+  { x: "13%", y: -2, s: 2, at: 0, wide: false },
+  { x: "20%", y: 6, s: 1.5, at: 1.5, wide: true },
+  { x: "78%", y: 2, s: 1.75, at: 0.8, wide: true },
+  { x: "85%", y: -4, s: 2.25, at: 2.2, wide: false },
+  { x: "93%", y: 8, s: 1.5, at: 3, wide: true },
+];
 const STARS = [[17, 9], [24, 25], [31, 7], [44, 4], [57, 6], [69, 9], [77, 27], [86, 8], [95, 21]] as const;
 const FLAKES = [
   { x: 4, s: 2, t: 5.2, d: -1 },

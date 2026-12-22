@@ -5,6 +5,7 @@
  */
 
 import type { ChangeSeverity, WebsiteStatus } from "@mykavo/database";
+import type { KeywordTeaser } from "@/lib/ask/keyword-data";
 
 export type SiteState = "down" | "critical" | "attention" | "ok" | "waiting" | "paused";
 
@@ -31,6 +32,8 @@ export interface Briefing {
   totalSites: number;
   needAttention: number;
   items: BriefingItem[];
+  /** Searches worth winning, or the offer to connect Search Console. Absent when there is nothing to say. */
+  keywords?: KeywordTeaser;
 }
 
 export const MAX_SITES = 6;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { GSC_SCOPE, signOauthState } from "@mykavo/shared";
 import { getApiContext, getOwnedWebsite, requireRole } from "@/lib/api-auth";
-import { gscConfigured, gscKey } from "@/lib/gsc";
+import { GSC_RETURN_COOKIE, gscConfigured, gscKey } from "@/lib/gsc";
 import { appBaseUrl } from "@/lib/app-url";
 import { env } from "@/lib/env";
 
@@ -27,5 +27,19 @@ export async function GET(request: Request) {
   authorize.searchParams.set("access_type", "offline");
   authorize.searchParams.set("prompt", "consent");
   authorize.searchParams.set("state", signOauthState(website.id, gscKey()));
-  return NextResponse.redirect(authorize);
+  const response = NextResponse.redirect(authorize);
+  // Started in Ask Kavo: remember to come back there. Only a flag, so nothing
+  // in the URL can choose where the callback goes.
+  if (new URL(request.url).searchParams.get("from") === "ask") {
+    response.cookies.set(GSC_RETURN_COOKIE, "ask", {
+      httpOnly: true,
+      secure: appBaseUrl().startsWith("https:"),
+      sameSite: "lax",
+      path: "/api/gsc",
+      maxAge: 15 * 60,
+    });
+  } else {
+    response.cookies.delete({ name: GSC_RETURN_COOKIE, path: "/api/gsc" });
+  }
+  return response;
 }

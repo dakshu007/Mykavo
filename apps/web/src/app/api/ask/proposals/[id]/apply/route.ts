@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
+import { blogPostView, startBlogPost } from "@/lib/ask/blog-post";
 import { credentialFor, tokenFor } from "@/lib/ask/connections";
 import { claim, authorizeProposal } from "@/lib/ask/proposal-server";
 import {
@@ -19,16 +20,28 @@ import { logger } from "@/lib/logger";
 
 type Params = { params: Promise<{ id: string }> };
 
-/** Approve a proposal: open the pull or merge request, or run the hosting action. */
+/** Approve a proposal: open the pull or merge request, run the hosting action, or start the blog post. */
 export const maxDuration = 60;
 
 export async function POST(_request: Request, { params }: Params) {
   const { id } = await params;
-  const auth = await authorizeProposal(id);
+  const auth = await authorizeProposal(id, { blogPosts: true });
   if (!auth.ok) return auth.response;
   const { viewer, proposal } = auth;
   if (!(await claim(id, "pending", "applying"))) {
     return jsonError("This was already approved or dismissed.", 409, "conflict");
+  }
+
+  if (proposal.kind === "blog_post") {
+    try {
+      const started = await startBlogPost(proposal, viewer.userId);
+      if (!started.ok) return jsonError(started.error, started.status, started.code);
+    } catch (err) {
+      logger.error("ask: blog post failed to start", { proposalId: id, error: err instanceof Error ? err.message : String(err) });
+      return jsonError("We couldn't start this post. Please try again in a minute.", 503, "failed");
+    }
+    const started = await prisma.askProposal.findUniqueOrThrow({ where: { id } });
+    return NextResponse.json({ proposal: await blogPostView(started) });
   }
 
   try {

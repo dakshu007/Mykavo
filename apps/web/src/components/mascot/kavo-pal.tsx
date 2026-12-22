@@ -3,7 +3,7 @@ import { Pixels, Stage } from "./sprite";
 /**
  * Kavo's character: the gold page from the MyKavo logo, standing on two feet,
  * with the logo's five-ray spark for hair. At Christmas the spark is tucked
- * under a snow-white Santa hat.
+ * under a snow-white Santa hat, and at New Year under a striped party hat.
  *
  * It blinks and gives a small hop now and then; `busy` makes it look left and
  * right while Kavo works. Everything stands still for reduced motion.
@@ -38,8 +38,16 @@ const HAT = [
   "..wwWWWWWw...",
   ".WWWWWWWWWWW.",
 ];
+const PARTY = [
+  "......O......",
+  ".....WWW.....",
+  ".....OOO.....",
+  "....WWWWW....",
+];
 const EYES = ["...KK...KK...", "...KK...KK...", "...KK...KK..."];
 const MOUTH = [".....K.K.....", "......K......"];
+
+export type KavoHat = boolean | "party";
 
 export function KavoPal({
   scale = 2,
@@ -50,7 +58,7 @@ export function KavoPal({
 }: {
   /** Screen pixels per art pixel. */
   scale?: number;
-  hat?: boolean;
+  hat?: KavoHat;
   /** An ink edge, for light surfaces. */
   outlined?: boolean;
   busy?: boolean;
@@ -58,7 +66,7 @@ export function KavoPal({
 }) {
   return (
     <Stage w={13} h={14} scale={scale} className={`${busy ? "pal-busy" : "pal-idle"} ${className}`}>
-      <Pixels rows={hat ? [...HAT, ...BODY.slice(5)] : [...SPARK, ...BODY.slice(4)]} outlined={outlined} />
+      <Pixels rows={hat === "party" ? [...PARTY, ...BODY.slice(4)] : hat ? [...HAT, ...BODY.slice(5)] : [...SPARK, ...BODY.slice(4)]} outlined={outlined} />
       <g transform="translate(0 6)">
         <Pixels rows={EYES} className="pal-eyes" />
       </g>

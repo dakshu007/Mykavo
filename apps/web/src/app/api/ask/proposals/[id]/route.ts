@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
+import { blogPostView } from "@/lib/ask/blog-post";
 import { liveStatus, parsePrPayload, payloadJson, toView, type LiveStatus } from "@/lib/ask/proposals";
 import { getAskViewer, jsonError } from "@/lib/ask/server";
 
@@ -20,6 +21,10 @@ export async function GET(_request: Request, { params }: Params) {
   const { id } = await params;
   let row = await prisma.askProposal.findFirst({ where: { id, workspaceId: viewer.workspaceId } });
   if (!row) return jsonError("Not found.", 404, "not_found");
+
+  if (row.kind === "blog_post") {
+    return NextResponse.json({ proposal: await blogPostView(row) }, { headers: { "cache-control": "no-store" } });
+  }
 
   let live: LiveStatus | null = null;
   if (["applied", "merged", "live", "deploy_failed"].includes(row.status)) {

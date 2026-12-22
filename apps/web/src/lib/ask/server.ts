@@ -15,6 +15,8 @@ export interface AskViewer {
   planId: string;
   /** OWNER and ADMIN may connect services and approve changes to them. */
   canManage: boolean;
+  /** Everyone but read-only viewers: may start a blog post. */
+  canWrite: boolean;
 }
 
 export async function getAskViewer(): Promise<AskViewer | null> {
@@ -28,6 +30,7 @@ export async function getAskViewer(): Promise<AskViewer | null> {
     workspaceId: membership.workspace.id,
     planId: plan.id,
     canManage: membership.role === "OWNER" || membership.role === "ADMIN",
+    canWrite: membership.role !== "VIEWER",
   };
 }
 

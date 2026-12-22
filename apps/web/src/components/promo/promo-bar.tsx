@@ -5,16 +5,16 @@ import Link from "next/link";
 import { ArrowRight, Check, Copy, Ghost } from "lucide-react";
 import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import { track } from "@/lib/analytics";
-import { campaignPlansLabel, campaignPrice, countdownParts, formatUsd, type Campaign } from "@/config/campaign";
+import { campaignPlansLabel, campaignPrice, countdownParts, formatUsd, hasPixelBar, type Campaign } from "@/config/campaign";
 import { PROMO_ATTR } from "@/lib/campaign-client";
-import { ChristmasBar } from "@/components/promo/christmas-bar";
+import { PixelBar } from "@/components/promo/pixel-bar";
 
 /**
  * The seasonal offer bar: one slim strip across the top of the page. It goes
  * away on its own when the offer ends; on the marketing pages it has no close
  * button, in the dashboard it can be closed (closable, Dismissible). Each campaign
- * has its own look: Halloween has bats and a bobbing ghost; Christmas is a
- * pixel winter night (christmas-bar.tsx); Black Friday has falling gold sparks, a
+ * has its own look: Halloween has bats and a bobbing ghost; Christmas and
+ * New Year are pixel nights (pixel-bar.tsx); Black Friday has falling gold sparks, a
  * flickering sign and a pulsing price tag. Light
  * sweeps over both and the countdown ticks every second; all of that stops
  * for prefers-reduced-motion (globals.css).
@@ -77,8 +77,8 @@ export function PromoBar({
     }
   }
 
-  if (bf || campaign.theme === "christmas") {
-    const Bar = bf ? BlackFridayBar : ChristmasBar;
+  if (bf || hasPixelBar(campaign.theme)) {
+    const Bar = bf ? BlackFridayBar : PixelBar;
     return (
       <Bar
         campaign={campaign}

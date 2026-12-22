@@ -6,7 +6,7 @@ import { BlogCta } from "@/components/blog/blog-cta";
 import { PenLine, Rss } from "lucide-react";
 import { prisma } from "@mykavo/database";
 import { LandingNav } from "@/components/landing/nav";
-import { ChristmasOffer } from "@/components/seasonal/christmas-offer";
+import { HolidayOffer } from "@/components/seasonal/holiday-offer";
 import { LandingFooter } from "@/components/landing/footer";
 import { card, eyebrow, fontSans, fontDisplay } from "@/components/landing/style";
 import { readingMinutesForWords } from "@/components/blog/blocks";
@@ -176,7 +176,7 @@ export default async function BlogIndexPage() {
         </div>
 
         {/* Christmas only (renders nothing outside the live offer). */}
-        <ChristmasOffer variant="banner" placement="blog_index" />
+        <HolidayOffer variant="banner" placement="blog_index" />
 
         {posts.length === 0 ? (
           <div className={`${card} mx-auto flex max-w-xl flex-col items-center px-6 py-16 text-center shadow-[5px_5px_0_#FFD400]`}>

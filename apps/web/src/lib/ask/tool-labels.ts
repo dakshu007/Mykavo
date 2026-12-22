@@ -50,6 +50,10 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Reading Search Console traffic";
     case "get_site_audit":
       return "Reading the site audit";
+    case "get_keywords":
+      return typeof (input as { page?: unknown } | null)?.page === "string"
+        ? "Reading what this page ranks for"
+        : "Reading your Google searches";
     case "list_connected_services":
       return "Checking your connected services";
     case "cloudflare_zone":
@@ -84,6 +88,8 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return (input as { host?: unknown } | null)?.host === "gitlab"
         ? "Preparing a merge request for your approval"
         : "Preparing a pull request for your approval";
+    case "propose_blog_post":
+      return "Preparing a blog post for your approval";
     case "propose_hosting_action":
       return "Preparing an action for your approval";
     default:

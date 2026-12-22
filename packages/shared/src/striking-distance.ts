@@ -82,7 +82,8 @@ export function brandTermsFor(siteUrl: string): string[] {
   }
 }
 
-function isBranded(query: string, brandTerms: string[]): boolean {
+/** Does this search contain the site's own name? */
+export function isBranded(query: string, brandTerms: string[]): boolean {
   if (brandTerms.length === 0) return false;
   const squashed = query.toLowerCase().replace(/[^a-z0-9]/g, "");
   return brandTerms.some((term) => term && squashed.includes(term.replace(/[^a-z0-9]/g, "")));

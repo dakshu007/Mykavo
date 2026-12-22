@@ -31,6 +31,7 @@ import { monitorHref } from "@/lib/ask/ui-sites";
 // does not carry them. ask-app starts loading the first one while the person
 // types (preloadAnswer).
 const AskMarkdown = dynamic(() => import("@/components/ask/ask-markdown").then((m) => m.AskMarkdown));
+const BlogPostCard = dynamic(() => import("@/components/ask/blog-post-card").then((m) => m.BlogPostCard));
 const ProposalCard = dynamic(() => import("@/components/ask/proposal-card").then((m) => m.ProposalCard));
 
 export function preloadAnswer(): void {
@@ -120,7 +121,9 @@ export function AssistantMessage({
         </div>
       ) : null}
       {finished
-        ? m.proposals?.map((p) => <ProposalCard key={p.id} initial={p} onAsk={onAsk} />)
+        ? m.proposals?.map((p) =>
+            p.kind === "blog_post" ? <BlogPostCard key={p.id} initial={p} /> : <ProposalCard key={p.id} initial={p} onAsk={onAsk} />,
+          )
         : null}
       {!finished ? <Working status={thinking ? (m.status ?? "Writing the answer") : "Writing the answer"} /> : null}
       {finished && m.stopped ? <p className="mt-2 text-[13px] text-kv-mut">You stopped this answer.</p> : null}

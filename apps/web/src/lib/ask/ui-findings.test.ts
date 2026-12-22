@@ -38,13 +38,16 @@ describe("followUpsFor", () => {
     expect(labels({ text: ANSWER, checks: ["Auditing acme.test"] })).toEqual(["Check my fixes", "Where do I paste this?", "Explain it for my client"]);
   });
   it("puts the preview first once a change is proposed", () => {
-    expect(labels({ text: ANSWER, checks: ["x"], proposals: [{}] })[0]).toBe("Check the preview");
+    expect(labels({ text: ANSWER, checks: ["x"], proposals: [{ kind: "pull_request" }] })[0]).toBe("Check the preview");
+  });
+  it("offers no preview for a blog post, which has none", () => {
+    expect(labels({ text: "Here is the plan.", checks: ["x"], proposals: [{ kind: "blog_post" }] })).not.toContain("Check the preview");
   });
   it("offers a simpler explanation after a general answer", () => {
     expect(labels({ text: "A canonical tag names the main version of a page.", checks: [] })).toEqual(["Explain it simply", "Check it on my site"]);
   });
   it("never offers more than four", () => {
-    expect(followUpsFor({ text: "> [!WARNING]\n> x", checks: ["x"], proposals: [{}] }).length).toBeLessThanOrEqual(4);
+    expect(followUpsFor({ text: "> [!WARNING]\n> x", checks: ["x"], proposals: [{ kind: "pull_request" }] }).length).toBeLessThanOrEqual(4);
   });
 });
 
