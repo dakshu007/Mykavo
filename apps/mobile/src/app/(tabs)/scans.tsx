@@ -39,7 +39,7 @@ export default function ScansScreen() {
   return (
     <Screen
       title="Scan history"
-      subtitle={data ? `Last ${scans.length} ${scans.length === 1 ? "scan" : "scans"}` : undefined}
+      subtitle={scans.length > 0 ? `Last ${scans.length} ${scans.length === 1 ? "scan" : "scans"}` : undefined}
       refreshing={refreshing}
       onRefresh={() => void refresh()}
     >

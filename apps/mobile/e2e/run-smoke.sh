@@ -252,6 +252,24 @@ echo "::endgroup::"
 adb shell input keyevent KEYCODE_HOME; sleep 3
 run_flow 05-relaunch
 
+# No internet: a cold start opens the saved screens, not the sign-in page.
+adb shell input keyevent KEYCODE_HOME; sleep 3
+adb shell cmd connectivity airplane-mode enable; sleep 3
+adb shell am force-stop "$PKG"
+adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+OFFLINE=""
+for _ in $(seq 1 12); do
+  sleep 5
+  adb shell uiautomator dump /sdcard/offline.xml >/dev/null 2>&1 || continue
+  UI="$(adb shell cat /sdcard/offline.xml)"
+  if grep -q 'content-desc="Open the menu"' <<<"$UI"; then OFFLINE=app; break; fi
+  if grep -q 'Welcome back' <<<"$UI"; then OFFLINE=login; break; fi
+done
+shot "offline-start"
+if [ "$OFFLINE" = app ]; then note "offline start: opened the saved app"; else fail "offline start showed: ${OFFLINE:-nothing recognisable}"; fi
+adb shell cmd connectivity airplane-mode disable; sleep 8
+check_alive "offline start"
+
 # Idle a moment so late timers (polls, flushes) run, then a final check.
 sleep 10
 shot "final"

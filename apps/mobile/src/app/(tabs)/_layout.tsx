@@ -19,9 +19,10 @@ import { FloatingTabBar, TabBarProvider } from "@/components/tab-bar";
 import { onUnauthorized } from "@/lib/api";
 import { TAB_EASING } from "@/lib/tab-motion";
 import { TAB_TRANSITION_MS, tabSceneStyle } from "@/lib/tab-transition";
-import { authClient, useSession } from "@/lib/auth";
+import { authClient, hasStoredSession, useSession } from "@/lib/auth";
 import { clearLiveCache } from "@/lib/live-cache";
 import { wipeSecureStorage } from "@/lib/secure-storage";
+import { sessionGate } from "@/lib/session-gate";
 import { useTheme } from "@/lib/theme-context";
 
 /**
@@ -37,7 +38,17 @@ export default function TabsLayout() {
   const { width } = useWindowDimensions();
   const router = useRouter();
   const pathname = usePathname();
-  const { data: session, isPending } = useSession();
+  const { data: session, isPending, error: sessionError } = useSession();
+  const [isOpen, setIsOpen] = useState(false);
+  const gate = sessionGate({
+    hasSession: Boolean(session),
+    isPending,
+    failedStatus: sessionError ? (sessionError.status ?? 0) : null,
+    hasCookie: !session && hasStoredSession(),
+    isOpen,
+  });
+  // Set while rendering, as React documents for state that follows a value.
+  if (isOpen !== (gate === "app")) setIsOpen(gate === "app");
   const [menuOpen, setMenuOpen] = useState(false);
   const openMenu = useCallback(() => setMenuOpen(true), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
@@ -98,7 +109,7 @@ export default function TabsLayout() {
     });
   const swipeGesture = Gesture.Race(flingLeft, flingRight);
 
-  if (isPending) {
+  if (gate === "loading") {
     return (
       <View
         style={{
@@ -113,7 +124,7 @@ export default function TabsLayout() {
     );
   }
 
-  if (!session) {
+  if (gate === "login") {
     return <Redirect href="/login" />;
   }
 

@@ -14,6 +14,7 @@ import { twoFactorClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 import { safeSecureStorage } from "./secure-storage";
+import { carriesSession } from "./session-gate";
 
 /**
  * Backend base URL. Production talks to mykavo.app; local development points
@@ -41,6 +42,15 @@ export const authClient = createAuthClient({
 });
 
 export const { useSession } = authClient;
+
+/** Whether this phone still holds a session, without asking the server. */
+export function hasStoredSession(): boolean {
+  try {
+    return carriesSession(authClient.getCookie());
+  } catch {
+    return false;
+  }
+}
 
 /* ------------------------------ Google sign-in ---------------------------- */
 
