@@ -7,7 +7,7 @@ vi.mock("./config", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-const { getLiveCampaign, judgeDiscount, clearCampaignCache } = await import("./campaign-server");
+const { getLiveCampaign, isLastYearsCode, judgeDiscount, clearCampaignCache } = await import("./campaign-server");
 const { campaignsForYear } = await import("@/config/campaign");
 
 const now = new Date("2026-10-25T12:00:00Z");
@@ -81,5 +81,66 @@ describe("getLiveCampaign", () => {
     await getLiveCampaign(now);
     await getLiveCampaign(new Date(now.getTime() + 60_000));
     expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Christmas comes back by itself", () => {
+  const nextYear = new Date("2027-12-18T12:00:00Z");
+  const christmas = campaignsForYear(2027).find((c) => c.theme === "christmas")!;
+  const last = {
+    discount_id: "dsc_1",
+    code: "XMAS30",
+    type: "percentage",
+    amount: 3000,
+    starts_at: null,
+    expires_at: "2026-12-26T23:59:59Z",
+    restricted_to: ["pdt_pro"],
+  };
+
+  /** Dodo with an expired XMAS30 (or whatever `items` holds). */
+  function dodo(items: unknown[], patchStatus = 200) {
+    const calls: { method: string; url: string; body?: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ method: init?.method ?? "GET", url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+        if (url.includes("/discounts/code/")) return new Response(JSON.stringify({ code: "DISCOUNT_EXPIRED" }), { status: 422 });
+        if (init?.method === "PATCH") return new Response("{}", { status: patchStatus });
+        return new Response(JSON.stringify({ items }), { status: 200 });
+      }),
+    );
+    return calls;
+  }
+
+  it("gives last year's code this year's end date and shows the offer", async () => {
+    const calls = dodo([{ ...last, discount_id: "dsc_other", code: "XMAS30VIP" }, last]);
+    const live = await getLiveCampaign(nextYear);
+    expect(live?.id).toBe("christmas-2027");
+    expect(live?.endsAt).toEqual(christmas.endsAt);
+    expect(calls.filter((c) => c.method === "PATCH")).toEqual([
+      { method: "PATCH", url: "https://test.dodopayments.com/discounts/dsc_1", body: { expires_at: christmas.endsAt.toISOString() } },
+    ]);
+  });
+
+  it("leaves a code alone that was deleted, changed, or ended this season", async () => {
+    for (const items of [[], [{ ...last, amount: 1000 }], [{ ...last, expires_at: "2027-12-17T00:00:00Z" }]]) {
+      clearCampaignCache();
+      const calls = dodo(items);
+      expect(await getLiveCampaign(nextYear)).toBeNull();
+      expect(calls.some((c) => c.method === "PATCH")).toBe(false);
+    }
+  });
+
+  it("shows no offer when Dodo refuses the renewal", async () => {
+    dodo([last], 403);
+    expect(await getLiveCampaign(nextYear)).toBeNull();
+  });
+
+  it("never renews an offer that isn't marked for it", async () => {
+    const newYear = campaignsForYear(2027).find((c) => c.theme === "new-year")!;
+    expect(isLastYearsCode(newYear, { ...last, code: "NEWYEAR40", amount: 4000, expires_at: "2027-01-05T23:59:59Z" })).toBe(false);
+    const calls = dodo([]);
+    expect(await getLiveCampaign(new Date("2027-12-29T00:00:00Z"))).toBeNull();
+    expect(calls).toHaveLength(1);
   });
 });

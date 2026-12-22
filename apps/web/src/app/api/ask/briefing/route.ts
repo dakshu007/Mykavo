@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
 import { BRIEFING_SEVERITIES, buildBriefing } from "@/lib/ask/briefing";
+import { loadKeywordTeaser } from "@/lib/ask/keyword-data";
 import { jsonError } from "@/lib/ask/server";
 import { getSession, resolveCurrentMembership } from "@/lib/session";
 
@@ -24,13 +25,18 @@ export async function GET() {
     }),
   ]);
 
+  const keywords = await loadKeywordTeaser(websites).catch(() => null);
+
   return NextResponse.json(
-    buildBriefing({
+    {
+      ...buildBriefing({
       websites,
       openChanges: grouped.map((g) => ({ websiteId: g.websiteId, severity: g.severity, count: g._count._all })),
       downWebsiteIds: incidents.map((i) => i.websiteId),
       topChanges,
-    }),
+      }),
+      ...(keywords ? { keywords } : {}),
+    },
     // Coming back to the first screen within a minute costs nothing.
     { headers: { "cache-control": "private, max-age=60" } },
   );

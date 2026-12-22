@@ -51,6 +51,7 @@ import { readConsent } from "@/lib/consent";
 // Opened on demand, so they are downloaded on demand.
 const ConnectionsPanel = dynamic(() => import("@/components/ask/connections-panel").then((m) => m.ConnectionsPanel), { ssr: false });
 const FixBoard = dynamic(() => import("@/components/ask/fix-board").then((m) => m.FixBoard), { ssr: false });
+const KeywordBoard = dynamic(() => import("@/components/ask/keyword-board").then((m) => m.KeywordBoard), { ssr: false });
 const PrintSheet = dynamic(() => import("@/components/ask/ask-print").then((m) => m.PrintSheet), { ssr: false });
 const WelcomeTour = dynamic(() => import("@/components/ask/ask-tour").then((m) => m.WelcomeTour), { ssr: false });
 
@@ -170,6 +171,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [style, setStyle] = useState<AnswerStyle>("balanced");
   const [night, setNight] = useState(false);
   const [showFixes, setShowFixes] = useState(false);
+  // The keyword board, and the site it opens on.
+  const [keywords, setKeywords] = useState<{ websiteId: string | null; problem: boolean } | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   // Written while Kavo was still answering: goes out when it is done.
   const [queued, setQueued] = useState<string | null>(null);
@@ -820,6 +823,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     },
     [messages],
   );
+  const closeKeywords = useCallback(() => setKeywords(null), []);
   const closeReport = useCallback(() => setReport(null), []);
 
   const onModel = useCallback((m: string) => {
@@ -846,6 +850,15 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       const c = params.get("c");
+      // Back from connecting Search Console: open the keyword board on that site.
+      const kw = params.get("keywords");
+      if (kw && signedIn) {
+        setKeywords({ websiteId: kw === "1" ? null : kw, problem: params.has("gsc") });
+        params.delete("keywords");
+        params.delete("gsc");
+        const rest = params.toString();
+        window.history.replaceState(null, "", `${window.location.pathname}${rest ? `?${rest}` : ""}`);
+      }
       // The sidebar (and the storage key) first, so a ?c= chat opens from this device.
       if (c) void refreshSidebar().then(() => openConversation(c));
       else if (initialQuestion && signedIn && !autoSent.current) {
@@ -903,10 +916,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     return () => window.clearInterval(timer);
   }, [tourPending]);
 
-  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, F fixes, N night, B sidebar, "?" lists shortcuts.
+  // Keyboard: Cmd/Ctrl+K new chat, "/" to the composer, Esc stops, G keywords, F fixes, N night, B sidebar, "?" lists shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || showConnections || showShortcuts || showFixes || report) return;
+      if (e.defaultPrevented || showConnections || showShortcuts || showFixes || keywords || report) return;
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         newChat();
@@ -927,6 +940,9 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       } else if (e.key.toLowerCase() === "f" && signedIn) {
         e.preventDefault();
         setShowFixes(true);
+      } else if (e.key.toLowerCase() === "g" && signedIn) {
+        e.preventDefault();
+        setKeywords({ websiteId: null, problem: false });
       } else if (e.key.toLowerCase() === "n") {
         toggleTheme();
       } else if (e.key.toLowerCase() === "b") {
@@ -935,7 +951,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, showFixes, report, signedIn, toggleTheme, toggleSidebar]);
+  }, [busy, newChat, stop, focusComposer, showConnections, showShortcuts, showFixes, keywords, report, signedIn, toggleTheme, toggleSidebar]);
 
   const empty = messages.length === 0;
   const lastUser = lastUserIndex(messages);
@@ -1015,6 +1031,20 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           onClose={() => setShowFixes(false)}
         />
       ) : null}
+      {keywords ? (
+        <KeywordBoard
+          websiteId={keywords.websiteId}
+          problem={keywords.problem}
+          busy={busy}
+          onAsk={(q) => {
+            setKeywords(null);
+            setDrawer(false);
+            track("ask_kavo_keyword", {});
+            void send(q, { fresh: true });
+          }}
+          onClose={closeKeywords}
+        />
+      ) : null}
       {!empty && !busy ? (
         <SelectionAsk
           onPick={(q) => {
@@ -1024,7 +1054,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         />
       ) : null}
       {report ? <PrintSheet report={report} onDone={closeReport} /> : null}
-      {showTour && empty && !showConnections && !showShortcuts && !showFixes ? <WelcomeTour onDone={endTour} /> : null}
+      {showTour && empty && !showConnections && !showShortcuts && !showFixes && !keywords ? <WelcomeTour onDone={endTour} /> : null}
 
       <AskSidebar
         open={drawer}
@@ -1042,6 +1072,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         onExport={exportConversation}
         onConnections={() => setShowConnections(true)}
         onShortcuts={() => setShowShortcuts(true)}
+        onKeywords={() => setKeywords({ websiteId: null, problem: false })}
         onFixes={() => setShowFixes(true)}
         openFixes={openFixes}
         night={night}
@@ -1111,6 +1142,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 briefing={briefing}
                 fixes={fixes}
                 onFixes={() => setShowFixes(true)}
+                onKeywords={(websiteId) => setKeywords({ websiteId, problem: false })}
                 onPrompt={(prompt) => {
                   setInput(prompt);
                   focusComposer();

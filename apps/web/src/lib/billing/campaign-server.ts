@@ -19,9 +19,16 @@ import { logger } from "@/lib/logger";
  *
  * The offer ends at whichever comes first: the calendar window or the code's
  * expiry in Dodo.
+ *
+ * A campaign marked `renews` (Christmas) comes back by itself: when its
+ * window opens and Dodo says the code has expired, a code left over from an
+ * earlier year gets this year's end date (renewLastYearsCode). A code that
+ * was deleted, changed, or ended during this year's window is left alone, so
+ * the Dodo dashboard always has the last word.
  */
 
 interface DodoDiscount {
+  discount_id?: string;
   code?: string;
   type?: string;
   /** Basis points for percentage discounts: 3000 is 30%. */
@@ -55,6 +62,48 @@ export function isInactiveCode(body: string): boolean {
   return /NOT_YET_ACTIVE|EXPIRED|INACTIVE|USAGE_LIMIT/i.test(body);
 }
 
+/** A code this old belongs to an earlier year's run, not to an offer someone just ended. */
+const LEFTOVER_MS = 60 * 86_400_000;
+
+/** Pure: is this the same offer, simply expired since an earlier year? */
+export function isLastYearsCode(campaign: Campaign, d: DodoDiscount): boolean {
+  if (!campaign.renews || !d.discount_id || !d.expires_at) return false;
+  if (d.code?.toUpperCase() !== campaign.code) return false;
+  if (d.type !== "percentage" || d.amount !== campaign.percent * 100) return false;
+  return new Date(d.expires_at).getTime() < campaign.startsAt.getTime() - LEFTOVER_MS;
+}
+
+/** Give last year's code this year's end date in Dodo. Null when there is nothing to renew. */
+async function renewLastYearsCode(campaign: Campaign, now: Date): Promise<DodoDiscount | null> {
+  if (!campaign.renews) return null;
+  const headers = { authorization: `Bearer ${DODO_API_KEY}` };
+  const found = await fetch(`${dodoApiBase()}/discounts?code=${encodeURIComponent(campaign.code)}&page_size=100`, {
+    headers,
+    signal: AbortSignal.timeout(5_000),
+    cache: "no-store",
+  });
+  if (!found.ok) {
+    logger.error("campaign: could not look for last year's code", { code: campaign.code, status: found.status });
+    return null;
+  }
+  const list = (await found.json()) as { items?: DodoDiscount[] };
+  const old = list.items?.find((d) => isLastYearsCode(campaign, d));
+  if (!old) return null;
+  const res = await fetch(`${dodoApiBase()}/discounts/${encodeURIComponent(old.discount_id!)}`, {
+    method: "PATCH",
+    headers: { ...headers, "content-type": "application/json" },
+    body: JSON.stringify({ expires_at: campaign.endsAt.toISOString() }),
+    signal: AbortSignal.timeout(5_000),
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    logger.error("campaign: could not renew last year's code", { code: campaign.code, status: res.status });
+    return null;
+  }
+  logger.info("campaign: last year's code renewed in Dodo", { campaign: campaign.id, code: campaign.code, at: now.toISOString() });
+  return { ...old, expires_at: campaign.endsAt.toISOString() };
+}
+
 async function askDodo(campaign: Campaign, now: Date): Promise<Verdict> {
   if (!DODO_API_KEY) return { live: "unknown" };
   const hit = cache.get(campaign.code);
@@ -76,7 +125,6 @@ async function askDodo(campaign: Campaign, now: Date): Promise<Verdict> {
 }
 
 async function lookUp(campaign: Campaign, now: Date): Promise<Verdict> {
-
   let verdict: Verdict;
   try {
     const res = await fetch(`${dodoApiBase()}/discounts/code/${encodeURIComponent(campaign.code)}`, {
@@ -88,8 +136,10 @@ async function lookUp(campaign: Campaign, now: Date): Promise<Verdict> {
       verdict = { live: false };
     } else if (res.status === 422 && isInactiveCode(await res.text().catch(() => ""))) {
       // Dodo answers a code that exists but hasn't started (or has ended)
-      // with a 422; checkout would refuse it, so no offer is shown.
-      verdict = { live: false };
+      // with a 422; checkout would refuse it, so no offer is shown, unless it
+      // is last year's code and can be renewed.
+      const renewed = await renewLastYearsCode(campaign, now);
+      verdict = renewed ? judgeDiscount(campaign, renewed, now) : { live: false };
     } else if (!res.ok) {
       verdict = { live: "unknown" };
       logger.warn("campaign: Dodo discount lookup failed", { code: campaign.code, status: res.status });

@@ -332,21 +332,21 @@ export function Composer({
 }
 
 /**
- * Kavo's character keeps you company on the edge of the box, with a snowman
- * beside it at Christmas. Tap it and it hops.
+ * Kavo's character keeps you company on the edge of the box: with a snowman
+ * at Christmas, in a party hat at New Year. Tap it and it hops.
  */
 function Company({ busy }: { busy: boolean }) {
-  const [christmas, setChristmas] = useState(false);
+  const [season, setSeason] = useState<string | undefined>();
   const [hops, setHops] = useState(0);
   useEffect(() => {
-    const timer = window.setTimeout(() => setChristmas(document.documentElement.dataset.season === "christmas"), 0);
+    const timer = window.setTimeout(() => setSeason(document.documentElement.dataset.season), 0);
     return () => window.clearTimeout(timer);
   }, []);
   return (
     <div aria-hidden className="pointer-events-none flex h-[30px] items-end justify-end gap-0.5 pr-7">
-      {christmas ? <Snowman scale={2} outlined className="-mb-[2px]" /> : null}
+      {season === "christmas" ? <Snowman scale={2} outlined className="-mb-[2px]" /> : null}
       <span key={hops} onClick={() => setHops((n) => n + 1)} className={`pointer-events-auto cursor-pointer ${hops ? "pal-hop" : ""}`}>
-        <KavoPal scale={2} hat={christmas} outlined busy={busy} className="-mb-[2px]" />
+        <KavoPal scale={2} hat={season === "new-year" ? "party" : season === "christmas"} outlined busy={busy} className="-mb-[2px]" />
       </span>
     </div>
   );

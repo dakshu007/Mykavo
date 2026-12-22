@@ -17,10 +17,7 @@ export interface StrikingReport {
 }
 
 /** Pure: applies the Free-plan cut, so the hidden rows never reach the page. */
-export function limitForPlan(
-  all: StrikingOpportunity[],
-  freePlan: boolean,
-): { visible: StrikingOpportunity[]; hiddenCount: number } {
+export function limitForPlan<T>(all: T[], freePlan: boolean): { visible: T[]; hiddenCount: number } {
   if (!freePlan) return { visible: all, hiddenCount: 0 };
   return {
     visible: all.slice(0, FREE_VISIBLE_OPPORTUNITIES),

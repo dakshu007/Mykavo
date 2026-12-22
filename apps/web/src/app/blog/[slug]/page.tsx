@@ -24,7 +24,7 @@ import { fontSans, fontDisplay, gold } from "@/components/landing/style";
 import { collectFaqItems, parsePost, readingTimeMinutes } from "@/components/blog/blocks";
 import { PostContent, PostTocMobile, PostTocRail } from "@/components/blog/post-content";
 import { AiOverview } from "@/components/blog/ai-overview";
-import { ChristmasOffer } from "@/components/seasonal/christmas-offer";
+import { HolidayOffer } from "@/components/seasonal/holiday-offer";
 import { AudioPlayer, type AudioChapter } from "@/components/blog/audio-player";
 import { buildNarration } from "@mykavo/shared/blog-narration";
 import { MonitorUrlCta } from "@/components/cta/monitor-url-cta";
@@ -437,7 +437,7 @@ export default async function BlogPostPage({ params }: Params) {
                 />
               )}
               {/* Christmas only: a one-line offer above the overview. */}
-              <ChristmasOffer variant="note" placement="blog_post_top" />
+              <HolidayOffer variant="note" placement="blog_post_top" />
               <AiOverview answer={post.excerpt} takeaways={post.keyTakeaways} className="mb-6" />
               {/* Many readers get their answer from the overview and leave:
                   the next step sits right under it, about their own site. */}

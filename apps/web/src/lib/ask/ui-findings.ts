@@ -37,11 +37,11 @@ export interface FollowUp {
 }
 
 /** The next questions that make sense after this answer, at most four, most useful first. */
-export function followUpsFor(answer: { text: string; checks: readonly string[]; proposals?: readonly unknown[] }): FollowUp[] {
+export function followUpsFor(answer: { text: string; checks: readonly string[]; proposals?: readonly { kind: string }[] }): FollowUp[] {
   const f = readFindings(answer.text);
   const checked = answer.checks.length > 0;
   const out: FollowUp[] = [];
-  if (answer.proposals?.length) {
+  if (answer.proposals?.some((p) => p.kind === "pull_request" || p.kind === "gitlab_merge_request")) {
     out.push({
       label: "Check the preview",
       question: "Find the deploy preview for the change you proposed, audit it, and tell me whether it is safe to merge.",

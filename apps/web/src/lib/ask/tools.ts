@@ -22,6 +22,11 @@ import {
 } from "@/lib/tools/robots-txt";
 import { SAFE_FETCH_USER_MESSAGES } from "@/lib/tools/user-messages";
 import { AUDIT_CHECKS, SEVERITY_ORDER, auditImpactOf, type AuditIssueGroup } from "@mykavo/seo-audit";
+import { getWorkspacePlan } from "@/lib/billing/subscription";
+import { coverageOf, pageKey, visibleText, type PageText } from "@/lib/ask/keyword-board";
+import type { KeywordKind } from "@/lib/ask/ui-keywords";
+import { loadKeywordGroups, searchState } from "@/lib/ask/keyword-data";
+import { FREE_VISIBLE_OPPORTUNITIES } from "@/lib/keywords/striking";
 export { toolActivityLabel } from "@/lib/ask/tool-labels";
 
 /**
@@ -58,6 +63,11 @@ const auditInput = z.object({ website: z.string().trim().min(1).max(300) });
 const trafficInput = z.object({
   website_id: z.string().trim().min(1).max(64),
   days: z.number().int().min(7).max(45).optional(),
+});
+
+const keywordInput = z.object({
+  website: z.string().trim().min(1).max(300),
+  page: z.string().trim().min(1).max(2048).optional(),
 });
 
 /** Tool definitions, in a fixed order so the request prefix stays cacheable. */
@@ -148,6 +158,20 @@ export const ASK_TOOLS: Anthropic.Beta.Messages.BetaTool[] = [
       type: "object",
       properties: {
         website: { type: "string", description: "A website id from list_my_websites, or the site's domain or name, e.g. example.com." },
+      },
+      required: ["website"],
+    },
+    eager_input_streaming: true,
+  },
+  {
+    name: "get_keywords",
+    description:
+      "Read the Google searches one of the user's websites already shows up for, from Search Console (last 28 days). Without a page: three ranked lists, 'close' (positions 8 to 20, a stronger page can reach the top), 'unclicked' (near the top but few people click, so the title and description need work) and 'slipping' (lost clicks or places against the 28 days before), each with the page that ranks. With a page: every search that page shows up for, and where each search's words appear on the live page (title, description, H1, headings) and which are missing. Use it for keyword analysis, 'what should I improve', ranking higher, and before suggesting any title, heading or content change to a page.",
+    input_schema: {
+      type: "object",
+      properties: {
+        website: { type: "string", description: "A website id from list_my_websites, or the site's domain or name, e.g. example.com." },
+        page: { type: "string", description: "A page of that site, to see every search it shows up for and compare them with what the page says." },
       },
       required: ["website"],
     },
@@ -464,7 +488,7 @@ const AUDIT_MAX_EXAMPLES = 3;
  * A website in this workspace named by id, domain or name, the way a person
  * (or the model) refers to it. Another workspace's id finds nothing.
  */
-async function findWebsite(
+export async function findWebsite(
   ctx: AskToolContext,
   ref: string,
 ): Promise<{ site: { id: string; name: string; url: string } } | { error: string }> {
@@ -481,7 +505,7 @@ async function findWebsite(
   const exact = sites.filter((s) => hostOf(s.url).toLowerCase() === q || s.name.toLowerCase() === raw.toLowerCase());
   const matches = exact.length > 0 ? exact : sites.filter((s) => q.length > 0 && hostOf(s.url).toLowerCase().includes(q));
   if (matches.length === 1) return { site: matches[0] };
-  if (sites.length === 0) return { error: "This user does not monitor any website with MyKavo yet, so there is no site audit." };
+  if (sites.length === 0) return { error: "This user does not monitor any website with MyKavo yet, so there is nothing to read for it here." };
   const options = sites.slice(0, 20).map((s) => `${s.name} (${hostOf(s.url)}, id ${s.id})`).join("; ");
   return {
     error:
@@ -576,6 +600,118 @@ async function getSiteAudit(ctx: AskToolContext, ref: string): Promise<AskToolRe
   return ok(value);
 }
 
+/** Searches listed per group, and per page. */
+const KEYWORDS_PER_GROUP = 12;
+const KEYWORDS_PER_PAGE = 25;
+
+async function getKeywords(ctx: AskToolContext, ref: string, page?: string): Promise<AskToolResult> {
+  const found = await findWebsite(ctx, ref);
+  if ("error" in found) return fail(found.error);
+  const { site } = found;
+  const website = { id: site.id, name: site.name, url: site.url };
+  const connection = await prisma.gscConnection.findUnique({
+    where: { websiteId: site.id },
+    select: { property: true, lastSyncAt: true, lastError: true },
+  });
+  const state = searchState(connection);
+  if (state !== "ready") {
+    return ok({
+      website,
+      searchConsole: state,
+      note: {
+        connect: "Search Console is not connected for this website. The user can connect it from Keywords in Ask Kavo's sidebar (read-only, about a minute).",
+        property: "Google is connected, but no Search Console property was chosen yet. The user can finish it from Keywords in Ask Kavo's sidebar.",
+        reconnect: "Google ended the connection. The user can reconnect it from Keywords in Ask Kavo's sidebar.",
+        syncing: "Search Console was just connected and the first numbers are still arriving. Try again in a few minutes.",
+      }[state],
+    });
+  }
+  const freePlan = (await getWorkspacePlan(ctx.workspaceId)).id === "free";
+
+  if (!page) {
+    const { groups, hidden } = await loadKeywordGroups(site, freePlan);
+    const list = (kind: KeywordKind) =>
+      groups[kind].slice(0, KEYWORDS_PER_GROUP).map((k) => ({
+        search: k.query,
+        page: k.page,
+        position: k.position,
+        impressions: k.impressions,
+        clicks: k.clicks,
+        ctrPercent: k.ctrPercent,
+        ...(k.extraClicks !== null ? { estimatedExtraClicks: k.extraClicks } : {}),
+        ...(k.before ? { before: k.before } : {}),
+        ...(k.alsoRanking.length > 0 ? { otherPagesForThisSearch: k.alsoRanking } : {}),
+      }));
+    return ok({
+      website,
+      period: "last 28 days",
+      lastSync: connection!.lastSyncAt,
+      close: list("close"),
+      unclicked: list("unclicked"),
+      slipping: list("slipping"),
+      ...(hidden.close + hidden.unclicked + hidden.slipping > 0
+        ? { note: "The Free plan shows the first 10 searches of each list; paid plans show all of them." }
+        : {}),
+      estimates: "estimatedExtraClicks is an estimate from typical click rates by position. Say so when you quote it.",
+    });
+  }
+
+  const wanted = pageKey(page.startsWith("/") ? new URL(page, site.url).href : page);
+  const rows = await prisma.gscQueryPage.findMany({
+    where: { websiteId: site.id },
+    select: { query: true, page: true, clicks: true, impressions: true, position: true },
+  });
+  const mine = rows.filter((r) => pageKey(r.page) === wanted).sort((a, b) => b.impressions - a.impressions);
+  if (mine.length === 0) {
+    const pages = [...new Set([...rows].sort((a, b) => b.impressions - a.impressions).map((r) => r.page))].slice(0, 15);
+    return ok({
+      website,
+      page,
+      searches: [],
+      note: "Search Console shows no searches in the top 30 results for this page in the last 28 days. These pages of the site do show up:",
+      pagesThatRank: pages,
+    });
+  }
+  const live = mine[0]!.page;
+  const shown = mine.slice(0, freePlan ? FREE_VISIBLE_OPPORTUNITIES : KEYWORDS_PER_PAGE);
+  let onPage: PageText | null = null;
+  let fetchNote: string | undefined;
+  try {
+    const fetched = await safeFetch(live, { timeoutMs: 15_000 });
+    if (fetched.status >= 400) fetchNote = `The live page answered HTTP ${fetched.status}, so its text could not be compared.`;
+    else {
+      const tags = extractMetaTags(fetched.body);
+      const headings = buildHeadingsReport({ url: live, finalUrl: fetched.finalUrl, httpStatus: fetched.status, html: fetched.body });
+      onPage = {
+        title: tags.title,
+        description: tags.metaDescription,
+        h1: tags.h1Values,
+        headings: headings.headings.map((h) => h.text),
+        body: visibleText(fetched.body),
+      };
+    }
+  } catch (err) {
+    fetchNote = err instanceof UnsafeUrlError ? SAFE_FETCH_USER_MESSAGES[err.code] : "The live page could not be read right now.";
+  }
+  return ok({
+    website,
+    page: live,
+    period: "last 28 days",
+    livePage: onPage
+      ? { title: onPage.title, description: onPage.description, h1: onPage.h1.slice(0, 3), words: onPage.body.split(" ").length }
+      : null,
+    searches: shown.map((r) => ({
+      search: r.query,
+      position: Math.round(r.position * 10) / 10,
+      impressions: r.impressions,
+      clicks: r.clicks,
+      ...(onPage ? { wordsFoundIn: coverageOf(r.query, onPage) } : {}),
+    })),
+    moreSearches: Math.max(0, mine.length - shown.length),
+    note: fetchNote,
+  });
+}
+
 /** Run one tool call. Never throws: failures come back as an error result. */
 export async function runAskTool(name: string, input: unknown, ctx: AskToolContext): Promise<AskToolResult> {
   try {
@@ -615,6 +751,12 @@ export async function runAskTool(name: string, input: unknown, ctx: AskToolConte
       case "get_site_audit": {
         const p = auditInput.safeParse(input);
         return p.success ? await getSiteAudit(ctx, p.data.website) : fail("Invalid input: website (an id or domain) is required.");
+      }
+      case "get_keywords": {
+        const p = keywordInput.safeParse(input);
+        return p.success
+          ? await getKeywords(ctx, p.data.website, p.data.page)
+          : fail("Invalid input: website (an id or domain) is required.");
       }
       default:
         return fail(`Unknown tool ${name}.`);

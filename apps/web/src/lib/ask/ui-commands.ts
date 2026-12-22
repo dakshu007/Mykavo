@@ -4,10 +4,11 @@
  * searches the same list. When the person has a recent site, it is filled in.
  */
 
-export type PlaybookGroup = "audit" | "traffic" | "fix" | "write" | "client";
+export type PlaybookGroup = "audit" | "rank" | "traffic" | "fix" | "write" | "client";
 
 export const PLAYBOOK_GROUPS: readonly { id: PlaybookGroup; label: string }[] = [
   { id: "audit", label: "Audit" },
+  { id: "rank", label: "Rank higher" },
   { id: "traffic", label: "Traffic" },
   { id: "fix", label: "Fix" },
   { id: "write", label: "Write" },
@@ -56,6 +57,36 @@ export const SLASH_COMMANDS: readonly SlashCommand[] = [
     description: "Yours and a competitor's, side by side",
     prompt:
       "Compare these two pages side by side (titles, meta tags, headings, canonicals, structured data, scripts and page weight) in a table, and tell me what mine is missing: ",
+  },
+  {
+    id: "keywords",
+    group: "rank",
+    label: "Find my quick wins",
+    description: "Pages that already rank and what would move them up",
+    prompt:
+      "Look at the Google searches my site already shows up for and give me the quickest wins: which page, which search, and exactly what to change to move up. The site is ",
+  },
+  {
+    id: "improve",
+    group: "rank",
+    label: "Improve one page",
+    description: "Compare a page with every search it shows up for",
+    prompt:
+      "Compare this page with every Google search it shows up for, and write the changes that would move it up: title, description, headings, what to add, and internal links. The page is ",
+  },
+  {
+    id: "clicks",
+    group: "rank",
+    label: "Earn the click",
+    description: "Pages people see on Google but skip",
+    prompt: "Find the pages people see on Google but don't click, and write a better title and description for each one on ",
+  },
+  {
+    id: "blog-post",
+    group: "rank",
+    label: "Write a blog post",
+    description: "Kavo picks the search, you approve, it writes the draft",
+    prompt: "Find the best search for my next blog post and plan the post for me to approve, for ",
   },
   {
     id: "traffic",

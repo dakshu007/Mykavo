@@ -8,6 +8,9 @@ import { prisma, type GscConnection } from "@mykavo/database";
 import { GscAuthError, decryptToken, encryptToken, refreshAccessToken } from "@mykavo/shared";
 import { env } from "@/lib/env";
 
+/** Set by /api/gsc/connect when the connection was started in Ask Kavo. */
+export const GSC_RETURN_COOKIE = "mk_gsc_from";
+
 export function gscConfigured(): boolean {
   return Boolean(
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.GSC_TOKEN_KEY?.length === 64,
