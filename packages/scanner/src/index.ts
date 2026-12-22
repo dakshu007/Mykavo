@@ -38,3 +38,4 @@ export {
   type MonitoredElementInput,
   type MonitoredElementCheck,
 } from "./types";
+export { runCustomerCheck, type CustomerCheckRun } from "./customer-check";

@@ -74,6 +74,16 @@ export const LEAD_AUDIT_QUEUE = "lead-audit";
  */
 export const PUSH_TEST_QUEUE = "push-test";
 /**
+ * "Check what customers see" from Ask Kavo: open one page and look. The
+ * check itself is the stored AskProposal row; `run` says which of its runs
+ * this job is for, so an old job can never overwrite a newer run.
+ */
+export const CUSTOMER_CHECK_QUEUE = "customer-check";
+export interface CustomerCheckJob {
+  checkId: string;
+  run: number;
+}
+/**
  * AI Keyword Agent jobs (site setup, deep analysis, post writing): one queue
  * with the job kind inside it, polled slowly, separate from every monitoring
  * queue so AI work can never delay a scan or an alert.

@@ -40,6 +40,8 @@ import {
   WELCOME_EMAIL_QUEUE,
   WP_PLUGIN_HEALTH_QUEUE,
   AI_CRAWLER_ALERT_QUEUE,
+  CUSTOMER_CHECK_QUEUE,
+  type CustomerCheckJob,
   type PushTestJob,
   type AdminSignupJob,
   type WelcomeEmailJob,
@@ -51,6 +53,7 @@ import {
 } from "@mykavo/shared";
 import { logger } from "./logger";
 import { BACKGROUND_POLL, BOSS_TUNING, ON_DEMAND_POLL, SWEEP_POLL, ensureQueue } from "./queue-tuning";
+import { runCustomerCheckJob } from "./customer-check";
 import { sendTestPush } from "./push";
 import { runScanWebsiteJob } from "./scan-website";
 import { runSchedulerSweep } from "./scheduler";
@@ -374,6 +377,14 @@ async function main() {
       await sendTestPush(job.data.userId);
     },
   );
+
+  // "Check what customers see": someone is waiting in the chat. It shares the
+  // scans' browser pool, so its page counts against the same limit. Never
+  // retried: the person presses "Check again" instead.
+  await ensureQueue(boss, CUSTOMER_CHECK_QUEUE, { retryLimit: 0, expireInSeconds: 3 * 60 });
+  await boss.work<CustomerCheckJob>(CUSTOMER_CHECK_QUEUE, { batchSize: 1, ...ON_DEMAND_POLL }, async ([job]) => {
+    if (job) await runCustomerCheckJob(job.data, pool);
+  });
 
   // Site audits (technical SEO crawl): up to ~10 min of polite fetching per
   // run, so strictly one at a time with a single retry on expiry.

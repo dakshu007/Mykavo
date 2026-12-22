@@ -179,3 +179,10 @@ export {
   type PluginInstallRow,
   type UpdateNoticeState,
 } from "./product-updates";
+export {
+  expireCustomerCheck,
+  finishCustomerCheck,
+  startCustomerCheck,
+  type FinishedRun,
+  type StartedCheck,
+} from "./customer-check";

@@ -1,6 +1,7 @@
 import { prisma } from "@mykavo/database";
 import { getPlan, type PlanId } from "@/config/plans";
 import { loadAiControls } from "@/lib/ai/controls";
+import { AI_SPEND } from "@/lib/ask/limits";
 import { getWorkerLiveness } from "@/lib/usage/worker-health";
 import { dailyCounts, monthlyRevenue, pulseAlerts, type PulseAlert } from "./admin-alerts";
 
@@ -174,7 +175,7 @@ export async function loadAdminPulse(now: Date = new Date()): Promise<AdminPulse
     prisma.healthIncident.count({ where: { resolvedAt: null } }),
     prisma.changeEvent.groupBy({ by: ["severity"], where: { detectedAt: { gte: day } }, _count: { _all: true } }),
     loadAiControls(now),
-    prisma.aiUsage.aggregate({ where: { createdAt: { gte: startOfDay } }, _sum: { costMicroUsd: true } }),
+    prisma.aiUsage.aggregate({ where: { ...AI_SPEND, createdAt: { gte: startOfDay } }, _sum: { costMicroUsd: true } }),
     prisma.aiJob.groupBy({ by: ["status"], where: { createdAt: { gte: day } }, _count: { _all: true } }),
     prisma.aiJob.findMany({
       where: { status: "failed", createdAt: { gte: day } },

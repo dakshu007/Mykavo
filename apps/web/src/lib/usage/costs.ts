@@ -18,6 +18,7 @@ import {
   type CounterReading,
 } from "@mykavo/shared";
 import { aiConfigured, budgetPoolOf, monthlyBudgetMicroUsd, startOfUtcMonth } from "@/lib/ai/client";
+import { AI_SPEND } from "@/lib/ask/limits";
 import { env } from "@/lib/env";
 
 const DAY_MS = 86_400_000;
@@ -43,18 +44,18 @@ export async function collectAiSpend(now: Date): Promise<AiSpend> {
   const [byFeature, allTime, last24h, byWorkspace] = await Promise.all([
     prisma.aiUsage.groupBy({
       by: ["feature", "outcome"],
-      where: { createdAt: { gte: monthStart } },
+      where: { ...AI_SPEND, createdAt: { gte: monthStart } },
       _count: { _all: true },
       _sum: { costMicroUsd: true },
     }),
-    prisma.aiUsage.aggregate({ _sum: { costMicroUsd: true } }),
+    prisma.aiUsage.aggregate({ where: AI_SPEND, _sum: { costMicroUsd: true } }),
     prisma.aiUsage.aggregate({
-      where: { createdAt: { gte: new Date(now.getTime() - DAY_MS) } },
+      where: { ...AI_SPEND, createdAt: { gte: new Date(now.getTime() - DAY_MS) } },
       _sum: { costMicroUsd: true },
     }),
     prisma.aiUsage.groupBy({
       by: ["workspaceId"],
-      where: { createdAt: { gte: monthStart } },
+      where: { ...AI_SPEND, createdAt: { gte: monthStart } },
       _count: { _all: true },
       _sum: { costMicroUsd: true },
       orderBy: { _sum: { costMicroUsd: "desc" } },

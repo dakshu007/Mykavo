@@ -57,6 +57,8 @@ export function planLinkChecks(
 }
 
 export interface LinkProbeOptions {
+  /** Asked before each address is opened, redirects included (robots.txt). */
+  mayOpen?: (url: string) => Promise<boolean>;
   timeoutMs?: number;
   maxRedirects?: number;
   userAgent?: string;
@@ -69,9 +71,11 @@ export interface LinkProbeResult {
    */
   status: number | null;
   errorCode?: string;
+  /** Where the link ends after its redirects, when a server answered. */
+  finalUrl?: string;
 }
 
-const PROBE_DEFAULTS: Required<LinkProbeOptions> = {
+const PROBE_DEFAULTS: Required<Omit<LinkProbeOptions, "mayOpen">> = {
   timeoutMs: 8_000,
   maxRedirects: 5,
   userAgent: "MyKavoBot/0.1 (+https://mykavo.app/bot; broken link check)",
@@ -132,6 +136,7 @@ export async function probeLinkStatus(
   }
 
   for (let hop = 0; hop <= opts.maxRedirects; hop++) {
+    if (opts.mayOpen && !(await opts.mayOpen(current.href))) return { status: null, errorCode: "NOT_ALLOWED" };
     let response: Response;
     try {
       response = await request(current, "HEAD");
@@ -154,7 +159,7 @@ export async function probeLinkStatus(
     if (response.status >= 300 && response.status < 400) {
       const location = response.headers.get("location");
       response.body?.cancel();
-      if (!location) return { status: response.status };
+      if (!location) return { status: response.status, finalUrl: current.href };
       let next: URL;
       try {
         next = new URL(location, current.href);
@@ -177,7 +182,7 @@ export async function probeLinkStatus(
     }
 
     response.body?.cancel();
-    return { status: response.status };
+    return { status: response.status, finalUrl: current.href };
   }
 
   return { status: null, errorCode: "TOO_MANY_REDIRECTS" };

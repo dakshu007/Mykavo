@@ -14,7 +14,7 @@ import {
 import { ANSWER_STYLES } from "@/lib/ask/answer-style";
 import { logger } from "@/lib/logger";
 import { closeOpenToolCalls, discardLastTurn } from "@/lib/ask/turns";
-import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
+import { findOwnConversation, getAskViewer, isPhoneApp, jsonError, ndjsonStream } from "@/lib/ask/server";
 
 /** Ask Kavo a question: a new conversation, or the next question in one. Streams the answer. */
 export const maxDuration = 60;
@@ -109,11 +109,12 @@ export async function POST(request: Request) {
     earlier: restoring ? earlierTranscript(input.history) : null,
   });
   const conversationId = conversation.id;
+  const phone = isPhoneApp(request);
   const model = conversation.model;
   return ndjsonStream(
     request,
     (emit, signal) =>
-      runRounds({ conversationId, workspaceId: viewer.workspaceId, userId: viewer.userId, plan: viewer.planId, model, emit, signal }),
+      runRounds({ conversationId, workspaceId: viewer.workspaceId, userId: viewer.userId, plan: viewer.planId, model, emit, signal, phone }),
     { type: "conversation", id: conversation.id, title: conversation.title },
   );
 }
