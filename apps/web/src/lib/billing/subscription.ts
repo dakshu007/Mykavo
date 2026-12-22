@@ -4,6 +4,7 @@
  * @mykavo/database (the webhook applies them inside a transaction).
  */
 
+import { cache } from "react";
 import { prisma, getWorkspaceEntitlement } from "@mykavo/database";
 import { resolvePlan, type Plan, type PlanId } from "@/config/plans";
 
@@ -26,9 +27,15 @@ export interface WorkspaceSubscription {
   shopifyShop?: string | null;
 }
 
+/**
+ * One lookup per page render, however many parts of the page ask (the layout,
+ * the page, the usage cards). Outside a render, cache() is a plain call.
+ */
+export const getEntitlement = cache((workspaceId: string) => getWorkspaceEntitlement(prisma, workspaceId));
+
 /** Resolve a workspace's effective plan (features + limits). */
 export async function getWorkspacePlan(workspaceId: string): Promise<Plan> {
-  const ent = await getWorkspaceEntitlement(prisma, workspaceId);
+  const ent = await getEntitlement(workspaceId);
   return resolvePlan(
     ent?.planId ?? "free",
     ent?.grandfathered ?? false,
@@ -40,7 +47,7 @@ export async function getWorkspacePlan(workspaceId: string): Promise<Plan> {
 export async function getWorkspaceSubscription(
   workspaceId: string,
 ): Promise<WorkspaceSubscription | null> {
-  const ent = await getWorkspaceEntitlement(prisma, workspaceId);
+  const ent = await getEntitlement(workspaceId);
   return ent ?? null;
 }
 

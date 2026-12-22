@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ChevronRight, Filter } from "lucide-react";
 import { requireSession } from "@/lib/session";

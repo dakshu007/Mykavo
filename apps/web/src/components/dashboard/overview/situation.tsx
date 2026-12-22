@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ArrowRight } from "lucide-react";
 import { Greeting } from "@/components/dashboard/greeting";
 import type { Greeting as GreetingText } from "@/lib/greeting";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { TrendingDown, HelpCircle } from "lucide-react";
 import type { TrafficDrop, DropConfidence } from "@mykavo/shared";
 import { Card, CardHeader } from "@/components/ui/card";

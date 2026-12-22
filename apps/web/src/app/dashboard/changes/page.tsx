@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { SiteFavicon } from "@/components/dashboard/site-favicon";
 import { ArrowRight, Download, GitCompareArrows } from "lucide-react";
 import { prisma, OPEN_STATUSES, type ChangeSeverity } from "@mykavo/database";

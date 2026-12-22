@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Globe, Loader2 } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";

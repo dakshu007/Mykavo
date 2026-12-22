@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { useRouter } from "next/navigation";
 import { Check, Eye, Loader2, X } from "lucide-react";
 import type { ChangeCategory, ChangeSeverity, ChangeStatus } from "@mykavo/database";

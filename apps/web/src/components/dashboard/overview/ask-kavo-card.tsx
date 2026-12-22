@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ArrowRight, Download, Smartphone, Wrench } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { auditFixHref } from "@/lib/ask/audit-prompt";

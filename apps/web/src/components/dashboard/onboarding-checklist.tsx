@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { ArrowRight, Check, X } from "lucide-react";
 import type { OnboardingStep } from "@/lib/onboarding";
 

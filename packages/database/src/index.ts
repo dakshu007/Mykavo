@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { withParallelQueries } from "./pool-url";
 
 /**
  * Prisma client singleton - survives Next.js dev-server hot reloads
@@ -9,6 +10,8 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 export const prisma =
   globalForPrisma.prisma ??
   new PrismaClient({
+    // Undefined keeps DATABASE_URL exactly as configured.
+    datasourceUrl: withParallelQueries(process.env.DATABASE_URL),
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
   });
 
@@ -130,6 +133,7 @@ export {
   markDormantCleared,
   needsRebaseline,
   rebaselinePending,
+  returningWorkspace,
   resumeAutoPaused,
   resumeStatusFor,
   type AutoPauseReason,

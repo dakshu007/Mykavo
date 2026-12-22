@@ -90,7 +90,7 @@ async function livePosts() {
       prisma.$queryRaw<Array<{ slug: string; words: number }>>`
         SELECT slug,
           CASE WHEN content ~ '[^[:space:]]'
-            THEN cardinality(regexp_split_to_array(btrim(regexp_replace(content, '[[:space:]]+', ' ', 'g')), ' '))
+            THEN cardinality(array_remove(string_to_array(translate(content, E'\\n\\r\\t', '   '), ' '), ''))
             ELSE 0 END AS words
         FROM blog_post
         WHERE status = 'PUBLISHED' AND "publishedAt" <= ${now}

@@ -34,7 +34,9 @@ interface DodoDiscount {
 type Verdict = { live: true; expiresAt: Date | null } | { live: false } | { live: "unknown" };
 
 const TTL_MS = 5 * 60_000;
-const cache = new Map<string, { at: number; verdict: Verdict }>();
+/** How long an answer may still be shown while a new one is fetched. */
+const STALE_MS = 30 * 60_000;
+const cache = new Map<string, { at: number; verdict: Verdict; recheckedAt?: number }>();
 
 /** Pure: does this Dodo discount honour `campaign` at `now`? */
 export function judgeDiscount(campaign: Campaign, d: DodoDiscount, now: Date): Verdict {
@@ -56,7 +58,24 @@ export function isInactiveCode(body: string): boolean {
 async function askDodo(campaign: Campaign, now: Date): Promise<Verdict> {
   if (!DODO_API_KEY) return { live: "unknown" };
   const hit = cache.get(campaign.code);
-  if (hit && now.getTime() - hit.at < TTL_MS) return hit.verdict;
+  if (hit) {
+    if (now.getTime() - hit.at < TTL_MS) return hit.verdict;
+    // Old enough to check again, but nobody waits for it: this page uses the
+    // last answer and the next one gets the new. Past the hard limit the last
+    // answer is no longer trusted.
+    if (now.getTime() - hit.at < STALE_MS) {
+      // One re-check a minute at most, however many pages ask.
+      if (now.getTime() - (hit.recheckedAt ?? 0) > 60_000) {
+        hit.recheckedAt = now.getTime();
+        void lookUp(campaign, now);
+      }
+      return hit.verdict;
+    }
+  }
+  return lookUp(campaign, now);
+}
+
+async function lookUp(campaign: Campaign, now: Date): Promise<Verdict> {
 
   let verdict: Verdict;
   try {

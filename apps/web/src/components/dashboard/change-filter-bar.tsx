@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, Globe, X } from "lucide-react";
 import { cn } from "@/lib/utils";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { CheckCircle2, CircleDashed, RefreshCw } from "lucide-react";
 import { CardHeader } from "@/components/ui/card";
 import { checkStatus, type UpdateHistoryData } from "@/lib/wp-update-history";

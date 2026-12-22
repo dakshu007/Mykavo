@@ -58,6 +58,13 @@ const FETCH_MAX_BYTES = 3 * 1024 * 1024;
 
 /** monitoredPageId -> fingerprint at the last check. */
 const fingerprints = new Map<string, PageFingerprint>();
+/**
+ * monitoredPageId -> the last copy fetched and its ETag. Sent back on the next
+ * check, so an unchanged page costs its owner a few bytes instead of a full
+ * download every hour. Kept apart from `fingerprints`, which deliberately
+ * holds on to an older state while a rescan is cooling down.
+ */
+const lastCopy = new Map<string, { url: string; etag: string; fingerprint: PageFingerprint }>();
 /** websiteId -> when it was last checked (ms). */
 const lastChecked = new Map<string, number>();
 
@@ -75,12 +82,20 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
-async function fetchFingerprint(url: string): Promise<PageFingerprint | null> {
+async function fetchFingerprint(pageId: string, url: string): Promise<PageFingerprint | null> {
   try {
-    const res = await safeFetch(url, { timeoutMs: FETCH_TIMEOUT_MS, maxBytes: FETCH_MAX_BYTES });
+    const held = lastCopy.get(pageId);
+    const known = held?.url === url ? held : undefined;
+    const res = await safeFetch(url, { timeoutMs: FETCH_TIMEOUT_MS, maxBytes: FETCH_MAX_BYTES, etag: known?.etag });
+    if (res.status === 304 && known) return known.fingerprint;
     const type = res.headers.get("content-type") ?? "";
     if (type && !/html|xml/i.test(type)) return null;
-    return fingerprintPage(res.body.slice(0, FINGERPRINT_MAX_CHARS), res.status, res.finalUrl);
+    const fingerprint = fingerprintPage(res.body.slice(0, FINGERPRINT_MAX_CHARS), res.status, res.finalUrl);
+    const etag = res.headers.get("etag");
+    // Only a direct 200: behind a redirect the ETag belongs to another address.
+    if (etag && res.status === 200 && res.redirectChain.length === 0) lastCopy.set(pageId, { url, etag, fingerprint });
+    else lastCopy.delete(pageId);
+    return fingerprint;
   } catch {
     // Unreachable right now: the site-health sweep reports downtime, and a
     // missing fingerprint just means this page sits the round out.
@@ -151,7 +166,7 @@ async function sweep(boss: PgBoss, now: Date): Promise<number> {
   const jobs = due.flatMap((w) => w.monitoredPages.map((p) => ({ websiteId: w.id, page: p })));
   const fetched = await mapLimit(jobs, FETCH_CONCURRENCY, async (job) => ({
     ...job,
-    fingerprint: await fetchFingerprint(job.page.url),
+    fingerprint: await fetchFingerprint(job.page.id, job.page.url),
   }));
 
   let triggered = 0;
@@ -235,6 +250,7 @@ async function sweep(boss: PgBoss, now: Date): Promise<number> {
   // Forget pages that are no longer watched (deleted, disabled, paused).
   const watched = new Set(websites.flatMap((w) => w.monitoredPages.map((p) => p.id)));
   for (const pageId of fingerprints.keys()) if (!watched.has(pageId)) fingerprints.delete(pageId);
+  for (const pageId of lastCopy.keys()) if (!watched.has(pageId)) lastCopy.delete(pageId);
   const watchedSites = new Set(websites.map((w) => w.id));
   for (const websiteId of lastChecked.keys()) if (!watchedSites.has(websiteId)) lastChecked.delete(websiteId);
 

@@ -196,6 +196,27 @@ export async function rebaselinePending(db: Db, workspaceId: string): Promise<st
   }
 }
 
+/**
+ * Everything the dashboard does for someone coming back after a long break:
+ * resume the websites paused for inactivity, and name those waiting for a new
+ * baseline. For nearly every visit there is nothing to do, so one lookup
+ * decides that before any of the work.
+ */
+export async function returningWorkspace(db: Db, workspaceId: string): Promise<{ rebaselining: string[] }> {
+  let reasons: string[];
+  try {
+    const rows = await db.websiteAutoPause.findMany({ where: { workspaceId }, select: { reason: true } });
+    reasons = rows.map((r) => r.reason);
+  } catch (err) {
+    if (isMissingTableError(err)) return { rebaselining: [] };
+    throw err;
+  }
+  const dormant = reasons.includes("DORMANT") || reasons.includes(DORMANT_CLEARED);
+  if (dormant) await resumeAutoPaused(db, workspaceId, ["DORMANT"]).catch(() => []);
+  if (!dormant && !reasons.includes(REBASELINE)) return { rebaselining: [] };
+  return { rebaselining: await rebaselinePending(db, workspaceId) };
+}
+
 /** Why each of these websites was auto-paused (absent: not auto-paused). */
 export async function autoPauseReasons(db: Db, websiteIds: string[]): Promise<Map<string, AutoPauseReason>> {
   if (websiteIds.length === 0) return new Map();

@@ -1,7 +1,7 @@
 /**
  * Site-health sweep (uptime + SSL expiry). Runs on a pg-boss cron every
- * HEALTH_CRON (default 5 minutes): one SSRF-guarded GET per ACTIVE website - no
- * Playwright - recording the result and driving the incident state machine
+ * HEALTH_CRON (default 5 minutes): one SSRF-guarded request per watched address
+ * (health-probe.ts in @mykavo/shared) - no Playwright - recording the result and driving the incident state machine
  * in @mykavo/shared. Alerts go through email and the workspace's chat
  * channels. Framed as site health inside change monitoring, not a
  * standalone uptime product (spec §1).
@@ -19,17 +19,18 @@ import {
   markHealthIncidentNotified,
 } from "@mykavo/database";
 import {
-  isHttpUp,
   decideDownIncident,
   decideSslIncident,
   daysUntil,
   shouldRenotify,
   sslReminderDue,
   formatDowntime,
-  safeFetch,
   resolveSafeHost,
+  oncePerAddress,
+  probeUptime,
+  UPTIME_TIMEOUT_MS,
+  type UptimeProbe,
   pinnedLookup,
-  UnsafeUrlError,
   type SafeAddress,
 } from "@mykavo/shared";
 import {
@@ -41,10 +42,7 @@ import {
 import { resolveEmailConfig, fanOutToChannels } from "./notify";
 import { logger } from "./logger";
 
-const PROBE_TIMEOUT_MS = 10_000;
 const SWEEP_CONCURRENCY = 5;
-const USER_AGENT =
-  "Mozilla/5.0 (compatible; MyKavoBot/0.1; +https://mykavo.app/bot) site health check";
 
 const dashboardBase = process.env.APP_URL ?? "http://localhost:3000";
 
@@ -54,47 +52,6 @@ interface HealthWebsite {
   url: string;
   workspaceId: string;
   muteAlertsUntil: Date | null;
-}
-
-interface ProbeResult {
-  up: boolean;
-  httpStatus: number | null;
-  responseTimeMs: number | null;
-  errorCode: string | null;
-}
-
-/**
- * One availability probe: GET the homepage through safeFetch, so every
- * redirect hop is revalidated and the socket is pinned to the vetted IP
- * (spec §11). The body is never downloaded - the status is the answer.
- */
-async function probe(url: string): Promise<ProbeResult> {
-  try {
-    const res = await safeFetch(url, {
-      timeoutMs: PROBE_TIMEOUT_MS,
-      userAgent: USER_AGENT,
-      readBody: () => false,
-    });
-    return {
-      up: isHttpUp(res.status),
-      httpStatus: res.status,
-      responseTimeMs: res.responseTimeMs,
-      errorCode: isHttpUp(res.status) ? null : `HTTP_${res.status}`,
-    };
-  } catch (err) {
-    const code = err instanceof UnsafeUrlError ? err.code : null;
-    return {
-      up: false,
-      httpStatus: null,
-      responseTimeMs: null,
-      errorCode:
-        code === "TIMEOUT"
-          ? "TIMEOUT"
-          : code === "BLOCKED_IP" || code === "BLOCKED_HOST" || code === "SCHEME_NOT_ALLOWED" || code === "CREDENTIALS_IN_URL"
-            ? "BLOCKED_ADDRESS"
-            : "NETWORK_ERROR",
-    };
-  }
 }
 
 /**
@@ -127,7 +84,7 @@ async function probeSslValidTo(url: string): Promise<Date | null> {
       port,
       servername: isIP(host) ? undefined : host,
       lookup: pinnedLookup(addresses),
-      timeout: PROBE_TIMEOUT_MS,
+      timeout: UPTIME_TIMEOUT_MS,
     });
     const done = (value: Date | null) => {
       socket.destroy();
@@ -143,7 +100,7 @@ async function probeSslValidTo(url: string): Promise<Date | null> {
   });
 }
 
-function describeFailure(result: ProbeResult): string {
+function describeFailure(result: UptimeProbe): string {
   if (result.errorCode === "TIMEOUT") return "request timed out";
   if (result.errorCode === "NETWORK_ERROR") return "connection failed";
   if (result.errorCode === "BLOCKED_ADDRESS") return "the site now points to an address MyKavo does not connect to";
@@ -197,8 +154,14 @@ async function alertHealth(
   });
 }
 
+/** This sweep's questions to the outside world, each address asked once. */
+interface Asks {
+  status: (url: string) => Promise<UptimeProbe>;
+  certificate: (url: string) => Promise<Date | null>;
+}
+
 /** Check one website: probe, record, run incident machines, alert. */
-async function checkWebsite(website: HealthWebsite): Promise<void> {
+async function checkWebsite(website: HealthWebsite, ask: Asks): Promise<void> {
   const host = (() => {
     try {
       return new URL(website.url).hostname;
@@ -211,8 +174,8 @@ async function checkWebsite(website: HealthWebsite): Promise<void> {
 
   const previous = await getLatestHealthCheck(prisma, website.id);
   const [result, sslValidTo] = await Promise.all([
-    probe(website.url),
-    probeSslValidTo(website.url),
+    ask.status(website.url),
+    ask.certificate(website.url),
   ]);
   await recordHealthCheck(prisma, {
     websiteId: website.id,
@@ -325,13 +288,14 @@ export async function runHealthSweep(): Promise<void> {
   });
   if (websites.length === 0) return;
 
+  const ask: Asks = { status: oncePerAddress((url) => probeUptime(url)), certificate: oncePerAddress(probeSslValidTo) };
   let cursor = 0;
   let failures = 0;
   const workers = Array.from({ length: Math.min(SWEEP_CONCURRENCY, websites.length) }, async () => {
     while (cursor < websites.length) {
       const website = websites[cursor++];
       try {
-        await checkWebsite(website);
+        await checkWebsite(website, ask);
       } catch (err) {
         failures++;
         logger.error("health check failed", { websiteId: website.id }, err as Error);
