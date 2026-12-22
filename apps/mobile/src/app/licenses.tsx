@@ -65,6 +65,7 @@ export default function LicensesScreen() {
           ))}
         </View>
         <Pressable
+          accessibilityRole="link"
           onPress={() => void Linking.openURL(NOTICES_URL)}
           hitSlop={8}
           style={{ marginTop: 14 }}

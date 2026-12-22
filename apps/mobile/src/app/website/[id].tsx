@@ -437,6 +437,7 @@ export default function WebsiteDetailScreen() {
       {/* Primary action */}
       {scanInProgress ? (
         <Pressable
+          accessibilityRole="button"
           onPress={() => router.push(`/scan/${scanInProgress.scanId}`)}
           style={({ pressed }) => ({
             height: 44,

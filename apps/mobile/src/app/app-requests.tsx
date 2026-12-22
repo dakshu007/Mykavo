@@ -126,6 +126,7 @@ function RequestRow({
       ) : (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Pressable
+            accessibilityRole="button"
             onPress={() => onDecide("approve")}
             style={({ pressed }) => ({
               flex: 1,
@@ -155,6 +156,7 @@ function RequestRow({
 
           {row.status !== "DECLINED" ? (
             <Pressable
+              accessibilityRole="button"
               onPress={() => onDecide("decline")}
               style={({ pressed }) => ({
                 flexDirection: "row",

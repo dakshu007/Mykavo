@@ -337,6 +337,7 @@ export default function SearchConsoleScreen() {
           message="Connect a website to Google Search Console on the web dashboard, and its clicks, impressions and top queries appear here."
           action={
             <Pressable
+              accessibilityRole="link"
               onPress={() => void Linking.openURL("https://mykavo.app/dashboard/search-console")}
               style={({ pressed }) => ({
                 flexDirection: "row",
