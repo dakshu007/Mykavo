@@ -2,7 +2,8 @@ import { createHash, createHmac } from "node:crypto";
 
 /**
  * AWS Signature Version 4 for the few read-only calls Ask Kavo makes, so the
- * whole AWS SDK is not needed. GET requests without a body only.
+ * whole AWS SDK is not needed. GET requests, and the JSON services
+ * (CodeDeploy) that read with POST.
  * https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_sigv-create-signed-request.html
  */
 
@@ -19,11 +20,22 @@ export interface AwsKeys {
   secretAccessKey: string;
 }
 
-/** The headers that authorize one GET. `extra` headers are signed too. */
-export function signAwsGet(
-  rawUrl: string,
-  opts: { keys: AwsKeys; region: string; service: string; now?: Date; extra?: Record<string, string> },
-): Record<string, string> {
+interface SignOptions {
+  keys: AwsKeys;
+  region: string;
+  service: string;
+  now?: Date;
+  /** Signed too. */
+  extra?: Record<string, string>;
+}
+
+/** The headers that authorize one GET. */
+export const signAwsGet = (rawUrl: string, opts: SignOptions) => signAws("GET", rawUrl, "", opts);
+
+/** The headers that authorize one POST with this exact body. */
+export const signAwsPost = (rawUrl: string, body: string, opts: SignOptions) => signAws("POST", rawUrl, body, opts);
+
+function signAws(method: "GET" | "POST", rawUrl: string, body: string, opts: SignOptions): Record<string, string> {
   const url = new URL(rawUrl);
   const amzDate = (opts.now ?? new Date()).toISOString().replace(/[-:]|\.\d{3}/g, "");
   const day = amzDate.slice(0, 8);
@@ -38,7 +50,7 @@ export function signAwsGet(
     .sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0))
     .map(([k, v]) => `${k}=${v}`)
     .join("&");
-  const canonical = ["GET", path, query, ...names.map((n) => `${n}:${signed[n]}`), "", signedHeaders, sha256("")].join("\n");
+  const canonical = [method, path, query, ...names.map((n) => `${n}:${signed[n]}`), "", signedHeaders, sha256(body)].join("\n");
   const scope = `${day}/${opts.region}/${opts.service}/aws4_request`;
   const toSign = ["AWS4-HMAC-SHA256", amzDate, scope, sha256(canonical)].join("\n");
   const key = hmac(hmac(hmac(hmac(`AWS4${opts.keys.secretAccessKey}`, day), opts.region), opts.service), "aws4_request");

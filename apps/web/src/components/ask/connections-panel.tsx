@@ -19,7 +19,7 @@ import { abilityOf, connectedSummary, filterConnections } from "@/lib/ask/ui-con
  * (data-lenis-prevent keeps the site's smooth scrolling out of it).
  */
 
-type FieldName = "site" | "user" | "token";
+type FieldName = "site" | "user" | "team" | "token";
 
 interface ConnectField {
   name: FieldName;

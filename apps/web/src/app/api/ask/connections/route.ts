@@ -40,6 +40,8 @@ const connectSchema = z.object({
   token: z.string().trim().min(10).max(6_000),
   site: z.string().trim().max(300).optional(),
   user: z.string().trim().max(200).optional(),
+  // Services with four parts to a key (OVHcloud, Akamai).
+  team: z.string().trim().max(300).optional(),
 });
 
 export async function POST(request: Request) {
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
   // Every field the service's form marks required must be filled in.
   const missing = CONNECT_FIELDS[provider].find((f) => f.required && f.name !== "token" && !input[f.name]);
   if (missing) return jsonError(`Enter the ${missing.label.toLowerCase()}.`, 400, "invalid");
-  const usesField = (name: "site" | "user") => CONNECT_FIELDS[provider].some((f) => f.name === name);
+  const usesField = (name: "site" | "user" | "team") => CONNECT_FIELDS[provider].some((f) => f.name === name);
 
   try {
     const connection = await connect({
@@ -71,6 +73,7 @@ export async function POST(request: Request) {
         token: input.token,
         ...(usesField("site") && input.site ? { site: input.site } : {}),
         ...(usesField("user") && input.user ? { user: input.user } : {}),
+        ...(usesField("team") && input.team ? { team: input.team } : {}),
       },
     });
     return NextResponse.json({ connection });

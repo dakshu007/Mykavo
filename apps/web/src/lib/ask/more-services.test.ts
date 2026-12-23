@@ -82,7 +82,7 @@ describe("every new service", () => {
       expect(TOKEN_HELP[p].steps.join(" ")).not.toMatch(/[\u2013\u2014]/);
       expect(CONNECT_FIELDS[p].filter((f) => f.secret).map((f) => f.name)).toEqual(["token"]);
       expect(SERVICE_READS[p].length).toBeGreaterThan(0);
-      expect(BRANDS[p] ?? ["aws", "heroku", "azuredevops", "kinsta", "prismic", "azure", "ns1", "dnsmadeeasy"].includes(p)).toBeTruthy();
+      expect(BRANDS[p] ?? ["aws", "heroku", "azuredevops", "kinsta", "prismic", "azure", "ns1", "dnsmadeeasy", "builder", "magento", "duda", "harness"].includes(p)).toBeTruthy();
       expect(toolActivityLabel("connected_service", { service: p })).toMatch(/^Reading /);
     }
   });

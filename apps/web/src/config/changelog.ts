@@ -54,6 +54,11 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "new",
+        text: "Nine more to connect: Strapi, Drupal, Contentstack, Builder.io, Magento, Duda, OVHcloud, Akamai and Harness. Your AWS connection now covers CodeDeploy too.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
         text: "Ask Kavo why a GitHub Actions run or a GitLab pipeline failed. It names the step and shows the error.",
         href: "/ask-kavo",
       },

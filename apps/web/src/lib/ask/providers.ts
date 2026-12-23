@@ -16,9 +16,12 @@ import { SiteTransportError, assertHttpsUrl, pinnedSiteFetch } from "@/lib/ask/s
  *   Jenkins, TeamCity, Octopus Deploy, Argo CD.
  *   Read-only, in dns-services.ts: Hostinger, GoDaddy, NS1, KeyCDN, Gcore,
  *   DNS Made Easy.
+ *   Read-only, in site-services.ts: Strapi, Drupal, Contentstack, Builder.io,
+ *   Magento, Duda. In network-services.ts: OVHcloud, Akamai, Harness.
  * Fixed API hosts for every service except the ones that live on the
  * customer's own host (WordPress, WooCommerce, Ghost, Shopify, Jenkins,
- * TeamCity, Octopus Deploy, Argo CD), so those calls go through the SSRF-pinned transport (site-transport.ts). Every call
+ * TeamCity, Octopus Deploy, Argo CD, Strapi, Drupal, Magento), so those calls
+ * go through the SSRF-pinned transport (site-transport.ts). Every call
  * has a timeout, and errors never include a token, password or secret.
  */
 
@@ -60,6 +63,15 @@ export const MORE_PROVIDERS = [
   "keycdn",
   "gcore",
   "dnsmadeeasy",
+  "strapi",
+  "drupal",
+  "contentstack",
+  "builder",
+  "magento",
+  "duda",
+  "ovh",
+  "akamai",
+  "harness",
 ] as const;
 export type MoreProvider = (typeof MORE_PROVIDERS)[number];
 
@@ -227,6 +239,15 @@ const LABELS: Record<Provider, string> = {
   keycdn: "KeyCDN",
   gcore: "Gcore",
   dnsmadeeasy: "DNS Made Easy",
+  strapi: "Strapi",
+  drupal: "Drupal",
+  contentstack: "Contentstack",
+  builder: "Builder.io",
+  magento: "Magento",
+  duda: "Duda",
+  ovh: "OVHcloud",
+  akamai: "Akamai",
+  harness: "Harness",
 };
 
 export function label(provider: Provider): string {
@@ -810,7 +831,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
 };
 
 export interface ConnectField {
-  name: "site" | "user" | "token";
+  name: "site" | "user" | "team" | "token";
   label: string;
   placeholder: string;
   secret: boolean;
@@ -849,8 +870,8 @@ export const CONNECT_FIELDS: Record<Provider, ConnectField[]> = {
 
 /** How the connect screen groups services. */
 export const PROVIDER_GROUPS: { title: string; providers: Provider[] }[] = [
-  { title: "Hosting", providers: ["netlify", "vercel", "render", "aws", "digitalocean", "railway", "fly", "heroku", "kinsta", "wpengine", "linode", "vultr", "hetzner", "googlecloud", "azure", "hostinger"] },
-  { title: "DNS and CDN", providers: ["cloudflare", "bunny", "fastly", "godaddy", "ns1", "dnsmadeeasy", "keycdn", "gcore"] },
-  { title: "Code and builds", providers: ["github", "gitlab", "circleci", "azuredevops", "jenkins", "teamcity", "octopus", "argocd"] },
-  { title: "Site builders and stores", providers: ["wordpress", "shopify", "webflow", "woocommerce", "wix", "squarespace", "ghost", "hubspot", "bigcommerce", "contentful", "sanity", "storyblok", "prismic"] },
+  { title: "Hosting", providers: ["netlify", "vercel", "render", "aws", "digitalocean", "railway", "fly", "heroku", "kinsta", "wpengine", "linode", "vultr", "hetzner", "googlecloud", "azure", "hostinger", "ovh"] },
+  { title: "DNS and CDN", providers: ["cloudflare", "bunny", "fastly", "godaddy", "ns1", "dnsmadeeasy", "keycdn", "gcore", "akamai"] },
+  { title: "Code and builds", providers: ["github", "gitlab", "circleci", "azuredevops", "jenkins", "teamcity", "octopus", "argocd", "harness"] },
+  { title: "Site builders and stores", providers: ["wordpress", "shopify", "webflow", "woocommerce", "wix", "squarespace", "ghost", "hubspot", "bigcommerce", "contentful", "sanity", "storyblok", "prismic", "contentstack", "builder", "strapi", "drupal", "magento", "duda"] },
 ];
