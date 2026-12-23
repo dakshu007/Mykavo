@@ -8,7 +8,7 @@ import { LandingFooter } from "@/components/landing/footer";
 import { eyebrow, fontDisplay, fontSans } from "@/components/landing/style";
 import { LiteYouTube } from "@/components/video/lite-youtube";
 import { site } from "@/config/site";
-import { CHANNEL_URL, getChannelVideos, getTutorialVideos, watchPath, type TutorialVideo } from "@/lib/youtube";
+import { CHANNEL_URL, getTutorialVideos, readChannel, watchPath, type TutorialVideo } from "@/lib/youtube";
 import {
   ORGANIZATION_ID,
   WEBSITE_ID,
@@ -28,15 +28,20 @@ const DESCRIPTION =
 /**
  * Until the channel has a public video this page is an empty shell, and an
  * indexed page with no content is exactly the thin page Google's spam
- * updates demote - so it asks not to be indexed until the first upload.
+ * updates demote - so it asks not to be indexed until the first upload. That
+ * needs a real answer from YouTube: when it does not answer, the page stays
+ * indexable, and outside the build it fails so the last good copy is kept.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const videos = await getChannelVideos();
+  const { videos, complete } = await readChannel();
+  if (videos.length === 0 && !complete && process.env.NEXT_PHASE !== "phase-production-build") {
+    throw new Error("YouTube did not answer; keeping the last good copy of the video page");
+  }
   return withSocial({
     title: "MyKavo Video Tutorials - Website Monitoring Walkthroughs",
     description: DESCRIPTION,
     alternates: { canonical: PATH },
-    ...(videos.length === 0 ? { robots: { index: false, follow: true } } : {}),
+    ...(complete && videos.length === 0 ? { robots: { index: false, follow: true } } : {}),
   });
 }
 
