@@ -1,7 +1,8 @@
 import { ProviderError, label, normalizeWordPressSite, type Credential, type FetchLike, type Provider, type VerifiedCredential } from "@/lib/ask/providers";
 import { clipText, hostOf } from "@/lib/ask/tool-kit";
+import { stripTags } from "@/lib/tools/html";
 
-/** What the read-only services (more-services.ts, extra-services.ts, cloud-services.ts, dns-services.ts) share. */
+/** What the read-only services (more-services.ts, extra-services.ts, cloud-services.ts, dns-services.ts, site-services.ts, network-services.ts) share. */
 
 /** What a service can be asked for: the connected_service tool's `what`. */
 export type What = "builds" | "cdn" | "content" | "deploys" | "dns" | "domains" | "pages" | "posts" | "products" | "servers" | "site";
@@ -126,8 +127,19 @@ const NOT_CONTENT = /^(_.*|sys|id|uuid|nodeType|marks|markDefs|spans|direction|d
 const MAX_FIELDS = 60;
 const MAX_FIELD_CHARS = 4_000;
 
-/** The words, numbers and switches in a CMS entry, as "price: 29", however deep the CMS nests them. */
-export function contentFields(entry: unknown): { fields: Record<string, string | number | boolean>; cut?: true } {
+/** What every CMS answers for a name: the first three matches with their content, and the names of the rest. */
+export function found<T>(rows: T[], total: number, view: (r: T) => Record<string, unknown>, content: (r: T) => unknown, textChars?: number): Record<string, unknown> {
+  return { matches: total, entries: rows.slice(0, 3).map((r) => ({ ...view(r), ...contentFields(content(r), textChars) })), ...(rows.length > 3 ? { others: rows.slice(3, 20).map(view) } : {}), ...(rows.length === 0 ? { note: "Nothing published matches. Drafts are not included." } : {}) };
+}
+
+/** Text typed in an editor arrives as HTML. Only its words are kept. */
+const words = (s: string) => (/<\/?[a-z][^>]*>/i.test(s) ? stripTags(s) : s);
+
+/**
+ * The words, numbers and switches in a CMS entry, as "price: 29", however deep the CMS nests them.
+ * `textChars`: how much of one text is kept. A CMS with the whole page in one field needs more.
+ */
+export function contentFields(entry: unknown, textChars = 300): { fields: Record<string, string | number | boolean>; cut?: true } {
   const fields: Record<string, string | number | boolean> = {};
   let count = 0;
   let size = 0;
@@ -143,7 +155,7 @@ export function contentFields(entry: unknown): { fields: Record<string, string |
       return;
     }
     if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return;
-    const shown = typeof value === "string" ? (clipText(value, 300) ?? "") : value;
+    const shown = typeof value === "string" ? (clipText(words(value), textChars) ?? "") : value;
     if (count >= MAX_FIELDS || size + path.length + String(shown).length > MAX_FIELD_CHARS) {
       cut = true;
       return;

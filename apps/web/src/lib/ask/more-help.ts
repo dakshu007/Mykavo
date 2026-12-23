@@ -9,7 +9,7 @@ import type { ConnectField, MoreProvider } from "@/lib/ask/providers";
 
 const key = (label: string, placeholder = "Paste the key"): ConnectField => ({ name: "token", label, placeholder, secret: true, required: true });
 
-const text = (name: "site" | "user", label: string, placeholder: string, required = true): ConnectField => ({
+const text = (name: "site" | "user" | "team", label: string, placeholder: string, required = true): ConnectField => ({
   name,
   label,
   placeholder,
@@ -25,8 +25,9 @@ export const MORE_HELP: Record<MoreProvider, { url: string; linkLabel?: string; 
       "Create a user named MyKavo without console access. Don't use your root account or an admin's key.",
       "Attach these read-only policies: CloudFrontReadOnlyAccess and AmazonRoute53ReadOnlyAccess.",
       "For Amplify, add an inline policy that allows amplify:ListApps, amplify:ListBranches, amplify:ListJobs and amplify:GetJob.",
+      "For CodeDeploy, attach AWSCodeDeployReadOnlyAccess.",
       "Open the user's Security credentials > Create access key > Third-party service, then copy both parts.",
-      "Region: the one your Amplify apps run in, such as us-east-1. CloudFront and Route 53 work from any region.",
+      "Region: the one your Amplify or CodeDeploy apps run in, such as us-east-1. CloudFront and Route 53 work from any region.",
     ],
   },
   digitalocean: {
@@ -347,6 +348,98 @@ export const MORE_HELP: Record<MoreProvider, { url: string; linkLabel?: string; 
       "These keys are not limited to reading. Kavo only ever reads with them, and you can replace them at any time.",
     ],
   },
+  strapi: {
+    url: "https://docs.strapi.io/cms/features/api-tokens",
+    linkLabel: "About Strapi API tokens",
+    steps: [
+      "In Strapi's admin, open Settings > API Tokens > Create new API Token, and name it MyKavo.",
+      "Token type: Read-only. It can read what is published and nothing else. Save, then copy the token.",
+      "Content types: the ones with your pages and posts, by API ID (plural), such as pages, articles. You see it in the Content-Type Builder. Leave out anything about people.",
+      "Strapi address: the one you open in your browser. It must be on the internet, on https, without a port number.",
+    ],
+  },
+  drupal: {
+    url: "https://www.drupal.org/docs/core-modules-and-themes/core-modules/jsonapi-module",
+    linkLabel: "About Drupal's JSON:API",
+    steps: [
+      "In Drupal, open Extend and switch on JSON:API and HTTP Basic Authentication. Both come with Drupal.",
+      "Under Configuration > Web services > JSON:API, keep Accept only JSON:API read operations.",
+      "Under People > Add user, create a user named kavo with a long password and no extra role. It then sees only what your visitors see.",
+      "Site address: the one you open in your browser. It must be on https, without a port number.",
+    ],
+  },
+  contentstack: {
+    url: "https://app.contentstack.com/",
+    linkLabel: "Open Contentstack",
+    steps: [
+      "Open your stack, then Settings > Tokens > Delivery Tokens > New token, and name it MyKavo.",
+      "Choose the environment of your live site. A delivery token can only read what is published there.",
+      "Copy the stack's API key and the delivery token.",
+      "Region: leave it empty for North America on AWS. Otherwise eu, au, azure-na, azure-eu, gcp-na or gcp-eu.",
+    ],
+  },
+  builder: {
+    url: "https://builder.io/account/space",
+    linkLabel: "Open Builder.io settings",
+    steps: [
+      "Under Space Settings, copy the Public API Key. It only reads what is published.",
+      "Do not use a Private Key: it can change your content, and Kavo refuses it.",
+      "Models: leave it empty for page, or list the ones you use, such as page, blog-article.",
+    ],
+  },
+  magento: {
+    url: "https://experienceleague.adobe.com/en/docs/commerce-admin/systems/integrations",
+    linkLabel: "About Magento integrations",
+    steps: [
+      "In Magento's admin, open Stores > Configuration > Services > OAuth > Consumer Settings, and set Allow OAuth Access Tokens to be used as standalone Bearer tokens to Yes.",
+      "Open System > Integrations > Add New Integration and name it MyKavo.",
+      "Under API, choose Custom and tick only: Catalog > Inventory > Products, Content > Elements > Pages (not Save or Delete), and Stores > Settings > All Stores. For stock, also tick Stores > Settings > Configuration > Inventory Section, if your version has it.",
+      "Save, press Activate, and copy the Access Token.",
+      "Magento has no read-only choice for products. Kavo only ever reads with it, and you can delete it at any time.",
+    ],
+  },
+  duda: {
+    url: "https://developer.duda.co/docs/authentication",
+    linkLabel: "About Duda API access",
+    steps: [
+      "API access is part of Duda's Custom plan. Open Business tools > API access.",
+      "Copy the API username and password.",
+      "They are not limited to reading. Kavo only ever reads with them, and you can replace them at any time.",
+      "Region: leave it empty, or enter eu if your account is in Duda's EU region.",
+    ],
+  },
+  ovh: {
+    url: "https://auth.eu.ovhcloud.com/api/createToken?GET=/domain&GET=/domain/*&GET=/hosting/web&GET=/hosting/web/*&GET=/vps&GET=/vps/*",
+    linkLabel: "Create OVHcloud keys",
+    steps: [
+      "Name it MyKavo and choose how long it works.",
+      "Rights: only GET, on /domain, /domain/*, /hosting/web, /hosting/web/*, /vps and /vps/*. If the page did not fill them in, add them. No POST, PUT or DELETE.",
+      "Leave the IP restriction empty: Kavo has no fixed address.",
+      "Create keys, then copy all three.",
+      "Region: leave it empty for Europe. For Canada enter ca and for the US enter us, and make the keys at auth.ca.ovhcloud.com or auth.us.ovhcloud.com.",
+    ],
+  },
+  akamai: {
+    url: "https://control.akamai.com/apps/identity-management/",
+    linkLabel: "Open Akamai Identity and Access",
+    steps: [
+      "Users and API Clients > Create API client > Advanced, and name it MyKavo. Don't use Quick: it gets all of your own rights.",
+      "Select APIs: only Property Manager and Edge DNS, each set to Read-only.",
+      "Create the client, then Create credential and download the file.",
+      "Copy the four parts from it: host, client_token, client_secret and access_token.",
+    ],
+  },
+  harness: {
+    url: "https://app.harness.io/",
+    linkLabel: "Open Harness",
+    steps: [
+      "Open Account Settings > Access Control > Service Accounts, and create one named MyKavo.",
+      "Give it only the Account Viewer role, or Project Viewer on the projects Kavo may read.",
+      "Open it, then API Key > Token > Generate Token. Set an expiry and copy it: Harness shows it once.",
+      "Account ID: only needed if Kavo asks. It is the code after /account/ in the address bar.",
+      "Address: leave it empty for app.harness.io. Otherwise enter the one you sign in to.",
+    ],
+  },
 };
 
 export const MORE_FIELDS: Record<MoreProvider, ConnectField[]> = {
@@ -398,4 +491,13 @@ export const MORE_FIELDS: Record<MoreProvider, ConnectField[]> = {
   gcore: [key("API token", "Paste the token")],
   dnsmadeeasy: [text("user", "API key", "00000000-0000-0000-0000-000000000000"), key("Secret key", "Paste the secret key")],
   argocd: [text("site", "Argo CD address", "https://argocd.example.com"), key("Account token", "Paste the token")],
+  strapi: [text("site", "Strapi address", "https://cms.example.com"), text("user", "Content types", "pages, articles"), key("Read-only API token", "Paste the token")],
+  drupal: [text("site", "Site address", "https://www.example.com"), text("user", "Username", "kavo"), key("Password", "Paste the password")],
+  contentstack: [text("user", "Stack API key", "blt..."), key("Delivery token", "cs..."), text("team", "Environment", "production"), text("site", "Region", "us", false)],
+  builder: [key("Public API Key", "32 letters and numbers"), text("user", "Models", "page", false)],
+  magento: [text("site", "Store address", "https://shop.example.com"), key("Access Token", "Paste the token")],
+  duda: [text("user", "API username", "Paste the username"), key("API password", "Paste the password"), text("site", "Region", "us", false)],
+  ovh: [text("user", "Application key", "Paste the key"), key("Application secret", "Paste the secret"), text("team", "Consumer key", "Paste the key"), text("site", "Region", "eu", false)],
+  akamai: [text("site", "Host", "akab-xxxx.luna.akamaiapis.net"), text("user", "Client token", "akab-..."), key("Client secret", "Paste the secret"), text("team", "Access token", "akab-...")],
+  harness: [key("Service account token", "sat...."), text("user", "Account ID", "Only if Kavo asks", false), text("site", "Address", "app.harness.io", false)],
 };

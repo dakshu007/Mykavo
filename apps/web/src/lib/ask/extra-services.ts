@@ -1,5 +1,5 @@
 import { ProviderError, serviceJson, type Credential, type FetchLike, type MoreProvider } from "@/lib/ask/providers";
-import { basic, bearer, contentFields, countLabel, enc, firstAllowed, isSame, listed, missing, named, readDns, refused, type Read, type Reader, type Verify, type What } from "@/lib/ask/service-kit";
+import { basic, bearer, countLabel, enc, firstAllowed, found, isSame, listed, missing, named, readDns, refused, type Read, type Reader, type Verify, type What } from "@/lib/ask/service-kit";
 import { clipText } from "@/lib/ask/tool-kit";
 
 /**
@@ -390,11 +390,6 @@ const readContentful: Reader = async (cred, { name, fetchImpl }) => {
   if (!name) return { contentTypes: types.flatMap((t) => t.name ?? []).slice(0, 60), published: total, ...listed("recent", items.map(row)) };
   return found(items, total, row, (e) => e.fields);
 };
-
-/** What every CMS answers for a name: the first three matches with their content, and the names of the rest. */
-function found<T>(rows: T[], total: number, view: (r: T) => Record<string, unknown>, content: (r: T) => unknown): Record<string, unknown> {
-  return { matches: total, entries: rows.slice(0, 3).map((r) => ({ ...view(r), ...contentFields(content(r)) })), ...(rows.length > 3 ? { others: rows.slice(3, 20).map(view) } : {}), ...(rows.length === 0 ? { note: "Nothing published matches. Drafts are not included." } : {}) };
-}
 
 /** Tries each regional address of a service, and keeps the one that knows the key. */
 async function firstRegion<T>(regions: (string | undefined)[], cred: Credential, read: () => Promise<T>): Promise<T> {

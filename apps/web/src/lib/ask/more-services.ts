@@ -17,7 +17,9 @@ import {
 import { CLOUD_READERS, CLOUD_READS, CLOUD_VERIFY, googleKey, isCloudProvider } from "@/lib/ask/cloud-services";
 import { DNS_READERS, DNS_READS, DNS_VERIFY, isDnsProvider } from "@/lib/ask/dns-services";
 import { EXTRA_READERS, EXTRA_READS, EXTRA_VERIFY } from "@/lib/ask/extra-services";
-import { cloudflareApps, githubPages } from "@/lib/ask/linked-services";
+import { cloudflareApps, codeDeploy, githubPages } from "@/lib/ask/linked-services";
+import { NETWORK_READERS, NETWORK_READS, NETWORK_VERIFY, isNetworkProvider } from "@/lib/ask/network-services";
+import { SITE_READERS, SITE_READS, SITE_VERIFY, isSiteProvider } from "@/lib/ask/site-services";
 import { bearer, countLabel, enc, firstAllowed, isSame, listed, logTail, missing, refused, zoneFor, type Read, type What } from "@/lib/ask/service-kit";
 import { clipText, credentialOf, fail, hostOf, notConnected, ok, type ProviderToolResult, type ToolCtx } from "@/lib/ask/tool-kit";
 
@@ -29,8 +31,9 @@ import { clipText, credentialOf, fail, hostOf, notConnected, ok, type ProviderTo
  *   Sites and stores: WooCommerce, Wix, Squarespace, Ghost, HubSpot.
  *   Builds: GitHub Actions and GitLab CI/CD, with the connected GitHub and
  *           GitLab tokens.
- * More services: extra-services.ts, cloud-services.ts, dns-services.ts, and
- * linked-services.ts for the ones read through a connection already there.
+ * More services: extra-services.ts, cloud-services.ts, dns-services.ts,
+ * site-services.ts, network-services.ts, and linked-services.ts for
+ * the ones read through a connection already there.
  *
  * Nothing here writes. Answers are built field by field, never passed
  * through whole: some of these APIs return keys, environment variables or
@@ -57,10 +60,13 @@ export const SERVICE_READS = {
   ...EXTRA_READS,
   ...CLOUD_READS,
   ...DNS_READS,
+  ...SITE_READS,
+  ...NETWORK_READS,
   cloudflare_pages: ["deploys"],
   cloudflare_workers: ["deploys"],
   github_pages: ["deploys"],
-} as const satisfies Record<MoreProvider | "github_actions" | "gitlab_ci" | "cloudflare_pages" | "cloudflare_workers" | "github_pages", readonly What[]>;
+  aws_codedeploy: ["deploys"],
+} as const satisfies Record<MoreProvider | "github_actions" | "gitlab_ci" | "cloudflare_pages" | "cloudflare_workers" | "github_pages" | "aws_codedeploy", readonly What[]>;
 
 // ---------- AWS ----------
 
@@ -741,7 +747,7 @@ export async function verifyMore(provider: MoreProvider, input: Credential, fetc
       return { accountLabel, credential: cred };
     }
     default:
-      return (isCloudProvider(provider) ? CLOUD_VERIFY[provider] : isDnsProvider(provider) ? DNS_VERIFY[provider] : EXTRA_VERIFY[provider])(cred, input, fetchImpl);
+      return (isCloudProvider(provider) ? CLOUD_VERIFY[provider] : isDnsProvider(provider) ? DNS_VERIFY[provider] : isSiteProvider(provider) ? SITE_VERIFY[provider] : isNetworkProvider(provider) ? NETWORK_VERIFY[provider] : EXTRA_VERIFY[provider])(cred, input, fetchImpl);
   }
 }
 
@@ -763,6 +769,8 @@ const READERS: Record<MoreProvider, (cred: Credential, read: Read) => Promise<un
   ...EXTRA_READERS,
   ...CLOUD_READERS,
   ...DNS_READERS,
+  ...SITE_READERS,
+  ...NETWORK_READERS,
 };
 
 /** What a connected service holds, for list_connected_services: the first thing it can be asked for. */
@@ -799,6 +807,9 @@ export const CONNECTED_SERVICE_TOOL: Anthropic.Beta.Messages.BetaTool = {
     "jenkins, teamcity: builds (jobs or build configurations, or one's builds with why the latest failure failed). octopus: deploys (projects with the release in each environment, or one with its failed steps). argocd: deploys (applications with health and sync, or one with its errors).",
     "hostinger: site (websites and whether one is suspended), domains, dns, servers. godaddy: domains (expiry, name servers), dns. ns1, dnsmadeeasy: dns. keycdn: cdn. gcore: cdn, dns.",
     "cloudflare_pages and cloudflare_workers: deploys (projects or Workers, or one's recent deploys and failed build log), through the connected Cloudflare. github_pages: deploys (needs name = the repository; domain, certificate and build errors), through the connected GitHub.",
+    "strapi, drupal, contentstack, builder: content (what was published last; with name = a page address, title or content type, the published fields of what matches). magento: products (prices, stock, visibility, SEO; name = SKU or product name), pages (CMS pages), site (store addresses and currencies). duda: site (sites and whether each is published, or one's domain and certificate), pages (needs name = the site; SEO title, description and no-index per page).",
+    "ovh: domains, dns, site (web hosting), servers (VPS). akamai: cdn (properties and their domains, or one's active version and last activations), dns. harness: builds (projects, or one project's runs with the failed step).",
+    "aws_codedeploy: deploys (applications, or one's deploys with the failed step and the end of its log), through the connected AWS.",
     "github_actions and gitlab_ci: builds (needs name = the repository; recent runs and why the latest failure failed), through the connected GitHub or GitLab.",
     "Use it for failed builds, 'my change is not live', DNS, CDN and certificate questions, and wrong prices or SEO tags on these platforms.",
   ].join(" "),
@@ -825,6 +836,10 @@ export async function runConnectedService(input: unknown, ctx: ToolCtx): Promise
   if (service === "gitlab_ci") return gitlabCi(ctx, name);
   if (service === "cloudflare_pages") return cloudflareApps(ctx, "pages", name);
   if (service === "cloudflare_workers") return cloudflareApps(ctx, "workers", name);
+  if (service === "aws_codedeploy") {
+    const aws = await credentialOf(ctx, "aws");
+    return aws ? codeDeploy(ctx, aws, awsRegion(aws), name) : notConnected("aws");
+  }
   if (service === "github_pages") {
     const github = await credentialOf(ctx, "github");
     if (!github) return notConnected("github");

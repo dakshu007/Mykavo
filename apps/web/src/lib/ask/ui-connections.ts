@@ -24,7 +24,7 @@ export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   shopify: { reads: "Store settings, the live theme's files, pages and redirects.", acts: null },
   "search-console": { reads: "Clicks, searches, positions and the pages Google shows, for each website you connect.", acts: null },
   webflow: { reads: "Sites, pages with SEO titles and unpublished changes.", acts: "Publish the site." },
-  aws: { reads: "CloudFront CDN, Route 53 DNS, and Amplify apps with why a deploy failed.", acts: null },
+  aws: { reads: "CloudFront CDN, Route 53 DNS, and Amplify and CodeDeploy deploys with why one failed.", acts: null },
   digitalocean: { reads: "App Platform deploys and why one failed, DNS records and Droplets.", acts: null },
   railway: { reads: "Projects, services, recent deploys and the build log of a failed one.", acts: null },
   fly: { reads: "Apps, machines, regions and failing health checks.", acts: null },
@@ -60,6 +60,15 @@ export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   keycdn: { reads: "CDN zones, domains, origins and cache time.", acts: null },
   gcore: { reads: "CDN domains, origins and HTTPS, and DNS records.", acts: null },
   dnsmadeeasy: { reads: "Domains and DNS records.", acts: null },
+  strapi: { reads: "Published entries, to find a wrong price or title at its source.", acts: null },
+  drupal: { reads: "Published pages and posts, to find a wrong price or title at its source.", acts: null },
+  contentstack: { reads: "Published entries, to find a wrong price or title at its source.", acts: null },
+  builder: { reads: "Published pages and their text, to find a wrong price or title at its source.", acts: null },
+  magento: { reads: "Product prices, stock, visibility and SEO titles, and CMS pages. Never orders or customers.", acts: null },
+  duda: { reads: "Sites, whether they are published, and each page's SEO title and description.", acts: null },
+  ovh: { reads: "Domains, DNS records, web hosting and servers.", acts: null },
+  akamai: { reads: "Which domains are on the CDN and where they point, and Edge DNS records.", acts: null },
+  harness: { reads: "Pipelines (CI/CD), with the step that failed and its error.", acts: null },
 };
 
 export function abilityOf(provider: string): ProviderAbility | null {

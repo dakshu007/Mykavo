@@ -1,12 +1,13 @@
-import { ProviderError, providerFetch, type Credential } from "@/lib/ask/providers";
-import { enc, isSame, listed, logTail, missing, refused } from "@/lib/ask/service-kit";
+import { signAwsPost } from "@/lib/ask/aws-sign";
+import { ProviderError, providerFetch, serviceJson, type Credential } from "@/lib/ask/providers";
+import { enc, isSame, isoTime, listed, logTail, missing, refused } from "@/lib/ask/service-kit";
 import { clipText, credentialOf, fail, notConnected, ok, type ProviderToolResult, type ToolCtx } from "@/lib/ask/tool-kit";
 
 /**
  * Services read through a connection the customer already has:
  *   Cloudflare Pages and Workers with the Cloudflare token, GitHub Pages with
- *   the GitHub token. Each needs one more read permission on that token, and
- *   says which when it is missing.
+ *   the GitHub token, CodeDeploy with the AWS key. Each needs one more read
+ *   permission on that token, and says which when it is missing.
  *
  * Cloudflare returns a Pages project's environment variables and the author's
  * email next to what Kavo needs. Neither is passed on.
@@ -156,5 +157,84 @@ export async function githubPages(ctx: ToolCtx, cred: Credential, repo: string):
     ...(byWorkflow
       ? { next: "This site is published by GitHub Actions: read github_actions builds for this repository to see why a deploy failed." }
       : { recentBuilds: builds.map((b) => ({ status: b.status ?? null, error: clipText(b.error?.message, 600), sha: b.commit?.slice(0, 7) ?? null, at: b.created_at ?? null })) }),
+  });
+}
+
+// ---------- AWS CodeDeploy ----------
+
+/** CodeDeploy's times are seconds, with a fraction. */
+const seconds = (t?: number) => isoTime(t ? t * 1000 : null);
+const READS = "ListApplications ListDeploymentGroups ListDeployments BatchGetDeployments ListDeploymentTargets BatchGetDeploymentTargets";
+const MAX_GROUPS = 6;
+
+/** `region` is checked by the caller. Every action is a List or a BatchGet: CodeDeploy reads with POST. */
+export async function codeDeploy(ctx: ToolCtx, cred: Credential, region: string, name?: string): Promise<ProviderToolResult> {
+  const url = `https://codedeploy.${region}.amazonaws.com/`;
+  const call = async <T>(action: string, input: Record<string, unknown>): Promise<T> => {
+    const body = JSON.stringify(input);
+    const extra = { "content-type": "application/x-amz-json-1.1", "x-amz-target": `CodeDeploy_20141006.${action}` };
+    const headers = signAwsPost(url, body, { keys: { accessKeyId: cred.user ?? "", secretAccessKey: cred.token }, region, service: "codedeploy", extra });
+    return serviceJson<T>("aws", url, { method: "POST", headers, body, secrets: [cred.token], fetchImpl: ctx.fetchImpl });
+  };
+  let applications: string[];
+  try {
+    applications = (await call<{ applications?: string[] }>("ListApplications", {})).applications ?? [];
+  } catch (err) {
+    // AWS answers 400, not 403, when its JSON services refuse a key.
+    if (err instanceof ProviderError && (refused(err) || err.status === 400)) {
+      return fail(`AWS: the connected key can't read CodeDeploy in ${region}. In AWS > IAM > Users, open the MyKavo user and add an inline policy that allows ${READS.split(" ").map((a) => `codedeploy:${a}`).join(", ")}. The key stays the same, so nothing needs reconnecting. If the policy is already there, the key may have been switched off.`);
+    }
+    throw err;
+  }
+  const service = "AWS CodeDeploy";
+  if (!name) return ok({ service, region, ...listed("applications", applications), ...(applications.length === 0 ? { note: `No CodeDeploy applications in ${region}. Reconnect AWS to choose another region.` } : {}) });
+  const app = applications.find((a) => isSame(name, a));
+  if (!app) throw new ProviderError("aws", 404, `${missing("CodeDeploy", "application", name, applications)} Kavo looked in ${region}: reconnect AWS to choose another region.`);
+
+  type Info = { deploymentId?: string; deploymentGroupName?: string; status?: string; description?: string; creator?: string; createTime?: number; completeTime?: number; errorInformation?: { code?: string; message?: string }; rollbackInfo?: { rollbackMessage?: string }; deploymentOverview?: Record<string, number>; revision?: { gitHubLocation?: { repository?: string; commitId?: string }; s3Location?: { bucket?: string; key?: string } } };
+  const { deploymentGroups = [] } = await call<{ deploymentGroups?: string[] }>("ListDeploymentGroups", { applicationName: app });
+  const lists = await Promise.all(deploymentGroups.slice(0, MAX_GROUPS).map(async (deploymentGroupName) => {
+    const { deployments = [] } = await call<{ deployments?: string[] }>("ListDeployments", { applicationName: app, deploymentGroupName });
+    if (deployments.length === 0) return [];
+    return (await call<{ deploymentsInfo?: Info[] }>("BatchGetDeployments", { deploymentIds: deployments.slice(0, 10) })).deploymentsInfo ?? [];
+  }));
+  const deploys = lists.flat().sort((a, b) => (b.createTime ?? 0) - (a.createTime ?? 0));
+  const view = (d: Info) => ({
+    group: d.deploymentGroupName ?? null,
+    status: d.status ?? null,
+    error: d.errorInformation ? `${d.errorInformation.code ?? ""} ${clipText(d.errorInformation.message, 400) ?? ""}`.trim() : null,
+    rollback: clipText(d.rollbackInfo?.rollbackMessage, 300),
+    from: d.revision?.gitHubLocation?.repository ?? d.revision?.s3Location?.key ?? null,
+    sha: d.revision?.gitHubLocation?.commitId?.slice(0, 7) ?? null,
+    description: clipText(d.description, 160),
+    startedBy: d.creator ?? null,
+    at: seconds(d.createTime),
+    finishedAt: seconds(d.completeTime),
+  });
+  // Only a failure nothing newer has fixed in its own group.
+  const failed = deploys.find((d) => d.status === "Failed" && d === deploys.find((x) => x.deploymentGroupName === d.deploymentGroupName));
+
+  type Event = { lifecycleEventName?: string; status?: string; diagnostics?: { errorCode?: string; scriptName?: string; message?: string; logTail?: string } };
+  type Target = { targetId?: string; status?: string; lifecycleEvents?: Event[] };
+  let steps: unknown;
+  if (failed?.deploymentId) {
+    const { targetIds = [] } = await call<{ targetIds?: string[] }>("ListDeploymentTargets", { deploymentId: failed.deploymentId }).catch(() => ({ targetIds: [] }));
+    const { deploymentTargets = [] } = targetIds.length
+      ? await call<{ deploymentTargets?: Record<string, Target | string | undefined>[] }>("BatchGetDeploymentTargets", { deploymentId: failed.deploymentId, targetIds: targetIds.slice(0, 25) }).catch(() => ({ deploymentTargets: [] }))
+      : {};
+    // A target sits under instanceTarget, ecsTarget, lambdaTarget or cloudFormationTarget.
+    steps = deploymentTargets
+      .flatMap((t) => Object.values(t).filter((v): v is Target => typeof v === "object"))
+      .flatMap((t) => (t.lifecycleEvents ?? []).filter((e) => e.status === "Failed").map((e) => ({ target: t.targetId ?? null, step: e.lifecycleEventName ?? null, script: e.diagnostics?.scriptName || null, reason: [e.diagnostics?.errorCode, clipText(e.diagnostics?.message, 400)].filter(Boolean).join(": ") || null, endOfLog: e.diagnostics?.logTail ? logTail(e.diagnostics.logTail, 1_500) : null })))
+      .slice(0, 3);
+  }
+  return ok({
+    service,
+    application: app,
+    region,
+    groups: deploymentGroups.slice(0, 30),
+    ...(deploymentGroups.length > MAX_GROUPS ? { note: `Deploys are from the first ${MAX_GROUPS} groups only.` } : {}),
+    recentDeploys: deploys.slice(0, 15).map(view),
+    ...(failed ? { latestFailure: { ...view(failed), failedSteps: steps } } : {}),
   });
 }
