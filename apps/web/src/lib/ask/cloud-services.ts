@@ -422,19 +422,17 @@ const readJenkins: Reader = async (cred, { name, fetchImpl }) => {
   const change = "items[commitId,msg]{0,5}";
   const { builds = [] } = await jenkinsGet<{ builds?: JenkinsBuild[] }>(cred, at, `builds[number,result,building,timestamp,duration,changeSets[${change}],changeSet[${change}]]{0,12}`, fetchImpl);
   const bad = builds.find((b) => b.result === "FAILURE" || b.result === "UNSTABLE");
-  let log = "";
-  if (bad?.number) {
-    // Newer versions can send only the end of a log. Older ones send all of it, up to the size limit.
-    const read = (path: string) => serviceText("jenkins", `${cred.site}${at}/${bad.number}/${path}`, { ...jenkinsRequest(cred, fetchImpl), headers: { ...basic(cred.user ?? "", cred.token), accept: "text/plain" } });
-    log = await read("logText/progressiveText?start=-8000").catch(() => read("consoleText")).catch(() => "");
-  }
+  // The transport stops at 3 MB, so a longer log is said to be too long, never half read.
+  const log = bad?.number
+    ? await serviceText("jenkins", `${cred.site}${at}/${bad.number}/consoleText`, { ...jenkinsRequest(cred, fetchImpl), headers: { ...basic(cred.user ?? "", cred.token), accept: "text/plain" } }).catch(() => "")
+    : "";
   return {
     job: hit.title,
     recentBuilds: builds.map((b) => {
       const change = [...(b.changeSets ?? []), ...(b.changeSet ? [b.changeSet] : [])].flatMap((c) => c.items ?? [])[0];
       return { build: b.number ?? null, result: b.building ? "building now" : (b.result ?? null), startedAt: isoTime(b.timestamp), seconds: b.duration ? Math.round(b.duration / 1000) : null, change: clipText(change?.msg?.split("\n")[0], 120), sha: change?.commitId?.slice(0, 7) ?? null };
     }),
-    ...(bad ? { latestFailure: { build: bad.number ?? null, result: bad.result ?? null, endOfLog: log ? logTail(log) : "The log could not be read." } } : {}),
+    ...(bad ? { latestFailure: { build: bad.number ?? null, result: bad.result ?? null, endOfLog: log ? logTail(log) : "The log could not be read, or is too long." } } : {}),
   };
 };
 

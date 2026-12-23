@@ -240,9 +240,8 @@ export const MORE_HELP: Record<MoreProvider, { url: string; linkLabel?: string; 
     steps: [
       "Pick the project (a Firebase project is one too), then Create service account and name it MyKavo.",
       "Give it only the roles for what you use: Cloud Run Viewer, Firebase Hosting Viewer, Cloud Build Viewer and DNS Reader. Never Owner or Editor.",
-      "Open the account > Keys > Add key > Create new key > JSON. A file downloads.",
-      "Open the file in a text editor, copy everything from the first { to the last }, and paste it here.",
-      "If Google says key creation is turned off, your organization blocks it and an admin has to allow it.",
+      "Open the account > Keys > Add key > Create new key > JSON. A file downloads. If key creation is turned off, an admin of your organization has to allow it.",
+      "Open the file in a text editor and copy everything, from the first { to the last }.",
     ],
   },
   azure: {

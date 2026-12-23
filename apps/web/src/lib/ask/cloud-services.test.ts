@@ -191,7 +191,7 @@ describe("Jenkins", () => {
   const jobs = { jobs: [{ name: "docs", color: "blue" }, { name: "shop", jobs: [{ name: "main", color: "red_anime" }, { name: "feature%2Fheader", color: "blue" }] }] };
 
   it("shows failing jobs first, and reads a branch job's builds and log", async () => {
-    const f = stub(["/logText/progressiveText?start=-8000", 200, "line 1\nERROR: price test failed"], ["/job/shop/job/feature%2Fheader/api/json", 200, {}], ["/job/shop/job/main/api/json", 200, { builds: [{ number: 8, result: "FAILURE", timestamp: 1766397600000, duration: 61000, changeSets: [{ items: [{ commitId: "abcdef12345", msg: "New price", authorEmail: "leak-me" }] }] }] }], ["/api/json", 200, jobs]);
+    const f = stub(["/job/main/8/consoleText", 200, "line 1\nERROR: price test failed"], ["/job/shop/job/feature%2Fheader/api/json", 200, {}], ["/job/shop/job/main/api/json", 200, { builds: [{ number: 8, result: "FAILURE", timestamp: 1766397600000, duration: 61000, changeSets: [{ items: [{ commitId: "abcdef12345", msg: "New price", authorEmail: "leak-me" }] }] }] }], ["/api/json", 200, jobs]);
     const list = await ask("jenkins", "jenkins", jenkins, { what: "builds" }, f);
     expect(list.data.jobs[0]).toEqual({ name: "shop/main", state: "failing, building now" });
     expect(list.data.jobs[2]).toEqual({ name: "shop/feature/header", state: "passing" });
@@ -207,9 +207,9 @@ describe("Jenkins", () => {
     expect((await ask("jenkins", "jenkins", jenkins, { what: "builds", name: "main" }, f)).data.several).toEqual(["shop/main", "docs/main"]);
   });
 
-  it("falls back to the whole log on older versions", async () => {
-    const f = stub(["/logText/", 404, ""], ["/consoleText", 200, "boom"], ["/job/docs/", 200, { builds: [{ number: 1, result: "FAILURE" }] }], ["/api/json", 200, jobs]);
-    expect((await ask("jenkins", "jenkins", jenkins, { what: "builds", name: "docs" }, f)).data.latestFailure.endOfLog).toBe("boom");
+  it("still shows the builds when the log can't be read", async () => {
+    const f = stub(["/consoleText", 403, ""], ["/job/docs/", 200, { builds: [{ number: 1, result: "FAILURE" }] }], ["/api/json", 200, jobs]);
+    expect((await ask("jenkins", "jenkins", jenkins, { what: "builds", name: "docs" }, f)).data).toMatchObject({ recentBuilds: [{ build: 1 }], latestFailure: { endOfLog: "The log could not be read, or is too long." } });
   });
 
   it("connects from any page's address, and explains what is wrong", async () => {
