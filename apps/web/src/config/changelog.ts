@@ -49,6 +49,11 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: "new",
+        text: "Then twelve for bigger teams: Google Cloud with Firebase, Azure, Jenkins, TeamCity, Octopus Deploy, Argo CD, Hostinger, GoDaddy, NS1, KeyCDN, Gcore and DNS Made Easy. Your Cloudflare connection now covers Pages and Workers, and your GitHub one covers GitHub Pages.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
         text: "Ask Kavo why a GitHub Actions run or a GitLab pipeline failed. It names the step and shows the error.",
         href: "/ask-kavo",
       },

@@ -14,7 +14,10 @@ import {
   type MoreProvider,
   type VerifiedCredential,
 } from "@/lib/ask/providers";
+import { CLOUD_READERS, CLOUD_READS, CLOUD_VERIFY, googleKey, isCloudProvider } from "@/lib/ask/cloud-services";
+import { DNS_READERS, DNS_READS, DNS_VERIFY, isDnsProvider } from "@/lib/ask/dns-services";
 import { EXTRA_READERS, EXTRA_READS, EXTRA_VERIFY } from "@/lib/ask/extra-services";
+import { cloudflareApps, githubPages } from "@/lib/ask/linked-services";
 import { bearer, countLabel, enc, firstAllowed, isSame, listed, logTail, missing, refused, zoneFor, type Read, type What } from "@/lib/ask/service-kit";
 import { clipText, credentialOf, fail, hostOf, notConnected, ok, type ProviderToolResult, type ToolCtx } from "@/lib/ask/tool-kit";
 
@@ -26,7 +29,8 @@ import { clipText, credentialOf, fail, hostOf, notConnected, ok, type ProviderTo
  *   Sites and stores: WooCommerce, Wix, Squarespace, Ghost, HubSpot.
  *   Builds: GitHub Actions and GitLab CI/CD, with the connected GitHub and
  *           GitLab tokens.
- * The second set of services is in extra-services.ts.
+ * More services: extra-services.ts, cloud-services.ts, dns-services.ts, and
+ * linked-services.ts for the ones read through a connection already there.
  *
  * Nothing here writes. Answers are built field by field, never passed
  * through whole: some of these APIs return keys, environment variables or
@@ -51,7 +55,12 @@ export const SERVICE_READS = {
   github_actions: ["builds"],
   gitlab_ci: ["builds"],
   ...EXTRA_READS,
-} as const satisfies Record<MoreProvider | "github_actions" | "gitlab_ci", readonly What[]>;
+  ...CLOUD_READS,
+  ...DNS_READS,
+  cloudflare_pages: ["deploys"],
+  cloudflare_workers: ["deploys"],
+  github_pages: ["deploys"],
+} as const satisfies Record<MoreProvider | "github_actions" | "gitlab_ci" | "cloudflare_pages" | "cloudflare_workers" | "github_pages", readonly What[]>;
 
 // ---------- AWS ----------
 
@@ -624,6 +633,8 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 /** Checks a key with its service before it is stored. Throws ProviderError with what to fix. */
 export async function verifyMore(provider: MoreProvider, input: Credential, fetchImpl?: FetchLike): Promise<VerifiedCredential> {
+  // Google's key is a whole file, so it is taken apart before the checks for one-line keys.
+  if (provider === "googlecloud") return CLOUD_VERIFY.googlecloud(googleKey(input.token), input, fetchImpl);
   const token = input.token.trim();
   const user = input.user?.trim() || undefined;
   const bad = (message: string) => new ProviderError(provider, 400, message);
@@ -730,7 +741,7 @@ export async function verifyMore(provider: MoreProvider, input: Credential, fetc
       return { accountLabel, credential: cred };
     }
     default:
-      return EXTRA_VERIFY[provider](cred, input, fetchImpl);
+      return (isCloudProvider(provider) ? CLOUD_VERIFY[provider] : isDnsProvider(provider) ? DNS_VERIFY[provider] : EXTRA_VERIFY[provider])(cred, input, fetchImpl);
   }
 }
 
@@ -750,6 +761,8 @@ const READERS: Record<MoreProvider, (cred: Credential, read: Read) => Promise<un
   ghost: readGhost,
   hubspot: readHubspot,
   ...EXTRA_READERS,
+  ...CLOUD_READERS,
+  ...DNS_READERS,
 };
 
 /** What a connected service holds, for list_connected_services: the first thing it can be asked for. */
@@ -782,6 +795,10 @@ export const CONNECTED_SERVICE_TOOL: Anthropic.Beta.Messages.BetaTool = {
     "linode, vultr, hetzner: servers (status, region, address), dns.",
     "kinsta: site (WordPress sites, environments, versions, domains), dns. wpengine: site (WordPress and PHP versions), domains (needs name; redirects and certificates).",
     "bigcommerce: site, products (prices, stock, visibility, SEO). contentful, sanity, storyblok, prismic: content (what was published last; with name, the published fields of the entries that match, to find a wrong price or SEO title at its source).",
+    "googlecloud: deploys (Cloud Run services and Firebase Hosting sites, or one's traffic, releases and domains), builds (Cloud Build, with the failed step), dns. azure: deploys (App Service, function and static web apps, or one app's deploys), dns, cdn (Front Door).",
+    "jenkins, teamcity: builds (jobs or build configurations, or one's builds with why the latest failure failed). octopus: deploys (projects with the release in each environment, or one with its failed steps). argocd: deploys (applications with health and sync, or one with its errors).",
+    "hostinger: site (websites and whether one is suspended), domains, dns, servers. godaddy: domains (expiry, name servers), dns. ns1, dnsmadeeasy: dns. keycdn: cdn. gcore: cdn, dns.",
+    "cloudflare_pages and cloudflare_workers: deploys (projects or Workers, or one's recent deploys and failed build log), through the connected Cloudflare. github_pages: deploys (needs name = the repository; domain, certificate and build errors), through the connected GitHub.",
     "github_actions and gitlab_ci: builds (needs name = the repository; recent runs and why the latest failure failed), through the connected GitHub or GitLab.",
     "Use it for failed builds, 'my change is not live', DNS, CDN and certificate questions, and wrong prices or SEO tags on these platforms.",
   ].join(" "),
@@ -806,6 +823,14 @@ export async function runConnectedService(input: unknown, ctx: ToolCtx): Promise
   if (!allowed.includes(what)) return fail(`${service} can be asked for: ${allowed.join(", ")}.`);
   if (service === "github_actions") return githubActions(ctx, name);
   if (service === "gitlab_ci") return gitlabCi(ctx, name);
+  if (service === "cloudflare_pages") return cloudflareApps(ctx, "pages", name);
+  if (service === "cloudflare_workers") return cloudflareApps(ctx, "workers", name);
+  if (service === "github_pages") {
+    const github = await credentialOf(ctx, "github");
+    if (!github) return notConnected("github");
+    if (!name || !GITHUB_REPO.test(name) || dotted(name)) return fail("Give the repository as owner/name.");
+    return githubPages(ctx, github, name);
+  }
   if (!isMoreProvider(service)) return fail("Unknown service.");
   const cred = await credentialOf(ctx, service);
   if (!cred) return notConnected(service);

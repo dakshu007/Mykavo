@@ -12,13 +12,13 @@ export interface ProviderAbility {
   acts: string | null;
 }
 
-/** Mirrors the tools in provider-tools.ts, platform-tools.ts more-services.ts and extra-services.ts. */
+/** Mirrors the tools in provider-tools.ts, platform-tools.ts, more-services.ts and the files it lists. */
 export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   netlify: { reads: "Sites, domains, build settings and recent deploys with their errors.", acts: "Redeploy a site." },
   vercel: { reads: "Projects, deployments, domains and why a build failed.", acts: "Redeploy a project." },
   render: { reads: "Services, branches and recent deploys with their status.", acts: "Redeploy a service." },
-  cloudflare: { reads: "Zone settings (SSL, caching, HTTPS) and DNS records.", acts: "Purge the cache." },
-  github: { reads: "Repositories, recent commits, files, code search, and GitHub Actions runs (CI/CD) with why one failed.", acts: "Open a pull request with the fix, and merge it." },
+  cloudflare: { reads: "Zone settings (SSL, caching, HTTPS), DNS records, and Cloudflare Pages and Workers with why a deploy failed.", acts: "Purge the cache." },
+  github: { reads: "Repositories, recent commits, files, code search, GitHub Actions runs (CI/CD) with why one failed, and GitHub Pages.", acts: "Open a pull request with the fix, and merge it." },
   gitlab: { reads: "Projects, recent commits, files, code search, and CI/CD pipelines with why one failed.", acts: "Open a merge request with the fix, and merge it." },
   wordpress: { reads: "Pages, posts, the SEO plugin, plugins and search visibility.", acts: null },
   shopify: { reads: "Store settings, the live theme's files, pages and redirects.", acts: null },
@@ -48,6 +48,18 @@ export const PROVIDER_ABILITIES: Record<string, ProviderAbility> = {
   sanity: { reads: "Published content, to find a wrong price or title at its source.", acts: null },
   storyblok: { reads: "Published pages and their content, to find a wrong price or title at its source.", acts: null },
   prismic: { reads: "Published content, to find a wrong price or title at its source.", acts: null },
+  googlecloud: { reads: "Cloud Run, Firebase Hosting, Cloud Build with why a build failed, and Cloud DNS records.", acts: null },
+  azure: { reads: "App Service and static web apps with their deploys, Azure DNS and Front Door (CDN).", acts: null },
+  jenkins: { reads: "Jobs and builds (CI/CD), with the end of a failed build's log.", acts: null },
+  teamcity: { reads: "Builds (CI/CD), with the problems and tests that failed.", acts: null },
+  octopus: { reads: "Which release is in each environment, and the step that failed (CI/CD).", acts: null },
+  argocd: { reads: "Application health and sync, recent deploys and errors (GitOps, CI/CD).", acts: null },
+  hostinger: { reads: "Websites and whether one is suspended, domains, DNS records and servers.", acts: null },
+  godaddy: { reads: "Domains with expiry and name servers, and DNS records.", acts: null },
+  ns1: { reads: "DNS zones and records.", acts: null },
+  keycdn: { reads: "CDN zones, domains, origins and cache time.", acts: null },
+  gcore: { reads: "CDN domains, origins and HTTPS, and DNS records.", acts: null },
+  dnsmadeeasy: { reads: "Domains and DNS records.", acts: null },
 };
 
 export function abilityOf(provider: string): ProviderAbility | null {
