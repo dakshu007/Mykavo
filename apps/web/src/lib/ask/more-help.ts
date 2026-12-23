@@ -1,7 +1,7 @@
 import type { ConnectField, MoreProvider } from "@/lib/ask/providers";
 
 /**
- * The connect screen for the read-only services (more-services.ts and extra-services.ts): where to
+ * The connect screen for the read-only services (more-services.ts and the files it lists): where to
  * create each key, the least it needs, and the fields to fill in. Every step
  * asks for read access only. Never ask for access to orders, customers or
  * contacts: Kavo looks after websites, not people's data.
@@ -234,6 +234,119 @@ export const MORE_HELP: Record<MoreProvider, { url: string; linkLabel?: string; 
       "Repository name: the first part of its address, before .prismic.io.",
     ],
   },
+  googlecloud: {
+    url: "https://console.cloud.google.com/iam-admin/serviceaccounts",
+    linkLabel: "Open Google Cloud service accounts",
+    steps: [
+      "Pick the project (a Firebase project is one too), then Create service account and name it MyKavo.",
+      "Give it only the roles for what you use: Cloud Run Viewer, Firebase Hosting Viewer, Cloud Build Viewer and DNS Reader. Never Owner or Editor.",
+      "Open the account > Keys > Add key > Create new key > JSON. A file downloads. If key creation is turned off, an admin of your organization has to allow it.",
+      "Open the file in a text editor and copy everything, from the first { to the last }.",
+    ],
+  },
+  azure: {
+    url: "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+    linkLabel: "Open app registrations",
+    steps: [
+      "New registration, name it MyKavo, and Register. Copy the Application (client) ID and the Directory (tenant) ID.",
+      "Open Certificates & secrets > New client secret, set an expiry, and copy its Value (not the Secret ID): Azure shows it once.",
+      "In the Azure portal, open Subscriptions > your subscription > Access control (IAM) > Add role assignment.",
+      "Choose the Reader role, then the MyKavo app as the member. It can take up to 10 minutes to work.",
+    ],
+  },
+  jenkins: {
+    url: "https://www.jenkins.io/doc/book/system-administration/authenticating-scripted-clients/",
+    linkLabel: "About Jenkins API tokens",
+    steps: [
+      "Create a Jenkins user for Kavo with only the Overall > Read and Job > Read permissions.",
+      "Sign in as that user, open Security in its user menu, then Add new Token, and copy it: Jenkins shows it once.",
+      "Jenkins address: the one you open in your browser. It must be on the internet, on https, without a port number.",
+    ],
+  },
+  teamcity: {
+    url: "https://www.jetbrains.com/help/teamcity/configuring-your-user-profile.html",
+    linkLabel: "About TeamCity access tokens",
+    steps: [
+      "Click your avatar > My Settings & Tools > Access Tokens > Create access token, and name it MyKavo.",
+      "Permission scope: Limit per project, choose the projects, and only allow viewing. Set an expiry date.",
+      "Copy the token: TeamCity shows it once.",
+      "TeamCity address: such as https://acme.teamcity.com. It must be on the internet, on https, without a port number.",
+    ],
+  },
+  octopus: {
+    url: "https://octopus.com/docs/octopus-rest-api/how-to-create-an-api-key",
+    linkLabel: "About Octopus API keys",
+    steps: [
+      "Best: create a service account named MyKavo and put it in a team with only the Project Viewer role.",
+      "Open its profile > My API Keys > New API key. Set an expiry, and choose read-only if your version offers it.",
+      "Copy the key: it starts with API- and Octopus shows it once.",
+      "Octopus address: such as https://acme.octopus.app. It must be on the internet, on https, without a port number.",
+    ],
+  },
+  argocd: {
+    url: "https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/",
+    linkLabel: "About Argo CD accounts",
+    steps: [
+      "In the argocd-cm config map, add: accounts.mykavo: apiKey",
+      "In argocd-rbac-cm, add this line to policy.csv: p, mykavo, applications, get, */*, allow",
+      "In a terminal, run: argocd account generate-token --account mykavo --expires-in 2160h (that is 90 days), and copy the token.",
+      "Argo CD address: the one you open in your browser. It must be on the internet, on https, without a port number.",
+    ],
+  },
+  hostinger: {
+    url: "https://hpanel.hostinger.com/api",
+    linkLabel: "Open Hostinger API tokens",
+    steps: [
+      "New token, name it MyKavo and choose when it expires.",
+      "Hostinger has no read-only tokens. Kavo only ever reads with it, and you can delete it at any time.",
+      "Copy the token: Hostinger shows it once.",
+    ],
+  },
+  godaddy: {
+    url: "https://developer.godaddy.com/personal-access-token",
+    linkLabel: "Open GoDaddy tokens",
+    steps: [
+      "Generate Token, name it MyKavo and set when it expires (up to one year).",
+      "Under Permissions, open Domains & DNS and tick only domains.domain:read. Ticking the whole group would allow changes.",
+      "Create Token, then copy it. The older API key and secret do not work here.",
+    ],
+  },
+  ns1: {
+    url: "https://my.nsone.net/",
+    linkLabel: "Open NS1",
+    steps: [
+      "Open your user settings > Users & teams > API keys > Create API key, and name it MyKavo.",
+      "Turn on only View zones. Leave Manage zones and everything else off.",
+      "Leave the IP allow list empty: Kavo has no fixed address.",
+      "Save, then copy the key: NS1 shows it once.",
+    ],
+  },
+  keycdn: {
+    url: "https://app.keycdn.com/",
+    linkLabel: "Open KeyCDN",
+    steps: [
+      "Open Account > Authentication and copy the secret API key.",
+      "KeyCDN has no read-only keys. Kavo only ever reads with it, and you can replace it at any time.",
+    ],
+  },
+  gcore: {
+    url: "https://portal.gcore.com/",
+    linkLabel: "Open Gcore",
+    steps: [
+      "Open your avatar > Profile > API tokens > Create token, name it MyKavo and set when it expires.",
+      "Choose the Users role, the one with the least access, for each product.",
+      "Copy the token: Gcore shows it once.",
+    ],
+  },
+  dnsmadeeasy: {
+    url: "https://cp.dnsmadeeasy.com/",
+    linkLabel: "Open DNS Made Easy",
+    steps: [
+      "Sign in as the account's primary user, then open Config > Account Information.",
+      "Tick the box to generate API keys, and copy both the API key and the secret key. Smaller plans may not include it.",
+      "These keys are not limited to reading. Kavo only ever reads with them, and you can replace them at any time.",
+    ],
+  },
 };
 
 export const MORE_FIELDS: Record<MoreProvider, ConnectField[]> = {
@@ -269,4 +382,20 @@ export const MORE_FIELDS: Record<MoreProvider, ConnectField[]> = {
   sanity: [text("user", "Project ID", "abc12xyz"), text("site", "Dataset", "production", false), key("API token (Viewer)", "sk...")],
   storyblok: [key("Public access token")],
   prismic: [text("user", "Repository name", "your-site"), key("Permanent access token")],
+  googlecloud: [key("JSON key file", '{ "type": "service_account", ... }')],
+  azure: [
+    text("user", "Application (client) ID", "00000000-0000-0000-0000-000000000000"),
+    text("site", "Directory (tenant) ID", "00000000-0000-0000-0000-000000000000"),
+    key("Client secret value", "Paste the value"),
+  ],
+  jenkins: [text("site", "Jenkins address", "https://jenkins.example.com"), text("user", "Username", "mykavo"), key("API token", "Paste the token")],
+  teamcity: [text("site", "TeamCity address", "https://acme.teamcity.com"), key("Access token", "Paste the token")],
+  octopus: [text("site", "Octopus address", "https://acme.octopus.app"), key("API key", "API-...")],
+  hostinger: [key("API token", "Paste the token")],
+  godaddy: [key("Personal access token", "Paste the token")],
+  ns1: [key("API key")],
+  keycdn: [key("Secret API key")],
+  gcore: [key("API token", "Paste the token")],
+  dnsmadeeasy: [text("user", "API key", "00000000-0000-0000-0000-000000000000"), key("Secret key", "Paste the secret key")],
+  argocd: [text("site", "Argo CD address", "https://argocd.example.com"), key("Account token", "Paste the token")],
 };

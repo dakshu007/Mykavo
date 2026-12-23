@@ -12,9 +12,13 @@ import { SiteTransportError, assertHttpsUrl, pinnedSiteFetch } from "@/lib/ask/s
  *   Read-only, in extra-services.ts: CircleCI, Azure DevOps, Linode, Vultr,
  *   Hetzner, Kinsta, WP Engine, BigCommerce, Contentful, Sanity, Storyblok,
  *   Prismic.
+ *   Read-only, in cloud-services.ts: Google Cloud with Firebase, Azure,
+ *   Jenkins, TeamCity, Octopus Deploy, Argo CD.
+ *   Read-only, in dns-services.ts: Hostinger, GoDaddy, NS1, KeyCDN, Gcore,
+ *   DNS Made Easy.
  * Fixed API hosts for every service except the ones that live on the
- * customer's own host (WordPress, WooCommerce, Ghost, Shopify), so those
- * calls go through the SSRF-pinned transport (site-transport.ts). Every call
+ * customer's own host (WordPress, WooCommerce, Ghost, Shopify, Jenkins,
+ * TeamCity, Octopus Deploy, Argo CD), so those calls go through the SSRF-pinned transport (site-transport.ts). Every call
  * has a timeout, and errors never include a token, password or secret.
  */
 
@@ -44,6 +48,18 @@ export const MORE_PROVIDERS = [
   "sanity",
   "storyblok",
   "prismic",
+  "googlecloud",
+  "azure",
+  "jenkins",
+  "teamcity",
+  "octopus",
+  "argocd",
+  "hostinger",
+  "godaddy",
+  "ns1",
+  "keycdn",
+  "gcore",
+  "dnsmadeeasy",
 ] as const;
 export type MoreProvider = (typeof MORE_PROVIDERS)[number];
 
@@ -199,6 +215,18 @@ const LABELS: Record<Provider, string> = {
   sanity: "Sanity",
   storyblok: "Storyblok",
   prismic: "Prismic",
+  googlecloud: "Google Cloud",
+  azure: "Azure",
+  jenkins: "Jenkins",
+  teamcity: "TeamCity",
+  octopus: "Octopus Deploy",
+  argocd: "Argo CD",
+  hostinger: "Hostinger",
+  godaddy: "GoDaddy",
+  ns1: "NS1",
+  keycdn: "KeyCDN",
+  gcore: "Gcore",
+  dnsmadeeasy: "DNS Made Easy",
 };
 
 export function label(provider: Provider): string {
@@ -701,6 +729,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
       "Create token, name it MyKavo, then start from scratch with a Zone policy.",
       "Scope: all domains, or only the ones you want Kavo to see. Use the Cloudflare account that owns them.",
       "Permissions: Zone > Read, Zone Settings > Read, DNS > Read, and Cache Purge > Purge (lets Kavo clear the cache when you approve it).",
+      "For Cloudflare Pages and Workers, also add Account > Cloudflare Pages > Read and Account > Workers Scripts > Read.",
       "Continue to summary, Create token, and copy it: Cloudflare shows it once.",
     ],
   },
@@ -719,7 +748,7 @@ export const TOKEN_HELP: Record<Provider, { url: string; linkLabel?: string; ste
       "Fine-grained token. Resource owner: the account or organization that owns the repositories (an organization may have to approve the token first).",
       "Repository access: only the repositories Kavo should fix.",
       "Permissions: Contents > Read and write, Pull requests > Read and write, Commit statuses > Read (lets Kavo wait for checks and deploy previews before merging), Metadata > Read. Add Workflows > Read and write only if Kavo should also change GitHub Actions files.",
-      "Add Actions > Read to let Kavo see your GitHub Actions runs and why one failed.",
+      "Add Actions > Read to let Kavo see your GitHub Actions runs and why one failed, and Pages > Read if you publish with GitHub Pages.",
     ],
   },
   vercel: {
@@ -820,8 +849,8 @@ export const CONNECT_FIELDS: Record<Provider, ConnectField[]> = {
 
 /** How the connect screen groups services. */
 export const PROVIDER_GROUPS: { title: string; providers: Provider[] }[] = [
-  { title: "Hosting", providers: ["netlify", "vercel", "render", "aws", "digitalocean", "railway", "fly", "heroku", "kinsta", "wpengine", "linode", "vultr", "hetzner"] },
-  { title: "DNS and CDN", providers: ["cloudflare", "bunny", "fastly"] },
-  { title: "Code and builds", providers: ["github", "gitlab", "circleci", "azuredevops"] },
+  { title: "Hosting", providers: ["netlify", "vercel", "render", "aws", "digitalocean", "railway", "fly", "heroku", "kinsta", "wpengine", "linode", "vultr", "hetzner", "googlecloud", "azure", "hostinger"] },
+  { title: "DNS and CDN", providers: ["cloudflare", "bunny", "fastly", "godaddy", "ns1", "dnsmadeeasy", "keycdn", "gcore"] },
+  { title: "Code and builds", providers: ["github", "gitlab", "circleci", "azuredevops", "jenkins", "teamcity", "octopus", "argocd"] },
   { title: "Site builders and stores", providers: ["wordpress", "shopify", "webflow", "woocommerce", "wix", "squarespace", "ghost", "hubspot", "bigcommerce", "contentful", "sanity", "storyblok", "prismic"] },
 ];

@@ -1,7 +1,7 @@
-import { ProviderError, label, type Credential, type FetchLike, type Provider } from "@/lib/ask/providers";
+import { ProviderError, label, normalizeWordPressSite, type Credential, type FetchLike, type Provider, type VerifiedCredential } from "@/lib/ask/providers";
 import { clipText, hostOf } from "@/lib/ask/tool-kit";
 
-/** What the read-only services (more-services.ts, extra-services.ts) share. */
+/** What the read-only services (more-services.ts, extra-services.ts, cloud-services.ts, dns-services.ts) share. */
 
 /** What a service can be asked for: the connected_service tool's `what`. */
 export type What = "builds" | "cdn" | "content" | "deploys" | "dns" | "domains" | "pages" | "posts" | "products" | "servers" | "site";
@@ -12,6 +12,11 @@ export interface Read {
   fetchImpl?: FetchLike;
 }
 
+/** Reads one thing from a service. */
+export type Reader = (cred: Credential, read: Read) => Promise<unknown>;
+/** Checks a key before it is stored. `cred` is what will be stored; `input` is what was typed. */
+export type Verify = (cred: Credential, input: Credential, fetchImpl?: FetchLike) => Promise<VerifiedCredential>;
+
 export const enc = encodeURIComponent;
 /** Lists stop at this size, so an answer is never cut in the middle of a row. */
 const MAX_LIST_CHARS = 10_500;
@@ -20,8 +25,9 @@ export const bareHost = (s: string) => hostOf(s).replace(/^www\./, "");
 /** Same name or same address, whole: never part of one. */
 export function isSame(query: string, ...names: (string | null | undefined)[]): boolean {
   const q = query.trim().toLowerCase();
-  const host = bareHost(query);
-  return names.some((n) => !!n && (n.toLowerCase() === q || bareHost(n) === host));
+  // Only an address has a host: "acme/shop" and "acme/docs" are two projects, not one site.
+  const host = /^[^\s/]+\.[^\s/]+$/.test(bareHost(query)) ? bareHost(query) : null;
+  return names.some((n) => !!n && (n.toLowerCase() === q || (host !== null && bareHost(n) === host)));
 }
 
 export function listed<T>(key: string, rows: T[], more = false): Record<string, unknown> {
@@ -63,6 +69,17 @@ export function zoneFor<T>(query: string, zones: T[], nameOf: (z: T) => string):
 
 export const bearer = (cred: Credential) => ({ authorization: `Bearer ${cred.token}` });
 
+export const basic = (user: string, secret: string) => ({ authorization: `Basic ${Buffer.from(`${user}:${secret}`).toString("base64")}` });
+
+/** The address of a tool people run themselves, without the page they copied it from (/job/shop, /app#/...). */
+export const toolAddress = (provider: Provider, raw: string | undefined, pages: RegExp) =>
+  normalizeWordPressSite((raw ?? "").trim().replace(/^((?:https?:\/\/)?[^/]+)(.*)$/i, (_, host: string, path: string) => host + path.replace(pages, "")), provider);
+
+/** A repository's address without a username or token someone put in it. */
+export const cleanRepo = (url: string | null | undefined) => url?.replace(/^([a-z+]+:\/\/)[^/@]*@/i, "$1") ?? null;
+
+export const isoTime = (ms?: number | null) => (ms ? new Date(ms).toISOString() : null);
+
 /** The first of these reads the key allows. A key made with only some permissions still connects. */
 export async function firstAllowed<T>(reads: (() => Promise<T>)[]): Promise<T> {
   let error: unknown;
@@ -101,6 +118,9 @@ export function named<T>(provider: Provider, noun: string, name: string | undefi
   if (kept.length === 0) throw new ProviderError(provider, 404, missing(label(provider), noun, name, rows.map((r) => namesOf(r).find(Boolean) ?? "")));
   return kept;
 }
+
+/** Several things share that name (one app per team, "Build" in every project): say which there are, never pick one. */
+export const several = (names: string[]) => ({ several: names.slice(0, 30), next: "More than one has that name. Ask again with one of these, written the same way." });
 
 const NOT_CONTENT = /^(_.*|sys|id|uuid|nodeType|marks|markDefs|spans|direction|dimensions|variation|slice_label|link_type|isBroken)$/;
 const MAX_FIELDS = 60;

@@ -1,5 +1,5 @@
-import { ProviderError, serviceJson, type Credential, type FetchLike, type MoreProvider, type VerifiedCredential } from "@/lib/ask/providers";
-import { bearer, contentFields, countLabel, enc, firstAllowed, isSame, listed, missing, named, readDns, refused, type Read, type What } from "@/lib/ask/service-kit";
+import { ProviderError, serviceJson, type Credential, type FetchLike, type MoreProvider } from "@/lib/ask/providers";
+import { basic, bearer, contentFields, countLabel, enc, firstAllowed, isSame, listed, missing, named, readDns, refused, type Read, type Reader, type Verify, type What } from "@/lib/ask/service-kit";
 import { clipText } from "@/lib/ask/tool-kit";
 
 /**
@@ -33,11 +33,7 @@ export const EXTRA_READS = {
   prismic: ["content"],
 } as const satisfies Record<ExtraProvider, readonly What[]>;
 
-type Reader = (cred: Credential, read: Read) => Promise<unknown>;
-type Verify = (cred: Credential, input: Credential, fetchImpl?: FetchLike) => Promise<VerifiedCredential>;
-
 const invalid = (provider: ExtraProvider, message: string) => new ProviderError(provider, 400, message);
-const basic = (user: string, secret: string) => ({ authorization: `Basic ${Buffer.from(`${user}:${secret}`).toString("base64")}` });
 const shortBranch = (ref?: string) => ref?.replace(/^refs\/heads\//, "") ?? null;
 
 // ---------- CircleCI ----------
