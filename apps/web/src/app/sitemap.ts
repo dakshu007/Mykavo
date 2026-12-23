@@ -9,9 +9,11 @@ import { DOC_SECTIONS, allDocArticles } from "@/config/docs";
 import { embedUrl, getTutorialVideos, watchPath } from "@/lib/youtube";
 import { videoSitemapDescription, xmlEscape } from "@/lib/seo/video-sitemap";
 
-// Regenerated at most once an hour, so newly published blog posts appear
-// without a redeploy but crawlers do not run a function on every fetch.
-export const revalidate = 3600;
+// Built on every request, never at build time: the build has no DATABASE_URL,
+// so a prerendered sitemap had no blog posts and the first crawler after each
+// deploy was told most of the site was gone. 0 rather than force-dynamic,
+// which would also stop the YouTube requests below from being cached.
+export const revalidate = 0;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const routes = [
@@ -154,11 +156,10 @@ interface DatedSlug {
 }
 
 /**
- * Every live post and author. A database hiccup used to drop them all, so
- * search engines were told for an hour that two thirds of the site was gone.
- * Now it is tried again, and if it still fails the refresh fails too: Next
- * keeps serving the last good sitemap. Only a build without a database is
- * allowed to go on without them.
+ * Every live post and author. A database hiccup is tried again, and if it
+ * still fails the request fails too. An error is safe: search engines keep
+ * the sitemap they have and come back. A short list with a 200 is not: it
+ * tells them the missing pages are gone.
  */
 async function loadBlogEntries(): Promise<{ posts: DatedSlug[]; authors: DatedSlug[] }> {
   for (let attempt = 1; ; attempt++) {
@@ -175,7 +176,6 @@ async function loadBlogEntries(): Promise<{ posts: DatedSlug[]; authors: DatedSl
         await new Promise((r) => setTimeout(r, 400 * attempt));
         continue;
       }
-      if (process.env.NEXT_PHASE === "phase-production-build") return { posts: [], authors: [] };
       throw err;
     }
   }
