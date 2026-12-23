@@ -41,6 +41,16 @@ export const CHANGELOG: ChangelogRelease[] = [
         text: "Press Keep watching this under a result, and every scheduled scan checks it again and alerts you when it changes.",
         href: "/ask-kavo",
       },
+      {
+        kind: "improved",
+        text: "On the Ask Kavo home screen, press This was me on a change you made yourself. It is marked as yours, does not alert you again, and you can undo it.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "improved",
+        text: "Each website on that screen now shows its latest SEO score. Press the score to open the SEO Engineer for that website.",
+        href: "/ask-kavo",
+      },
     ],
   },
   {

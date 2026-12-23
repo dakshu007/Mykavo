@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowRight, ChevronRight, ListChecks, PenLine, Plus, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, Check, ChevronRight, ListChecks, PenLine, Plus, ScanSearch, TrendingDown, TrendingUp, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import { KavoMark } from "@/components/ask/kavo-mark";
 import { mainUrl } from "@/lib/ask/host";
 import type { Briefing, BriefingSite, SiteState } from "@/lib/ask/briefing";
@@ -40,6 +40,7 @@ export function EmptyState({
   onSite,
   onFixes,
   onSeo,
+  onRefresh,
   onKeywords,
   signedIn,
 }: {
@@ -54,12 +55,17 @@ export function EmptyState({
   onPlaybook: (playbook: SlashCommand) => void;
   onSite: (site: string) => void;
   onFixes: () => void;
-  onSeo: () => void;
+  /** Opens the SEO Engineer on one site, or on the one audited last. */
+  onSeo: (websiteId: string | null) => void;
+  /** Loads the briefing again after a change on it was marked. */
+  onRefresh: () => Promise<void>;
   onKeywords: (websiteId: string | null) => void;
   signedIn: boolean;
 }) {
   const [group, setGroup] = useState<PlaybookGroup | null>(null);
   const openFixes = openFixCount(fixes);
+  const mine = useThisWasMe(onRefresh);
+  const onMine = briefing?.canApprove ? mine.mark : null;
 
   return (
     <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-[max(2.5rem,17svh)] sm:px-6">
@@ -117,7 +123,7 @@ export function EmptyState({
             </button>
             <ul className="divide-y divide-kv-ink/8 border-y border-kv-ink/8">
               {group === "audit" && signedIn ? (
-                <PlaybookRow label="SEO Engineer" description="Check every page and see what to fix first" onClick={onSeo} />
+                <PlaybookRow label="SEO Engineer" description="Check every page and see what to fix first" onClick={() => onSeo(null)} />
               ) : null}
               {SLASH_COMMANDS.filter((c) => c.group === group && !c.needsThread).map((c) => (
                 <PlaybookRow key={c.id} label={c.label} description={c.description} onClick={() => onPlaybook(c)} />
@@ -127,13 +133,23 @@ export function EmptyState({
         ) : null}
       </div>
 
-      {start && !group ? <StartHere start={start} onStart={onStart} onFixes={onFixes} /> : null}
+      {briefing ? <MarkedNotice mine={mine} /> : null}
+
+      {start && !group ? <StartHere start={start} onStart={onStart} onFixes={onFixes} onMine={onMine} busy={mine.busy} /> : null}
       {!start && !group && (!signedIn || briefing) ? <HowItGoes /> : null}
 
       {briefing && !group ? (
         <div className="mt-4 space-y-4">
           {briefing.totalSites > 0 ? (
-            <SitesNow briefing={briefing} onSite={onSite} onPrompt={onPrompt} onAdd={() => onPlaybook(ADD_SITE_COMMAND)} />
+            <SitesNow
+              briefing={briefing}
+              onSite={onSite}
+              onPrompt={onPrompt}
+              onSeo={onSeo}
+              onMine={onMine}
+              busy={mine.busy}
+              onAdd={() => onPlaybook(ADD_SITE_COMMAND)}
+            />
           ) : null}
           {briefing.keywords ? <CloseToTheTop teaser={briefing.keywords} onKeywords={onKeywords} onPrompt={onPrompt} /> : null}
         </div>
@@ -142,9 +158,94 @@ export function EmptyState({
   );
 }
 
+interface MarkedChange {
+  id: string;
+  title: string;
+  host: string;
+}
+
+/**
+ * "This was me": says a change was expected, the same decision as Approve on
+ * the change's page, so later scans stay quiet about it. One tap, and one tap
+ * to take it back.
+ */
+function useThisWasMe(onRefresh: () => Promise<void>) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [marked, setMarked] = useState<MarkedChange | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function decide(change: MarkedChange, action: "approve" | "reopen") {
+    if (busy) return;
+    setBusy(change.id);
+    setError(null);
+    try {
+      const res = await fetch(`/api/changes/${encodeURIComponent(change.id)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      if (!res.ok) throw new Error("not saved");
+      await onRefresh();
+      setMarked(action === "approve" ? change : null);
+    } catch {
+      setError(action === "approve" ? "That was not saved. Please try again." : "Could not undo that. Please try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return {
+    busy,
+    marked,
+    error,
+    mark: (change: MarkedChange) => void decide(change, "approve"),
+    undo: () => marked && void decide(marked, "reopen"),
+  };
+}
+
+function MarkedNotice({ mine }: { mine: ReturnType<typeof useThisWasMe> }) {
+  const { marked, error, busy } = mine;
+  const undo = useRef<HTMLButtonElement>(null);
+  // The button that was pressed is gone with its change, so the keyboard lands on Undo.
+  useEffect(() => {
+    if (marked) undo.current?.focus({ preventScroll: true });
+  }, [marked]);
+  return (
+    <div role="status">
+      {error ? <p className="mt-6 text-center text-[13.5px] leading-5 text-kv-red">{error}</p> : null}
+      {marked && !error ? (
+        <div className="ask-msg-in mt-6 flex items-center gap-3 rounded-2xl border border-kv-ink/10 px-4 py-2.5 text-[13.5px] leading-5 sm:px-5">
+          <Check className="size-4 shrink-0 text-kv-mut" aria-hidden />
+          <p className="min-w-0 flex-1 break-words">
+            <span className="font-medium">Marked as yours.</span>{" "}
+            <span className="text-kv-mut">
+              {marked.title} on {marked.host}. This one will not alert you again.
+            </span>
+          </p>
+          <button ref={undo} type="button" onClick={mine.undo} disabled={busy !== null} className={`${panelAction} mr-0 text-kv-ink disabled:opacity-60`}>
+            Undo
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** The one thing to do first: what, why, and a button that does it. */
-function StartHere({ start, onStart, onFixes }: { start: StartStep; onStart: (question: string) => void; onFixes: () => void }) {
-  const { run } = start;
+function StartHere({
+  start,
+  onStart,
+  onFixes,
+  onMine,
+  busy,
+}: {
+  start: StartStep;
+  onStart: (question: string) => void;
+  onFixes: () => void;
+  onMine: ((change: MarkedChange) => void) | null;
+  busy: string | null;
+}) {
+  const { run, change } = start;
   return (
     <section aria-labelledby="start-here" className="ask-msg-in mt-9 flex flex-col gap-4 rounded-[22px] bg-kv-pale2 px-5 py-4 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
@@ -154,6 +255,16 @@ function StartHere({ start, onStart, onFixes }: { start: StartStep; onStart: (qu
         </h2>
         <p className="mt-0.5 text-[13.5px] leading-5 text-kv-mut">{start.why}</p>
       </div>
+      {change && onMine ? (
+        <button
+          type="button"
+          onClick={() => onMine(change)}
+          disabled={busy !== null}
+          className="order-last -my-2 h-10 shrink-0 rounded-full px-3 text-[14px] font-medium text-kv-body underline-offset-4 transition-colors hover:text-kv-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:opacity-60 sm:order-none sm:my-0"
+        >
+          {busy === change.id ? "Saving" : "This was me"}
+        </button>
+      ) : null}
       <button
         type="button"
         onClick={() => (run.kind === "prompt" ? onStart(run.prompt) : onFixes())}
@@ -308,11 +419,17 @@ function SitesNow({
   briefing,
   onSite,
   onPrompt,
+  onSeo,
+  onMine,
+  busy,
   onAdd,
 }: {
   briefing: Briefing;
   onSite: (site: string) => void;
   onPrompt: (prompt: string) => void;
+  onSeo: (websiteId: string) => void;
+  onMine: ((change: MarkedChange) => void) | null;
+  busy: string | null;
   onAdd: () => void;
 }) {
   const { needAttention, totalSites, sites } = briefing;
@@ -334,7 +451,7 @@ function SitesNow({
         <ul className="divide-y divide-kv-ink/8 border-t border-kv-ink/8">
           {urgent.map((s) => (
             <li key={s.id}>
-              <SiteRow site={s} onSite={onSite} onPrompt={onPrompt} />
+              <SiteRow site={s} onSite={onSite} onPrompt={onPrompt} onSeo={onSeo} onMine={onMine} busy={busy} />
             </li>
           ))}
         </ul>
@@ -348,15 +465,17 @@ function SitesNow({
                 {STATES[g.state].label}
               </span>
               {g.sites.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => onSite(s.host)}
-                  aria-label={`${s.host}: audit it`}
-                  className="max-w-full truncate rounded py-1 text-kv-body underline-offset-4 hover:text-kv-ink hover:underline focus-visible:outline-2 focus-visible:outline-kv-ink"
-                >
-                  {s.host}
-                </button>
+                <span key={s.id} className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onSite(s.host)}
+                    aria-label={`${s.host}: audit it`}
+                    className="max-w-full truncate rounded py-1 text-kv-body underline-offset-4 hover:text-kv-ink hover:underline focus-visible:outline-2 focus-visible:outline-kv-ink"
+                  >
+                    {s.host}
+                  </button>
+                  <SeoScore site={s} onSeo={onSeo} />
+                </span>
               ))}
             </div>
           ))}
@@ -371,29 +490,53 @@ function SitesNow({
   );
 }
 
-function SiteRow({ site: s, onSite, onPrompt }: { site: BriefingSite; onSite: (site: string) => void; onPrompt: (prompt: string) => void }) {
+/**
+ * One site that needs a look. The whole row presses the main button, which is
+ * stretched over it; the score and "This was me" sit above and press alone.
+ */
+function SiteRow({
+  site: s,
+  onSite,
+  onPrompt,
+  onSeo,
+  onMine,
+  busy,
+}: {
+  site: BriefingSite;
+  onSite: (site: string) => void;
+  onPrompt: (prompt: string) => void;
+  onSeo: (websiteId: string) => void;
+  onMine: ((change: MarkedChange) => void) | null;
+  busy: string | null;
+}) {
   const tone = s.state === "attention" ? "text-kv-amber" : "text-kv-red";
   const { top } = s;
+  const detail = top ? top.title : s.state === "down" ? "Not answering right now" : "The last scan did not finish";
+  const action = s.state === "down" ? "Check it" : top ? "Find the cause" : "Audit it";
   return (
-    <button
-      type="button"
-      onClick={() =>
-        s.state === "down"
-          ? onPrompt(`MyKavo says ${s.host} is down. Check it now: is it reachable, what is wrong, and how do I get it back?`)
-          : top
-            ? onPrompt(`MyKavo detected "${top.title}" on ${s.host} (change id: ${top.id}). Is it a problem, what caused it, and how do I fix it or undo it?`)
-            : onSite(s.host)
-      }
-      className={`${panelRow} group`}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-2">
+    <div className="group relative flex flex-wrap items-center gap-x-4 px-4 py-3 transition-colors hover:bg-kv-ink/4 sm:flex-nowrap sm:gap-x-2 sm:px-5">
+      <div className="min-w-0 flex-1 sm:pr-2">
+        <div className="flex min-w-0 items-center gap-2">
           <span className={`size-2 shrink-0 rounded-full ${STATES[s.state].dot}`} aria-hidden />
-          <span className="truncate text-[14.5px] font-medium leading-5">{s.host}</span>
+          <button
+            type="button"
+            aria-label={`${s.host}, ${STATES[s.state].label}. ${detail}. ${action}`}
+            onClick={() =>
+              s.state === "down"
+                ? onPrompt(`MyKavo says ${s.host} is down. Check it now: is it reachable, what is wrong, and how do I get it back?`)
+                : top
+                  ? onPrompt(`MyKavo detected "${top.title}" on ${s.host} (change id: ${top.id}). Is it a problem, what caused it, and how do I fix it or undo it?`)
+                  : onSite(s.host)
+            }
+            className="truncate text-left text-[14.5px] font-medium leading-5 outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:outline-offset-[-2px] focus-visible:after:outline-kv-ink"
+          >
+            {s.host}
+          </button>
           <span className={`shrink-0 text-[12.5px] leading-5 ${tone}`}>{STATES[s.state].label}</span>
-        </span>
-        <span className="mt-0.5 block min-w-0 pl-4 text-[13px] leading-5 text-kv-mut sm:flex sm:gap-1.5">
-          <span className="line-clamp-2 sm:line-clamp-1">{top ? top.title : s.state === "down" ? "Not answering right now" : "The last scan did not finish"}</span>
+          <SeoScore site={s} onSeo={onSeo} />
+        </div>
+        <p className="mt-0.5 min-w-0 pl-4 text-[13px] leading-5 text-kv-mut sm:flex sm:gap-1.5">
+          <span className="line-clamp-2 sm:line-clamp-1">{detail}</span>
           {top ? (
             <span className="block shrink-0 text-[12.5px] text-kv-faint">
               <span className="hidden sm:inline">· </span>
@@ -401,9 +544,37 @@ function SiteRow({ site: s, onSite, onPrompt }: { site: BriefingSite; onSite: (s
               {s.open > 1 ? ` · ${s.open - 1} more` : ""}
             </span>
           ) : null}
-        </span>
-      </span>
-      <RowAction>{s.state === "down" ? "Check it" : top ? "Find the cause" : "Audit it"}</RowAction>
+        </p>
+      </div>
+      <RowAction>{action}</RowAction>
+      {top && s.state !== "down" && onMine ? (
+        <div className="basis-full pl-4 pt-2 sm:basis-auto sm:p-0">
+          <button
+            type="button"
+            onClick={() => onMine({ id: top.id, title: top.title, host: s.host })}
+            disabled={busy !== null}
+            aria-label={`This was me: ${top.title} on ${s.host}`}
+            className="relative inline-flex h-8 items-center whitespace-nowrap rounded-full border border-kv-ink/12 px-3 text-[13px] text-kv-body transition-colors hover:border-kv-ink/40 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink disabled:opacity-60"
+          >
+            {busy === top.id ? "Saving" : "This was me"}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The site's last audit score; pressing it opens the SEO Engineer on that site. */
+function SeoScore({ site: s, onSeo }: { site: BriefingSite; onSeo: (websiteId: string) => void }) {
+  if (s.seoScore === undefined) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onSeo(s.id)}
+      aria-label={`${s.host}: SEO score ${s.seoScore} out of 100. Open the SEO Engineer`}
+      className="relative inline-flex h-6 shrink-0 items-center gap-1 rounded-md bg-kv-ink/6 px-1.5 text-[12px] tabular-nums text-kv-mut transition-colors hover:bg-kv-ink/12 hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-kv-ink"
+    >
+      SEO <span className="font-semibold text-kv-ink">{s.seoScore}</span>
     </button>
   );
 }

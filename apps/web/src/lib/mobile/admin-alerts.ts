@@ -116,12 +116,12 @@ export function pulseAlerts(i: AlertInputs): PulseAlert[] {
 
 /** Monthly recurring revenue from active subscriptions, yearly plans spread over 12. */
 export function monthlyRevenue(
-  subs: { planId: string; billingInterval: string }[],
-  price: (planId: string) => { monthly: number; yearly: number },
+  subs: { planId: string; billingInterval: string; priceSet?: string }[],
+  price: (planId: string, priceSet?: string) => { monthly: number; yearly: number },
 ): number {
   let total = 0;
   for (const s of subs) {
-    const p = price(s.planId);
+    const p = price(s.planId, s.priceSet);
     total += s.billingInterval === "year" && p.yearly > 0 ? p.yearly / 12 : p.monthly;
   }
   return Math.round(total * 100) / 100;

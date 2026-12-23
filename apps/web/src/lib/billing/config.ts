@@ -4,7 +4,7 @@
  * overridable by env so test/live and product changes need no code edit.
  */
 
-import type { BillingInterval } from "@mykavo/shared/plan-tier";
+import { CURRENT_PRICE_SET, type BillingInterval, type PriceSet } from "@mykavo/shared/plan-tier";
 import { site } from "@/config/site";
 
 /** The monthly Pro product id in Dodo (LIVE-mode product; override via env). */
@@ -20,8 +20,7 @@ export const DODO_STARTER_PRODUCT_ID =
   process.env.DODO_STARTER_PRODUCT_ID ?? "pdt_0NqfsjgjOLzIPXdwa8K9a";
 
 /**
- * Yearly products (12 months for the price of 10; LIVE-mode, override via
- * env). If any is ever unset, the monthly/yearly switch hides, so nobody is
+ * Yearly products (LIVE-mode, override via env). If any is ever unset, the monthly/yearly switch hides, so nobody is
  * offered a checkout that can't open.
  */
 export const DODO_STARTER_YEARLY_PRODUCT_ID =
@@ -40,24 +39,45 @@ export const PAID_PLAN_ORDER: readonly PaidPlan[] = ["starter", "pro", "agency"]
 export const PLANS_ON_SALE = ["pro", "agency"] as const satisfies readonly PaidPlan[];
 export type SalePlan = (typeof PLANS_ON_SALE)[number];
 
-const PRODUCTS: Record<BillingInterval, Record<PaidPlan, string>> = {
-  month: { starter: DODO_STARTER_PRODUCT_ID, pro: DODO_PRODUCT_ID, agency: DODO_AGENCY_PRODUCT_ID },
-  year: { starter: DODO_STARTER_YEARLY_PRODUCT_ID, pro: DODO_PRO_YEARLY_PRODUCT_ID, agency: DODO_AGENCY_YEARLY_PRODUCT_ID },
-};
+type Products = Record<BillingInterval, Record<PaidPlan, string>>;
 
-/** The Dodo product that sells a plan on an interval, or null when it isn't configured. */
+/**
+ * The Dodo products of each price list. A product's price is never edited in
+ * Dodo: a new list gets new products, and the old ones stay here so the
+ * people paying on them are still recognised and keep their price.
+ * Starter is off sale, so it has no 2027 products.
+ */
+const PRODUCTS: Record<PriceSet, Products> = {
+  "2026": {
+    month: { starter: DODO_STARTER_PRODUCT_ID, pro: DODO_PRODUCT_ID, agency: DODO_AGENCY_PRODUCT_ID },
+    year: { starter: DODO_STARTER_YEARLY_PRODUCT_ID, pro: DODO_PRO_YEARLY_PRODUCT_ID, agency: DODO_AGENCY_YEARLY_PRODUCT_ID },
+  },
+  // Pro $39 and $348, Agency $129 and $1,188. Fill these in before switching.
+  "2027": {
+    month: { starter: "", pro: process.env.DODO_PRO_2027_PRODUCT_ID ?? "", agency: process.env.DODO_AGENCY_2027_PRODUCT_ID ?? "" },
+    year: { starter: "", pro: process.env.DODO_PRO_2027_YEARLY_PRODUCT_ID ?? "", agency: process.env.DODO_AGENCY_2027_YEARLY_PRODUCT_ID ?? "" },
+  },
+};
+const PRICE_SET_IDS = Object.keys(PRODUCTS) as PriceSet[];
+
+/**
+ * The Dodo product that sells a plan today, or null when it isn't configured.
+ * Starter falls back to its only products, which are recognised and not sold.
+ */
 export function productIdForPlan(plan: PaidPlan, interval: BillingInterval = "month"): string | null {
-  return PRODUCTS[interval][plan] || null;
+  return PRODUCTS[plan === "starter" ? "2026" : CURRENT_PRICE_SET][interval][plan] || null;
 }
 
-/** The plan and interval a Dodo product sells, or null for a product we don't recognise. */
+/** The plan, interval and price list a Dodo product sells, or null for a product we don't recognise. */
 export function productInfo(
   productId: string | null | undefined,
-): { plan: PaidPlan; interval: BillingInterval } | null {
+): { plan: PaidPlan; interval: BillingInterval; priceSet: PriceSet } | null {
   if (!productId) return null;
-  for (const interval of ["month", "year"] as const) {
-    for (const plan of PAID_PLAN_ORDER) {
-      if (PRODUCTS[interval][plan] && PRODUCTS[interval][plan] === productId) return { plan, interval };
+  for (const priceSet of PRICE_SET_IDS) {
+    for (const interval of ["month", "year"] as const) {
+      for (const plan of PAID_PLAN_ORDER) {
+        if (PRODUCTS[priceSet][interval][plan] === productId) return { plan, interval, priceSet };
+      }
     }
   }
   return null;
@@ -69,7 +89,7 @@ export function planForProductId(productId: string | null | undefined): PaidPlan
 }
 
 /** Whether every plan on sale can be bought yearly: the switch shows only then. */
-export const yearlyBillingEnabled = PLANS_ON_SALE.every((plan) => Boolean(PRODUCTS.year[plan]));
+export const yearlyBillingEnabled = PLANS_ON_SALE.every((plan) => Boolean(productIdForPlan(plan, "year")));
 
 export const DODO_WEBHOOK_SECRET = process.env.DODO_WEBHOOK_SECRET ?? "";
 export const DODO_API_KEY = process.env.DODO_API_KEY ?? "";
@@ -83,29 +103,31 @@ const CHECKOUT_BASE =
     ? "https://checkout.dodopayments.com/buy"
     : "https://test.checkout.dodopayments.com/buy");
 
+const MANDATE_FLOOR_BY_SET: Record<PriceSet, number> = { "2026": 10_000, "2027": 15_000 };
+
 /**
  * The autopay limit Indian cards register with the bank, in rupees.
  *
  * Dodo's default is Rs 15,000 - the RBI no-extra-authentication ceiling - and
  * customers read that as "MyKavo may take Rs 15,000 from my account". The
  * bank registers max(this floor, the actual charge), so a lower floor still
- * bills correctly. Rs 10,000 covers Agency ($79 plus GST, with room for the
- * exchange rate), so a Pro customer who upgrades to Agency later is not
+ * bills correctly. Rs 10,000 covers Agency at $79 plus GST with room for the
+ * exchange rate, and Rs 15,000 covers it at $129, so a Pro customer who upgrades to Agency later is not
  * declined for going over the limit they first approved.
  *
  * Indian cards only: UPI AutoPay under Rs 15,000 always shows Rs 15,000 - an
  * NPCI rule no merchant can change.
  */
 export const DODO_MANDATE_FLOOR_INR = (() => {
-  const raw = Number(process.env.DODO_MANDATE_FLOOR_INR ?? 10000);
-  return Number.isFinite(raw) && raw >= 500 && raw <= 15000 ? Math.round(raw) : 10000;
+  const raw = Number(process.env.DODO_MANDATE_FLOOR_INR ?? MANDATE_FLOOR_BY_SET[CURRENT_PRICE_SET]);
+  return Number.isFinite(raw) && raw >= 500 && raw <= 15000 ? Math.round(raw) : MANDATE_FLOOR_BY_SET[CURRENT_PRICE_SET];
 })();
 
 /** Whether the checkout button can be shown (product configured). */
-export const billingEnabled = Boolean(DODO_PRODUCT_ID);
+export const billingEnabled = Boolean(productIdForPlan("pro"));
 
 /** Whether Agency can be bought or upgraded to. */
-export const agencyBillingEnabled = Boolean(DODO_AGENCY_PRODUCT_ID);
+export const agencyBillingEnabled = Boolean(productIdForPlan("agency"));
 
 /** REST API base for the active mode (test vs live). */
 export function dodoApiBase(): string {

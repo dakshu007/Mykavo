@@ -5,6 +5,7 @@ import { CHANGELOG, CHANGELOG_PATH } from "@/config/changelog";
 import { allDocArticles } from "@/config/docs";
 import { TOOLS } from "@/config/tools";
 import { getPlan } from "@/config/plans";
+import { YEARLY } from "@/config/prices";
 import { AI_KEYWORDS_NAME, FREE_REWRITES_PER_POST, FREE_VISIBLE_KEYWORDS, keywordAllowance, keywordAllowanceSummary } from "@/config/ai-keywords";
 
 const free = getPlan("free");
@@ -80,7 +81,7 @@ The second half of MyKavo, in the dashboard under "AI Keywords":
 - Agency: $${agency.priceMonthlyUsd}/month - ${agency.limits.websites} websites, ${agency.limits.pagesPerWebsite} monitored pages per website, daily scans, 1-year history, white-label client reports with automatic client emails, up to ${agency.limits.maxMembers} team members, ${keywordAllowance("agency")} a month. For agencies running client websites.
 - New accounts: every new account starts on the Free plan, no card. Upgrade to a paid plan from Billing at any time.
 - The WordPress plugin is included on every plan; its automatic update checks (Safe Updates) come with Pro and Agency
-- Monthly or yearly billing via Dodo Payments (yearly is 12 months for the price of 10); cancel anytime
+- Monthly or yearly billing via Dodo Payments (yearly gives ${YEARLY.deal}); cancel anytime
 
 ## Honest comparison with other tools
 

@@ -1012,17 +1012,24 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     };
   }, []);
 
+  /** `fresh` skips the minute-long browser copy: something on it was just changed. */
+  const loadBriefing = useCallback(
+    (fresh = false) =>
+      fetch("/api/ask/briefing", fresh ? { cache: "reload" } : undefined)
+        .then((res) => (res.ok ? (res.json() as Promise<Briefing>) : null))
+        .then((data) => data && setBriefing(data))
+        .then(() => undefined, () => undefined),
+    [],
+  );
+
   // How their sites are doing, for the first screen. Not needed when a chat is opened directly.
   const wantsBriefing = signedIn && messages.length === 0 && briefing === null;
   const briefingAsked = useRef(false);
   useEffect(() => {
     if (!wantsBriefing || briefingAsked.current || initialQuestion || new URLSearchParams(window.location.search).get("c")) return;
     briefingAsked.current = true;
-    void fetch("/api/ask/briefing")
-      .then((res) => (res.ok ? (res.json() as Promise<Briefing>) : null))
-      .then((data) => data && setBriefing(data))
-      .catch(() => undefined);
-  }, [wantsBriefing, initialQuestion]);
+    void loadBriefing();
+  }, [wantsBriefing, initialQuestion, loadBriefing]);
 
   // The welcome tour waits for the first screen to settle and for the cookie banner to be answered,
   // so the two never stack on top of each other.
@@ -1348,7 +1355,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                 start={startStep(briefing, openFixes)}
                 onStart={(question) => void send(question)}
                 onFixes={() => setShowFixes(true)}
-                onSeo={() => setSeo({ websiteId: null })}
+                onSeo={(websiteId) => setSeo({ websiteId })}
+                onRefresh={() => loadBriefing(true)}
                 onKeywords={(websiteId) => setKeywords({ websiteId, problem: false })}
                 onPrompt={(prompt) => {
                   setInput(prompt);

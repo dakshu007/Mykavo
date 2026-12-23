@@ -1,6 +1,6 @@
 import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import type { SupportArticle } from "./types";
-import { AGENCY_PRICE, AGENCY_YEARLY_PRICE, PRO_PRICE, PRO_YEARLY_PRICE } from "@/config/prices";
+import { AGENCY_PRICE, AGENCY_YEARLY_PRICE, PRO_PRICE, PRO_YEARLY_PRICE, YEARLY } from "@/config/prices";
 
 export const ARTICLES: SupportArticle[] = [
   {
@@ -708,7 +708,7 @@ export const ARTICLES: SupportArticle[] = [
     ],
     keywords: ["annual", "yearly", "year", "lifetime"],
     answer:
-      `Yes. Pay yearly and you get 12 months for the price of 10: ${PRO_YEARLY_PRICE} a year for Pro and ${AGENCY_YEARLY_PRICE} a year for Agency. Monthly billing is ${PRO_PRICE}/month for Pro and ${AGENCY_PRICE}/month for Agency.\n\nTo pay yearly, open [Billing](/dashboard/billing), switch the plans to **Yearly** and upgrade. You can cancel any time, and you keep your plan until the end of the period you've paid for.\n\nThere's no lifetime or one-time payment option.`,
+      `Yes. Pay yearly and you get ${YEARLY.deal}: ${PRO_YEARLY_PRICE} a year for Pro and ${AGENCY_YEARLY_PRICE} a year for Agency. Monthly billing is ${PRO_PRICE}/month for Pro and ${AGENCY_PRICE}/month for Agency.\n\nTo pay yearly, open [Billing](/dashboard/billing), switch the plans to **Yearly** and upgrade. You can cancel any time, and you keep your plan until the end of the period you've paid for.\n\nThere's no lifetime or one-time payment option.`,
     related: ["billing-plans-prices", "billing-discount-code", "billing-cancel"],
     evalQuestions: [
       "can i be invoiced once for the whole year",

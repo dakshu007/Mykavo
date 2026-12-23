@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getPlan, plans, formatLimit, resolvePlan, nextPlanUp } from "./plans";
-import { includesClientReports, PLAN_PRICES_USD } from "@mykavo/shared";
+import { CURRENT_PRICE_SET, includesClientReports, PLAN_PRICES_USD } from "@mykavo/shared";
+import { PLANS_ON_SALE, productIdForPlan, productInfo } from "@/lib/billing/config";
 
 describe("plans config", () => {
   it("sells exactly three plans: free, pro and agency", () => {
@@ -22,9 +23,18 @@ describe("plans config", () => {
     expect(PLAN_PRICES_USD.pro).toBeGreaterThan(12);
   });
 
-  // "12 months for the price of 10" is written on the pricing page and in support answers.
-  it("sells a year for the price of ten months", () => {
-    for (const plan of plans) expect(plan.priceYearlyUsd).toBe(plan.priceMonthlyUsd * 10);
+  it("keeps a customer on the price list they bought on", () => {
+    expect(resolvePlan("pro", false, false, null, "2026")).toMatchObject({ priceMonthlyUsd: 20, priceYearlyUsd: 200 });
+    expect(resolvePlan("agency", false, false, null, "2027")).toMatchObject({ priceMonthlyUsd: 129, priceYearlyUsd: 1188 });
+    // Only the price differs.
+    expect(resolvePlan("pro", false, false, null, "2027").limits).toEqual(getPlan("pro").limits);
+  });
+
+  it("is only on a price list whose every product can be bought", () => {
+    for (const plan of PLANS_ON_SALE) {
+      expect(productInfo(productIdForPlan(plan))).toEqual({ plan, interval: "month", priceSet: CURRENT_PRICE_SET });
+      expect(productInfo(productIdForPlan(plan, "year"))).toEqual({ plan, interval: "year", priceSet: CURRENT_PRICE_SET });
+    }
   });
 
   it("reads every price from the shared price table", () => {

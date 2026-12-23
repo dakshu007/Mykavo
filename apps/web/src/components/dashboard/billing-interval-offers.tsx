@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { YEARLY } from "@/config/prices";
 
 type Interval = "month" | "year";
 
@@ -55,7 +56,7 @@ export function BillingIntervalOffers({
           </button>
         </div>
         <p className="text-[13px] text-ink-secondary">
-          {interval === "year" ? "12 months for the price of 10." : monthlyNote}
+          {interval === "year" ? `You get ${YEARLY.deal}.` : monthlyNote}
         </p>
       </div>
       {interval === "year" ? yearly : monthly}

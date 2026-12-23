@@ -23,7 +23,7 @@ import {
   organizationNode,
   softwareApplicationNode,
 } from "@/lib/seo/structured-data";
-import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
+import { AGENCY_PRICE, AGENCY_YEARLY_PRICE, PRO_PRICE, PRO_YEARLY_PRICE, YEARLY } from "@/config/prices";
 import { ENGINES, type Engine } from "@/config/engines";
 import { ASK_MODELS, allowedModels, askQuotaFor, canUseFixes } from "@/lib/ask/limits";
 
@@ -168,8 +168,8 @@ const pricingFaqs = [
   {
     q: "Do you offer annual billing?",
     a: yearlyBillingEnabled
-      ? `Yes. Pay yearly and get 12 months for the price of 10: Pro $${getPlan("pro").priceYearlyUsd} and Agency $${getPlan("agency").priceYearlyUsd} a year. Switch between monthly and yearly above the plans.`
-      : "Monthly billing for now; yearly plans with two months free are coming soon.",
+      ? `Yes. Pay yearly and get ${YEARLY.deal}: Pro ${PRO_YEARLY_PRICE} and Agency ${AGENCY_YEARLY_PRICE} a year. Switch between monthly and yearly above the plans.`
+      : "Monthly billing for now; yearly plans at a lower price are coming soon.",
   },
 ];
 
@@ -286,7 +286,7 @@ export default function PricingPage() {
           <h2 className={`${fontDisplay} mb-8 text-center text-3xl text-[#151515] sm:text-4xl`}>
             Every plan, side by side.
           </h2>
-          <div className="mx-auto max-w-4xl overflow-x-auto rounded-2xl border border-[#151515] bg-white p-6 shadow-[6px_6px_0_#FFD400,6px_6px_0_1px_#151515]">
+          <div className="mx-auto max-w-4xl overflow-x-auto rounded-2xl border border-[#151515] bg-white p-6 shadow-[6px_6px_0_#FFD400,6px_6px_0_1px_#151515]" tabIndex={0} role="region" aria-label="Plan comparison">
             <table className="w-full min-w-130 text-left">
               <thead>
                 <tr className="border-b border-black/10">

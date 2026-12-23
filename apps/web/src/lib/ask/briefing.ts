@@ -16,6 +16,8 @@ export interface BriefingSite {
   /** Unreviewed changes of medium severity or higher. */
   open: number;
   lastScanAt: string | null;
+  /** The health score of the newest finished site audit, 0 to 100. Absent before the first one. */
+  seoScore?: number;
   /** The most severe of those changes, the newest one when several tie. */
   top?: BriefingChange;
 }
@@ -32,6 +34,8 @@ export interface Briefing {
   /** All monitored websites; `sites` lists the ones that need attention first, at most MAX_SITES. */
   totalSites: number;
   needAttention: number;
+  /** Whether this person may mark a change as expected (everyone but a viewer). */
+  canApprove: boolean;
   /** Searches worth winning, or the offer to connect Search Console. Absent when there is nothing to say. */
   keywords?: KeywordTeaser;
 }
@@ -56,9 +60,13 @@ export function buildBriefing(input: {
   downWebsiteIds: string[];
   /** At most one per website: its most severe open change. */
   topChanges: { id: string; websiteId: string; title: string; severity: ChangeSeverity; detectedAt: Date }[];
+  /** At most one per website: its newest finished audit. */
+  audits?: { websiteId: string; healthScore: number | null }[];
+  canApprove?: boolean;
 }): Briefing {
   const down = new Set(input.downWebsiteIds);
   const tops = new Map(input.topChanges.map((c) => [c.websiteId, c]));
+  const scores = new Map((input.audits ?? []).map((a) => [a.websiteId, a.healthScore]));
   const sites = input.websites.map((w): BriefingSite => {
     const mine = input.openChanges.filter((c) => c.websiteId === w.id);
     const open = mine.reduce((n, c) => n + c.count, 0);
@@ -75,12 +83,14 @@ export function buildBriefing(input: {
                 ? "ok"
                 : "waiting";
     const top = open > 0 && state !== "paused" ? tops.get(w.id) : undefined;
+    const seoScore = scores.get(w.id);
     return {
       id: w.id,
       host: hostOf(w.url),
       state,
       open,
       lastScanAt: w.lastScanAt?.toISOString() ?? null,
+      ...(typeof seoScore === "number" ? { seoScore } : {}),
       ...(top ? { top: { id: top.id, title: top.title, severity: top.severity, detectedAt: top.detectedAt.toISOString() } } : {}),
     };
   });
@@ -89,5 +99,6 @@ export function buildBriefing(input: {
     sites: sites.slice(0, MAX_SITES),
     totalSites: sites.length,
     needAttention: sites.filter((s) => URGENCY[s.state] <= URGENCY.attention).length,
+    canApprove: input.canApprove ?? false,
   };
 }

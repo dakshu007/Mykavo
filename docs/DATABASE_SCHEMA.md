@@ -35,6 +35,8 @@ Owns websites, subscription, usage, notification settings.
 ### Subscription
 `id, workspaceId (unique), stripeCustomerId, stripeSubscriptionId, stripePriceId, status, currentPeriodStart, currentPeriodEnd, cancelAtPeriodEnd, createdAt, updatedAt`
 
+`priceSet` is the price list the plan was bought on ("2026" by default), so a price change never touches existing customers. See `docs/PRICING.md`.
+
 ### ProcessedStripeEvent
 `id, stripeEventId (unique), eventType, processedAt` — guarantees idempotent webhook processing.
 

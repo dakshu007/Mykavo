@@ -1,34 +1,20 @@
 "use client";
 
 import { useId } from "react";
+import { YEARLY } from "@/config/prices";
 
 export type BillingInterval = "month" | "year";
 
-/** Whole dollars stay whole: $200, $16.67. */
-export function usd(amount: number): string {
-  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
-}
-
-/** What a year costs per month: $200 a year is $16.67 a month. */
-export function perMonth(yearlyUsd: number): number {
-  return Math.round((yearlyUsd / 12) * 100) / 100;
-}
-
-/** What yearly billing saves against twelve monthly payments. */
-export function yearlySaving(monthlyUsd: number, yearlyUsd: number): number {
-  return Math.max(0, monthlyUsd * 12 - yearlyUsd);
-}
-
 /**
  * The Monthly / Yearly switch: a pill with a thumb that slides between the
- * two, and a "2 months free" tag that lights up when yearly is on. A real
+ * two, and a tag with what yearly saves that lights up when yearly is on. A real
  * radio group underneath, so it works with the keyboard and screen readers.
  */
 export function BillingIntervalSwitch({
   value,
   onChange,
   tone = "light",
-  savingLabel = "2 months free",
+  savingLabel = YEARLY.label,
 }: {
   value: BillingInterval;
   onChange: (next: BillingInterval) => void;
