@@ -21,12 +21,18 @@
     "./blog-narration": "./src/blog-narration.ts",
     "./read-along": "./src/read-along.ts",
     "./storage-retention": "./src/storage-retention.ts",
-    "./storage-cost": "./src/storage-cost.ts"
+    "./storage-cost": "./src/storage-cost.ts",
+    "./customer-check": "./src/customer-check.ts",
+    "./money": "./src/money.ts",
+    "./robots-txt": "./src/robots-txt.ts"
   },
   "scripts": {
     "test": "vitest run"
   },
   "devDependencies": {
     "vitest": "^4.1.10"
+  },
+  "dependencies": {
+    "zod": "^4.4.3"
   }
 }

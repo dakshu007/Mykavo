@@ -2,7 +2,7 @@ import { z } from "zod";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { logger } from "@/lib/logger";
 import { requestStart, runRounds } from "@/lib/ask/agent";
-import { findOwnConversation, getAskViewer, jsonError, ndjsonStream } from "@/lib/ask/server";
+import { findOwnConversation, getAskViewer, isPhoneApp, jsonError, ndjsonStream } from "@/lib/ask/server";
 
 /**
  * Picks up an answer where the last request stopped. Requests end at 30s,
@@ -49,6 +49,7 @@ export async function POST(request: Request) {
       emit,
       signal,
       startedAt,
+      phone: isPhoneApp(request),
       // A step that keeps dropping is also worth thinking less about.
       slow: Math.max(input.slow ?? 0, Math.min(input.drops ?? 0, 3)),
     }),

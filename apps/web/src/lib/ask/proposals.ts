@@ -45,6 +45,8 @@ import {
   type Provider,
 } from "@/lib/ask/providers";
 import { findCloudflareZone, noMatch } from "@/lib/ask/service-lists";
+import { CUSTOMER_CHECK_KIND, parseCustomerCheck } from "@mykavo/shared/customer-check";
+import type { CustomerCheckView } from "@/lib/ask/customer-check-view";
 import { parseBlogPayload, type BlogPostView } from "@/lib/ask/blog-post-payload";
 import { credentialOf } from "@/lib/ask/tool-kit";
 
@@ -74,7 +76,7 @@ import { credentialOf } from "@/lib/ask/tool-kit";
 
 export type ActionKind = "cloudflare_purge" | "netlify_redeploy" | "vercel_redeploy" | "render_redeploy" | "webflow_publish";
 /** "blog_post": a draft from MyKavo's blog writer (blog-post.ts). It publishes nothing. */
-export type ProposalKind = "pull_request" | "gitlab_merge_request" | "blog_post" | ActionKind;
+export type ProposalKind = "pull_request" | "gitlab_merge_request" | "blog_post" | "customer_check" | ActionKind;
 
 /** The service each hosting action runs against. */
 export const ACTION_PROVIDER: Record<ActionKind, Provider> = {
@@ -106,7 +108,11 @@ export type ProposalStatus =
   | "rolling_back"
   | "rolled_back"
   | "dismissed"
-  | "failed";
+  | "failed"
+  /** Checks of what customers see: running, finished, or not on this plan. */
+  | "checking"
+  | "checked"
+  | "locked";
 
 /** Statuses after a merge, from which a rollback may be approved. */
 export const AFTER_MERGE: readonly ProposalStatus[] = ["merged", "live", "deploy_failed"];
@@ -270,6 +276,8 @@ export interface ProposalView {
   live?: LiveStatus;
   /** For blog posts: what is being written and how far it is. */
   post?: BlogPostView;
+  /** For checks of what customers see: the checks and their results. */
+  check?: CustomerCheckView;
 }
 
 /**
@@ -331,6 +339,8 @@ export function toView(row: {
     const p = parseBlogPayload(row.payload);
     view.target = p?.host ?? "";
     if (p) view.post = { websiteId: p.websiteId, keyword: p.keyword, postId: p.postId ?? null };
+  } else if (row.kind === CUSTOMER_CHECK_KIND) {
+    view.target = parseCustomerCheck(row.payload)?.host ?? "";
   } else {
     view.target = (row.payload as ActionPayload).target;
   }

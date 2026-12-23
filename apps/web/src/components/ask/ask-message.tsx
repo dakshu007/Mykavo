@@ -40,6 +40,7 @@ import { monitorHref } from "@/lib/ask/ui-sites";
 // types (preloadAnswer).
 const AskMarkdown = dynamic(() => import("@/components/ask/ask-markdown").then((m) => m.AskMarkdown));
 const BlogPostCard = dynamic(() => import("@/components/ask/blog-post-card").then((m) => m.BlogPostCard));
+const CustomerCheckCard = dynamic(() => import("@/components/ask/customer-check-card").then((m) => m.CustomerCheckCard));
 const ListenPlayer = dynamic(() => import("@/components/ask/listen-player").then((m) => m.ListenPlayer), { ssr: false });
 const ProposalCard = dynamic(() => import("@/components/ask/proposal-card").then((m) => m.ProposalCard));
 
@@ -148,7 +149,13 @@ export function AssistantMessage({
       ) : null}
       {finished
         ? m.proposals?.map((p) =>
-            p.kind === "blog_post" ? <BlogPostCard key={p.id} initial={p} /> : <ProposalCard key={p.id} initial={p} onAsk={onAsk} />,
+            p.kind === "blog_post" ? (
+              <BlogPostCard key={p.id} initial={p} />
+            ) : p.kind === "customer_check" ? (
+              <CustomerCheckCard key={p.id} initial={p} />
+            ) : (
+              <ProposalCard key={p.id} initial={p} onAsk={onAsk} />
+            ),
           )
         : null}
       {!finished ? <Working status={thinking ? (m.status ?? "Writing the answer") : "Writing the answer"} note={thinking ? m.note : undefined} /> : null}

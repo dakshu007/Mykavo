@@ -108,6 +108,8 @@ export function toolActivityLabel(name: string, input: unknown): string {
       return "Reading Search Console traffic";
     case "get_site_audit":
       return "Reading the site audit";
+    case "check_customer_view":
+      return "Checking the page the way a customer sees it";
     case "add_website":
       return short ? `Adding ${short.split("/")[0]} to MyKavo` : "Adding the website to MyKavo";
     case "check_progress":

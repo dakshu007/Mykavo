@@ -772,6 +772,10 @@ function StatusText({ status, isPr }: { status: ProposalView["status"]; isPr: bo
     rolled_back: "Rolled back",
     dismissed: "Dismissed",
     failed: "Failed",
+    // Only used by checks of what customers see, which have their own card.
+    checking: "Checking",
+    checked: "Checked",
+    locked: "Not on this plan",
   };
   return <span>{text[status]}</span>;
 }

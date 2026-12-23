@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
+import { CUSTOMER_CHECK_KIND } from "@mykavo/shared/customer-check";
+import { customerCheckView } from "@/lib/ask/customer-check";
 import { blogPostView } from "@/lib/ask/blog-post";
 import { liveStatus, parsePrPayload, payloadJson, toView, type LiveStatus } from "@/lib/ask/proposals";
 import { getAskViewer, jsonError } from "@/lib/ask/server";
@@ -24,6 +26,10 @@ export async function GET(_request: Request, { params }: Params) {
 
   if (row.kind === "blog_post") {
     return NextResponse.json({ proposal: await blogPostView(row) }, { headers: { "cache-control": "no-store" } });
+  }
+
+  if (row.kind === CUSTOMER_CHECK_KIND) {
+    return NextResponse.json({ proposal: await customerCheckView(row, viewer.planId) }, { headers: { "cache-control": "no-store" } });
   }
 
   let live: LiveStatus | null = null;

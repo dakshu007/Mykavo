@@ -27,6 +27,23 @@ export const CHANGELOG_PATH = "/whats-new-on-mykavo";
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: "2026-12-23",
+    title: "Check what your customers see",
+    summary: "Ask Kavo opens a page like a visitor and checks that the right price, offer and button are really there.",
+    items: [
+      {
+        kind: "new",
+        text: "Ask: \"Open my pricing page and check that Pro shows $29 and the button goes to signup.\" Kavo opens the page in a clean browser, shows each check as Pass, Fail or Could not check, and adds a screenshot. On Pro and Agency, 5 AI credits per check, and nothing when it could not check.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
+        text: "Press Keep watching this under a result, and every scheduled scan checks it again and alerts you when it changes.",
+        href: "/ask-kavo",
+      },
+    ],
+  },
+  {
     date: "2026-12-22",
     title: "A new look for Ask Kavo, and three simple plans",
     summary:
