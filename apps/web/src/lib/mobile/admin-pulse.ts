@@ -1,5 +1,6 @@
 import { prisma } from "@mykavo/database";
-import { getPlan, type PlanId } from "@/config/plans";
+import { toPriceSet } from "@mykavo/shared/plan-tier";
+import { resolvePlan, type PlanId } from "@/config/plans";
 import { loadAiControls } from "@/lib/ai/controls";
 import { AI_SPEND } from "@/lib/ask/limits";
 import { getWorkerLiveness } from "@/lib/usage/worker-health";
@@ -75,9 +76,9 @@ export interface AdminPulse {
 const PLAN_IDS: readonly string[] = ["free", "starter", "pro", "agency"];
 
 /** Plan name and prices, or null for an id this build does not know (never throws). */
-function planInfo(id: string): { name: string; monthly: number; yearly: number } | null {
+function planInfo(id: string, priceSet?: string): { name: string; monthly: number; yearly: number } | null {
   if (!PLAN_IDS.includes(id)) return null;
-  const plan = getPlan(id as PlanId);
+  const plan = resolvePlan(id as PlanId, false, false, null, toPriceSet(priceSet));
   return { name: plan.name, monthly: plan.priceMonthlyUsd, yearly: plan.priceYearlyUsd };
 }
 
@@ -154,7 +155,7 @@ export async function loadAdminPulse(now: Date = new Date()): Promise<AdminPulse
     prisma.activityEvent.findMany({ where: { createdAt: { gte: fifteenMin } }, distinct: ["userId"], select: { userId: true } }),
     prisma.subscription.findMany({
       where: { planId: { not: "free" } },
-      select: { planId: true, status: true, billingInterval: true, cancelAtPeriodEnd: true },
+      select: { planId: true, status: true, billingInterval: true, priceSet: true, cancelAtPeriodEnd: true },
     }),
     prisma.workspaceTrial.count({ where: { endsAt: { gt: now } } }),
     prisma.scan.groupBy({ by: ["status"], where: { createdAt: { gte: day } }, _count: { _all: true } }),
@@ -363,7 +364,7 @@ export async function loadAdminPulse(now: Date = new Date()): Promise<AdminPulse
       ),
     },
     revenue: {
-      mrrUsd: monthlyRevenue(activeSubs, (id) => planInfo(id) ?? { monthly: 0, yearly: 0 }),
+      mrrUsd: monthlyRevenue(activeSubs, (id, priceSet) => planInfo(id, priceSet) ?? { monthly: 0, yearly: 0 }),
       paying: activeSubs.length,
       byPlan: [...byPlan.entries()].map(([plan, n]) => ({ plan: planInfo(plan)?.name ?? plan, count: n })).sort((a, b) => b.count - a.count),
       onHold: subs.filter((s) => s.status === "on_hold").length,

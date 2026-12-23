@@ -280,9 +280,9 @@ export function sendDay(key: "day3_stats" | "day6_android" | "day10_offer", s: A
   return s?.sendOnDay ?? AUTOMATIONS[key].timing!.defaultDay;
 }
 
-/** Discounted Pro price for a percent, rounded to whole dollars. */
+/** Discounted Pro price for a percent, to the cent: what the card is charged. */
 export function offerPrice(regularPrice: number, percent: number): number {
-  return Math.round(regularPrice * (1 - percent / 100));
+  return Math.round(regularPrice * (100 - percent)) / 100;
 }
 
 const LIMITS = { subject: 150, heading: 120, intro: 1200, buttonLabel: 40 };

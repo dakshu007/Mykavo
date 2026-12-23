@@ -1,6 +1,7 @@
 import { ArrowRight, Check } from "lucide-react";
 import { PlanBadge, type BadgePlan } from "@/components/brand/plan-badge";
 import { campaignCovers, campaignPrice, formatUsd, type Campaign } from "@/config/campaign";
+import { perMonth, usd } from "@/config/prices";
 import { formatLimit, type Plan } from "@/config/plans";
 import type { BillingInterval } from "@/lib/billing/config";
 
@@ -33,7 +34,7 @@ export function PlanOffer({
   const yearly = interval === "year";
   const href = yearly ? `${checkoutHref}${checkoutHref.includes("?") ? "&" : "?"}interval=year` : checkoutHref;
   const offerPrice = campaign ? formatUsd(campaignPrice(plan.priceMonthlyUsd, campaign.percent)) : null;
-  const price = offerPrice ?? (yearly ? `$${plan.priceYearlyUsd}` : `$${plan.priceMonthlyUsd}`);
+  const price = offerPrice ?? usd(yearly ? plan.priceYearlyUsd : plan.priceMonthlyUsd);
   // The same three facts on every card, so plans compare at a glance.
   const facts: [string, string][] = [
     [formatLimit(plan.limits.websites), plan.limits.websites === 1 ? "website" : "websites"],
@@ -68,7 +69,7 @@ export function PlanOffer({
         {campaign
           ? `First ${campaign.cycles} months, then $${plan.priceMonthlyUsd}/month. Applied at checkout.`
           : yearly
-            ? `$${(Math.round((plan.priceYearlyUsd / 12) * 100) / 100).toFixed(2)}/month. You save $${plan.priceMonthlyUsd * 12 - plan.priceYearlyUsd}.`
+            ? `${usd(perMonth(plan.priceYearlyUsd))}/month. You save $${plan.priceMonthlyUsd * 12 - plan.priceYearlyUsd}.`
             : plan.headline}
       </p>
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  offerPrice,
   AUTOMATION_KEYS,
   AUTOMATIONS,
   FLOW_EMAIL_KEYS,
@@ -146,5 +147,12 @@ describe("finish connecting WordPress", () => {
 
   it("is not offered to flows, which have no site to name", () => {
     expect(FLOW_EMAIL_KEYS).not.toContain("wordpress_connect");
+  });
+});
+
+describe("offerPrice", () => {
+  it("is what the card is charged, to the cent", () => {
+    expect(offerPrice(20, 15)).toBe(17);
+    expect(offerPrice(39, 15)).toBe(33.15);
   });
 });

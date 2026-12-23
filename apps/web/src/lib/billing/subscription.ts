@@ -6,6 +6,7 @@
 
 import { cache } from "react";
 import { prisma, getWorkspaceEntitlement } from "@mykavo/database";
+import type { PriceSet } from "@mykavo/shared/plan-tier";
 import { resolvePlan, type Plan, type PlanId } from "@/config/plans";
 
 export interface WorkspaceSubscription {
@@ -17,6 +18,8 @@ export interface WorkspaceSubscription {
   currentPeriodEnd: Date | null;
   /** Monthly or yearly billing (Dodo); monthly for trials and Shopify. */
   billingInterval: "month" | "year";
+  /** The price list they pay on (PRICE_SETS in @mykavo/shared). */
+  priceSet: PriceSet;
   dodoCustomerId: string | null;
   dodoSubscriptionId: string | null;
   /** Who bills the plan in force (null on Free). */
@@ -41,6 +44,7 @@ export async function getWorkspacePlan(workspaceId: string): Promise<Plan> {
     ent?.grandfathered ?? false,
     ent?.unlimited ?? false,
     ent?.billedBy === "trial" ? (ent.trialEndsAt ?? null) : null,
+    ent?.priceSet,
   );
 }
 

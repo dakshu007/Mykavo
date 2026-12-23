@@ -13,7 +13,7 @@ export async function GET() {
   const website = { workspaceId: membership.workspace.id };
   const open = { status: "NEW" as const, severity: { in: BRIEFING_SEVERITIES }, website: { ...website, status: { not: "PAUSED" as const } } };
 
-  const [websites, grouped, incidents, topChanges] = await Promise.all([
+  const [websites, grouped, incidents, topChanges, audits] = await Promise.all([
     prisma.website.findMany({ where: website, select: { id: true, url: true, status: true, lastScanAt: true } }),
     prisma.changeEvent.groupBy({ by: ["websiteId", "severity"], where: open, _count: { _all: true } }),
     prisma.healthIncident.findMany({ where: { kind: "DOWN", resolvedAt: null, website }, select: { websiteId: true } }),
@@ -24,6 +24,11 @@ export async function GET() {
       where w."workspaceId" = ${membership.workspace.id} and w.status <> 'PAUSED'
         and c.status = 'NEW' and c.severity >= 'MEDIUM'
       order by c."websiteId", c.severity desc, c."detectedAt" desc`,
+    prisma.$queryRaw<{ websiteId: string; healthScore: number | null }[]>`
+      select distinct on (a."websiteId") a."websiteId", a."healthScore"
+      from site_audit a join website w on w.id = a."websiteId"
+      where w."workspaceId" = ${membership.workspace.id} and a.status = 'COMPLETED'
+      order by a."websiteId", a."completedAt" desc nulls last`,
   ]);
 
   const keywords = await loadKeywordTeaser(websites).catch(() => null);
@@ -35,6 +40,8 @@ export async function GET() {
       openChanges: grouped.map((g) => ({ websiteId: g.websiteId, severity: g.severity, count: g._count._all })),
       downWebsiteIds: incidents.map((i) => i.websiteId),
       topChanges,
+      audits,
+      canApprove: membership.role !== "VIEWER",
       }),
       ...(keywords ? { keywords } : {}),
     },

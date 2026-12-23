@@ -8,6 +8,7 @@ import { LandingNav } from "@/components/landing/nav";
 import { LandingFooter } from "@/components/landing/footer";
 import { fontDisplay, fontSans } from "@/components/landing/style";
 import { getPlan } from "@/config/plans";
+import { YEARLY } from "@/config/prices";
 import { SEASONAL_CAMPAIGNS } from "@/config/campaign";
 import {
   breadcrumbList,
@@ -78,11 +79,11 @@ const faqs = [
   },
   {
     q: "Does the deal include Agency?",
-    a: "No, Black Friday is a Pro deal. Agency stays at its regular price, and both paid plans can also be paid yearly for 12 months at the price of 10.",
+    a: `No, Black Friday is a Pro deal. Agency stays at its regular price, and both paid plans can also be paid yearly, which gives you ${YEARLY.deal}.`,
   },
   {
     q: "Can I combine it with yearly billing?",
-    a: `The ${BF.percent}% code applies to monthly Pro. Yearly Pro is already discounted: ${money(PRO.priceYearlyUsd)} for 12 months, two months free.`,
+    a: `The ${BF.percent}% code applies to monthly Pro. Yearly Pro is already discounted: ${money(PRO.priceYearlyUsd)} for 12 months.`,
   },
   {
     q: "I'm on the Free plan. Can I still get it?",

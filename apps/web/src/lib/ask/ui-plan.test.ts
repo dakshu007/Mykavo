@@ -4,7 +4,7 @@ import type { Briefing } from "@/lib/ask/briefing";
 
 const list = "Here is what to do.\n\n- [ ] Fix the title: say what it is\n- [x] Add a canonical\n- [ ] Link from the blog";
 const site = (over: Partial<Briefing["sites"][number]> = {}) => ({ id: "w1", host: "acme.com", state: "ok" as const, open: 0, lastScanAt: null, ...over });
-const briefing = (over: Partial<Briefing> = {}): Briefing => ({ sites: [site()], totalSites: 1, needAttention: 0, ...over });
+const briefing = (over: Partial<Briefing> = {}): Briefing => ({ sites: [site()], totalSites: 1, needAttention: 0, canApprove: true, ...over });
 
 describe("planFrom", () => {
   it("takes the newest finished answer with a fix list, and the first open step as next", () => {
@@ -54,7 +54,10 @@ describe("startStep", () => {
     expect(s.title).toBe("down.com is down");
   });
   it("then the worst change, then open fixes, then a search, then an audit", () => {
-    expect(startStep(briefing({ sites: [site({ state: "attention", top })] }), 4)!.title).toBe("Title removed");
+    expect(startStep(briefing({ sites: [site({ state: "attention", top })] }), 4)!).toMatchObject({
+      title: "Title removed",
+      change: { id: "c1", title: "Title removed", host: "acme.com" },
+    });
     expect(startStep(briefing(), 1)).toMatchObject({ title: "Finish your open fix", run: { kind: "fixes" } });
     const s = startStep(briefing(), 0)!;
     expect(s.run).toMatchObject({ kind: "prompt" });

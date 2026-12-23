@@ -1787,7 +1787,7 @@ export function day10OfferEmail(d: Day10OfferData, copy: EmailCopy = {}): { subj
   const vars = {
     firstName: firstNameOf(d.name),
     percent: String(d.percent),
-    price: String(d.price),
+    price: Number.isInteger(d.price) ? String(d.price) : d.price.toFixed(2),
     regularPrice: String(d.regularPrice),
     code: d.code,
     days: String(d.days),

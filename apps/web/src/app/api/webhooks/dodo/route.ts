@@ -189,6 +189,7 @@ export async function POST(request: Request) {
           // Only when the event names the product; a payment event without
           // one keeps whatever the subscription already records.
           billingInterval: productInfo(productId)?.interval,
+          priceSet: productInfo(productId)?.priceSet,
           eventAt,
         });
         return `granted-${planId}` as const;

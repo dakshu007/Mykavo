@@ -61,6 +61,8 @@ export interface StartStep {
   action: string;
   /** What pressing it does. */
   run: { kind: "prompt"; prompt: string } | { kind: "fixes" };
+  /** The change it is about, so the person can say it was them instead. */
+  change?: { id: string; title: string; host: string };
 }
 
 /**
@@ -89,6 +91,7 @@ export function startStep(briefing: Briefing | null, openFixes: number): StartSt
         kind: "prompt",
         prompt: `MyKavo detected "${worst.top.title}" on ${worst.host} (change id: ${worst.top.id}). Is it still a problem right now, what caused it, and how do I fix it or undo it?`,
       },
+      change: { id: worst.top.id, title: worst.top.title, host: worst.host },
     };
   }
   if (openFixes > 0) {

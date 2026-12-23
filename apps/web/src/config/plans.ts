@@ -19,15 +19,18 @@
  */
 
 import {
+  CURRENT_PRICE_SET,
   PLAN_HISTORY_DAYS,
   PLAN_PAGE_LIMITS,
   PLAN_PRICES_USD,
   PLAN_SITE_AUDIT_PAGES,
   PLAN_YEARLY_PRICES_USD,
   PLAN_WEBSITE_LIMITS,
+  PRICE_SETS,
   TRIAL_DAYS,
   TRIAL_MAX_WEBSITES,
   type PlanTier,
+  type PriceSet,
 } from "@mykavo/shared";
 import { AGENT_LIMITS } from "@mykavo/keyword-agent/pure";
 import { canUseFixes, creditsLine } from "@/lib/ask/limits";
@@ -361,10 +364,13 @@ export function resolvePlan(
   grandfathered = false,
   unlimited = false,
   trialEndsAt: Date | null = null,
+  /** The price list the workspace pays on; new customers' prices otherwise. */
+  priceSet: PriceSet = CURRENT_PRICE_SET,
 ): Plan {
   if (unlimited) return unlimitedAgencyPlan();
   if (trialEndsAt) return trialPlan(id, trialEndsAt);
-  const plan = getPlan(id);
+  const prices = PRICE_SETS[priceSet];
+  const plan: Plan = { ...getPlan(id), priceMonthlyUsd: prices.month[id], priceYearlyUsd: prices.year[id] };
   if (id !== "pro" || !grandfathered) return plan;
   return {
     ...plan,

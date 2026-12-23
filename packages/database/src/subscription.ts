@@ -9,6 +9,7 @@
  */
 
 import type { PrismaClient, Prisma } from "@prisma/client";
+import { CURRENT_PRICE_SET, toPriceSet, type PriceSet } from "@mykavo/shared";
 import { isPlatformAdminEmail, platformAdminEmails } from "./platform-admin";
 import { getActiveTrial } from "./trial";
 
@@ -100,6 +101,8 @@ export interface Entitlement {
   currentPeriodEnd: Date | null;
   /** How the plan is billed: yearly only for a Dodo yearly product. */
   billingInterval: "month" | "year";
+  /** The price list it was bought on. */
+  priceSet: PriceSet;
   dodoCustomerId: string | null;
   dodoSubscriptionId: string | null;
 }
@@ -147,6 +150,7 @@ export async function getWorkspaceEntitlement(
       cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false,
       currentPeriodEnd: sub?.currentPeriodEnd ?? null,
       billingInterval: intervalOf(sub),
+      priceSet: toPriceSet(sub?.priceSet),
       dodoCustomerId: sub?.dodoCustomerId ?? null,
       dodoSubscriptionId: sub?.dodoSubscriptionId ?? null,
     };
@@ -166,6 +170,7 @@ export async function getWorkspaceEntitlement(
         cancelAtPeriodEnd: false,
         currentPeriodEnd: trial.endsAt,
         billingInterval: "month",
+        priceSet: CURRENT_PRICE_SET,
         dodoCustomerId: sub?.dodoCustomerId ?? null,
         dodoSubscriptionId: sub?.dodoSubscriptionId ?? null,
       };
@@ -186,6 +191,7 @@ export async function getWorkspaceEntitlement(
       cancelAtPeriodEnd: shopify!.cancelAtEnd,
       currentPeriodEnd: shopify!.periodEnd,
       billingInterval: "month",
+      priceSet: CURRENT_PRICE_SET,
       dodoCustomerId: sub?.dodoCustomerId ?? null,
       dodoSubscriptionId: sub?.dodoSubscriptionId ?? null,
     };
@@ -202,6 +208,7 @@ export async function getWorkspaceEntitlement(
     cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
     currentPeriodEnd: sub.currentPeriodEnd,
     billingInterval: intervalOf(sub),
+    priceSet: toPriceSet(sub.priceSet),
     dodoCustomerId: sub.dodoCustomerId,
     dodoSubscriptionId: sub.dodoSubscriptionId,
   };
@@ -218,6 +225,8 @@ export interface UpgradeInput {
   cancelAtPeriodEnd?: boolean;
   /** Set when the event names the product: monthly or yearly. Unset keeps it. */
   billingInterval?: "month" | "year";
+  /** From the product; unset keeps what is recorded. */
+  priceSet?: PriceSet;
   /** Logical event time - used to reject stale, out-of-order events. */
   eventAt?: Date | null;
 }
@@ -254,6 +263,7 @@ export async function grantPaidPlan(db: Db, input: UpgradeInput): Promise<void> 
     currentPeriodEnd: input.currentPeriodEnd ?? undefined,
     cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? false,
     billingInterval: input.billingInterval ?? undefined,
+    priceSet: input.priceSet ?? undefined,
     lastEventAt: input.eventAt ?? undefined,
   };
 
@@ -269,6 +279,7 @@ export async function grantPaidPlan(db: Db, input: UpgradeInput): Promise<void> 
       currentPeriodEnd: input.currentPeriodEnd ?? null,
       cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? false,
       billingInterval: input.billingInterval ?? "month",
+      priceSet: input.priceSet ?? CURRENT_PRICE_SET,
       lastEventAt: input.eventAt ?? null,
     },
     update: data,

@@ -901,6 +901,9 @@ model Subscription {
   cancelAtPeriodEnd     Boolean   @default(false)
   // "month" | "year": which Dodo product the subscription is on.
   billingInterval       String    @default("month")
+  // The price list it was bought on (PRICE_SETS in @mykavo/shared), from the
+  // Dodo product. Everyone from before January 2027 is on "2026" and stays.
+  priceSet              String    @default("2026")
   // When the "renews soon" reminder for the CURRENT period was sent - reset
   // implicitly each period because the sweep compares it to currentPeriodEnd.
   renewalReminderSentAt DateTime?

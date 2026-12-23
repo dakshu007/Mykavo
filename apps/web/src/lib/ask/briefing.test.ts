@@ -42,4 +42,24 @@ describe("buildBriefing", () => {
     expect(b.sites).toHaveLength(MAX_SITES);
     expect(b.totalSites).toBe(20);
   });
+
+  it("carries each site's audit score, and nothing before a first audit", () => {
+    const b = buildBriefing({
+      websites: [site("scored"), site("zero"), site("unfinished"), site("never")],
+      openChanges: [],
+      downWebsiteIds: [],
+      topChanges: [],
+      audits: [
+        { websiteId: "scored", healthScore: 82 },
+        { websiteId: "zero", healthScore: 0 },
+        { websiteId: "unfinished", healthScore: null },
+        { websiteId: "someone-else", healthScore: 99 },
+      ],
+      canApprove: true,
+    });
+    expect(Object.fromEntries(b.sites.map((s) => [s.id, s.seoScore]))).toEqual({ scored: 82, zero: 0, unfinished: undefined, never: undefined });
+    expect(b.canApprove).toBe(true);
+    // Nobody can approve unless the route says so.
+    expect(buildBriefing({ websites: [], openChanges: [], downWebsiteIds: [], topChanges: [] }).canApprove).toBe(false);
+  });
 });

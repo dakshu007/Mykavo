@@ -6,7 +6,7 @@
  */
 
 import { prisma } from "@mykavo/database";
-import { PLAN_NAMES, PLAN_PRICES_USD, PLAN_YEARLY_PRICES_USD, toPlanTier } from "@mykavo/shared";
+import { PLAN_NAMES, renewalPriceUsd, toPlanTier } from "@mykavo/shared";
 import { sendEmail, renewalReminderEmail } from "@mykavo/email";
 import { logger } from "./logger";
 
@@ -53,12 +53,8 @@ export async function runBillingSweep(): Promise<void> {
         year: "numeric",
       }),
       planName: PLAN_NAMES[toPlanTier(sub.planId)],
-      // Grandfathered Pro still pays the Pro price - only features differ.
-      // A yearly subscription renews at the yearly price.
-      renewalPriceUsd:
-        sub.billingInterval === "year"
-          ? PLAN_YEARLY_PRICES_USD[toPlanTier(sub.planId)]
-          : PLAN_PRICES_USD[toPlanTier(sub.planId)],
+      // The price list they bought on, monthly or yearly: never today's prices.
+      renewalPriceUsd: renewalPriceUsd(sub),
       cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
       billingUrl: `${appUrl()}/dashboard/billing`,
     });

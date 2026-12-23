@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { CURRENT_PRICE_SET } from "@mykavo/shared/plan-tier";
 import {
   DODO_AGENCY_PRODUCT_ID,
   DODO_PRODUCT_ID,
@@ -18,8 +19,8 @@ describe("Dodo product mapping", () => {
   it("still recognises Starter, which is no longer sold", async () => {
     const c = await import("./config");
     expect(c.PLANS_ON_SALE).toEqual(["pro", "agency"]);
-    expect(c.productInfo(DODO_STARTER_PRODUCT_ID)).toEqual({ plan: "starter", interval: "month" });
-    expect(c.productInfo(productIdForPlan("starter", "year"))).toEqual({ plan: "starter", interval: "year" });
+    expect(c.productInfo(DODO_STARTER_PRODUCT_ID)).toEqual({ plan: "starter", interval: "month", priceSet: "2026" });
+    expect(c.productInfo(productIdForPlan("starter", "year"))).toEqual({ plan: "starter", interval: "year", priceSet: "2026" });
     expect(DODO_STARTER_PRODUCT_ID).toBeTruthy();
     expect(new Set([DODO_STARTER_PRODUCT_ID, DODO_PRODUCT_ID, DODO_AGENCY_PRODUCT_ID]).size).toBe(3);
     expect(planForProductId(productIdForPlan("starter"))).toBe("starter");
@@ -36,7 +37,7 @@ describe("Dodo product mapping", () => {
     const url = new URL(
       buildCheckoutUrl({ checkoutToken: "tok", email: "a@b.test", plan: "agency" })!,
     );
-    expect(url.pathname.endsWith(`/${DODO_AGENCY_PRODUCT_ID}`)).toBe(true);
+    expect(url.pathname.endsWith(`/${productIdForPlan("agency")}`)).toBe(true);
     expect(url.searchParams.get("quantity")).toBe("1");
     expect(url.searchParams.get("metadata_checkoutToken")).toBe("tok");
     expect(url.searchParams.get("metadata_kind")).toBe("agency");
@@ -44,7 +45,7 @@ describe("Dodo product mapping", () => {
 
   it("defaults checkout to Pro", () => {
     const url = new URL(buildCheckoutUrl({ checkoutToken: "tok", email: "a@b.test" })!);
-    expect(url.pathname.endsWith(`/${DODO_PRODUCT_ID}`)).toBe(true);
+    expect(url.pathname.endsWith(`/${productIdForPlan("pro")}`)).toBe(true);
   });
 });
 
@@ -54,7 +55,7 @@ describe("yearly products", () => {
     expect(c.yearlyBillingEnabled).toBe(true);
     const ids = (["starter", "pro", "agency"] as const).flatMap((p) => [c.productIdForPlan(p), c.productIdForPlan(p, "year")]);
     expect(new Set(ids).size).toBe(6);
-    expect(c.productInfo(c.productIdForPlan("agency", "year"))).toEqual({ plan: "agency", interval: "year" });
+    expect(c.productInfo(c.productIdForPlan("agency", "year"))).toEqual({ plan: "agency", interval: "year", priceSet: CURRENT_PRICE_SET });
   });
 
   it("map yearly products to their plan and interval, apart from monthly", async () => {
@@ -64,14 +65,28 @@ describe("yearly products", () => {
     vi.stubEnv("DODO_AGENCY_YEARLY_PRODUCT_ID", "pdt_agency_y");
     try {
       const c = await import("./config");
-      expect(c.yearlyBillingEnabled).toBe(true);
-      expect(c.productIdForPlan("pro", "year")).toBe("pdt_pro_y");
-      expect(c.productIdForPlan("pro")).toBe(c.DODO_PRODUCT_ID);
-      expect(c.productInfo("pdt_agency_y")).toEqual({ plan: "agency", interval: "year" });
-      expect(c.productInfo(c.DODO_PRODUCT_ID)).toEqual({ plan: "pro", interval: "month" });
+      expect(c.productInfo("pdt_agency_y")).toEqual({ plan: "agency", interval: "year", priceSet: "2026" });
+      expect(c.productInfo(c.DODO_PRODUCT_ID)).toEqual({ plan: "pro", interval: "month", priceSet: "2026" });
       expect(c.planForProductId("pdt_starter_y")).toBe("starter");
       const url = new URL(c.buildCheckoutUrl({ checkoutToken: "t", email: "a@b.test", plan: "pro", interval: "year" })!);
-      expect(url.pathname.endsWith("/pdt_pro_y")).toBe(true);
+      expect(url.pathname.endsWith(`/${c.productIdForPlan("pro", "year")}`)).toBe(true);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+});
+
+describe("price lists", () => {
+  it("recognises a 2027 product as the plan it sells, on its own list", async () => {
+    vi.resetModules();
+    vi.stubEnv("DODO_PRO_2027_YEARLY_PRODUCT_ID", "pdt_pro_27y");
+    try {
+      const c = await import("./config");
+      expect(c.productInfo("pdt_pro_27y")).toEqual({ plan: "pro", interval: "year", priceSet: "2027" });
+      // The product people already pay on stays on the first list.
+      expect(c.productInfo(c.DODO_PRODUCT_ID)).toEqual({ plan: "pro", interval: "month", priceSet: "2026" });
+      expect(c.productInfo("")).toBeNull();
     } finally {
       vi.unstubAllEnvs();
       vi.resetModules();

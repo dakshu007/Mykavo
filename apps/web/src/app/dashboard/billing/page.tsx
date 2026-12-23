@@ -25,6 +25,7 @@ import {
 } from "@/lib/billing/config";
 import { dodoApiConfigured } from "@/lib/billing/dodo-api";
 import { getPlan, formatLimit } from "@/config/plans";
+import { YEARLY } from "@/config/prices";
 import { Card, CardHeader, IconChip } from "@/components/ui/card";
 import { ValueQuoteCard } from "@/components/value-quote";
 import { CancelSubscriptionButton } from "@/components/dashboard/cancel-subscription-button";
@@ -396,7 +397,7 @@ export default async function BillingPage({
               initial={offerInterval}
               monthly={planOffers("month")}
               yearly={planOffers("year")}
-              monthlyNote={campaign ? `${campaign.name} price applies to monthly billing.` : "Pay yearly and get 2 months free."}
+              monthlyNote={campaign ? `${campaign.name} price applies to monthly billing.` : YEARLY.nudge}
             />
           ) : (
             planOffers("month")

@@ -7,7 +7,8 @@ import { PlanBadge, planMetal } from "@/components/brand/plan-badge";
 import { campaignCovers, campaignPrice, formatUsd } from "@/config/campaign";
 import type { PlanId } from "@/config/plans";
 import { useLiveCampaign } from "@/lib/campaign-client";
-import { BillingIntervalSwitch, perMonth, usd, yearlySaving, type BillingInterval } from "./billing-interval";
+import { perMonth, usd, yearlySaving } from "@/config/prices";
+import { BillingIntervalSwitch, type BillingInterval } from "./billing-interval";
 
 /** A plan as the pricing cards need it: plain data, so a server page can pass it. */
 export interface PricingPlan {
@@ -69,7 +70,7 @@ export function PricingPlans({
           const href = paid ? `/signup?next=${encodeURIComponent(nextPath)}` : "/signup";
           const amount = offer
             ? formatUsd(campaignPrice(plan.priceMonthlyUsd, offer.percent))
-            : `$${yearly && paid ? plan.priceYearlyUsd : plan.priceMonthlyUsd}`;
+            : usd(yearly && paid ? plan.priceYearlyUsd : plan.priceMonthlyUsd);
           const period = yearly && paid ? "year" : "month";
           const note = offer
             ? `First ${offer.cycles} months, then $${plan.priceMonthlyUsd}/month.`
@@ -118,7 +119,7 @@ export function PricingPlans({
                 <PlanBadge plan={plan.id} size={44} />
                 <div>
                   <h2 className={`${display} text-[22px] font-semibold leading-tight`}>{plan.name}</h2>
-                  <p className={`font-mono text-[10.5px] uppercase tracking-[0.18em] ${inv ? "text-white/45" : "text-[#151515]/40"}`}>
+                  <p className={`font-mono text-[10.5px] uppercase tracking-[0.18em] ${inv ? "text-white/65" : "text-[#151515]/70"}`}>
                     {planMetal(plan.id)}
                   </p>
                 </div>
@@ -133,13 +134,13 @@ export function PricingPlans({
                   {amount}
                 </span>
                 {offer && (
-                  <span className={`pb-1.5 text-lg line-through decoration-2 ${inv ? "text-white/40" : "text-[#151515]/35"}`}>
+                  <span className={`pb-1.5 text-lg line-through decoration-2 ${inv ? "text-white/65" : "text-[#151515]/70"}`}>
                     ${plan.priceMonthlyUsd}
                   </span>
                 )}
-                <span className={`whitespace-nowrap pb-1.5 text-sm ${inv ? "text-white/55" : "text-[#151515]/50"}`}>/ {period}</span>
+                <span className={`whitespace-nowrap pb-1.5 text-sm ${inv ? "text-white/55" : "text-[#151515]/70"}`}>/ {period}</span>
               </div>
-              <p className={`mt-2 min-h-5 text-[13px] ${offer ? `font-semibold ${inv ? "text-[#FFCF00]" : "text-[#151515]"}` : inv ? "text-white/60" : "text-[#151515]/55"}`}>
+              <p className={`mt-2 min-h-5 text-[13px] ${offer ? `font-semibold ${inv ? "text-[#FFCF00]" : "text-[#151515]"}` : inv ? "text-white/60" : "text-[#151515]/70"}`}>
                 {note}
               </p>
               <p className={`mt-4 min-h-12 text-[14px] leading-6 ${inv ? "text-white/70" : "text-[#151515]/65"}`}>{plan.headline}</p>
@@ -158,7 +159,7 @@ export function PricingPlans({
                   <div key={l} className="px-1 py-3">
                     <dt className="sr-only">{l}</dt>
                     <dd className="text-[15px] font-semibold">{v}</dd>
-                    <dd className={`text-[11px] ${inv ? "text-white/45" : "text-[#151515]/45"}`}>{l}</dd>
+                    <dd className={`text-[11px] ${inv ? "text-white/65" : "text-[#151515]/70"}`}>{l}</dd>
                   </div>
                 ))}
               </dl>
@@ -176,7 +177,7 @@ export function PricingPlans({
                 {cta}
                 <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </Link>
-              <p className={`mt-2.5 min-h-10 text-center text-[11.5px] leading-5 ${inv ? "text-white/45" : "text-[#151515]/45"}`}>
+              <p className={`mt-2.5 min-h-10 text-center text-[11.5px] leading-5 ${inv ? "text-white/65" : "text-[#151515]/70"}`}>
                 {paid ? "Create your account, then check out from Billing." : "One website, checked weekly."}
               </p>
 

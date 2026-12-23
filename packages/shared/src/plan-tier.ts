@@ -21,24 +21,69 @@ export const TRIAL_MAX_WEBSITES = 3;
 /** The "trial ending" email goes out when this many days are left. */
 export const TRIAL_REMINDER_DAYS_LEFT = 3;
 
-/** Monthly price per tier, in USD. The one place a price is written down. */
-export const PLAN_PRICES_USD: Record<PlanTier, number> = {
-  free: 0,
-  starter: 7,
-  pro: 20,
-  agency: 79,
+/**
+ * Prices per tier, in USD. The one place a price is written down.
+ *
+ * Each set is a price list customers have paid. A subscription remembers the
+ * list it was bought on (subscription.priceSet), so a new list never moves
+ * someone who already pays. Yearly is one charge for twelve months, sold only
+ * where a yearly Dodo product is configured (apps/web billing config).
+ */
+export type PriceSet = "2026" | "2027";
+
+export const PRICE_SETS: Record<PriceSet, { month: Record<PlanTier, number>; year: Record<PlanTier, number> }> = {
+  /** A year for the price of ten months. */
+  "2026": {
+    month: { free: 0, starter: 7, pro: 20, agency: 79 },
+    year: { free: 0, starter: 70, pro: 200, agency: 790 },
+  },
+  /** From 6 January 2027. A year works out at $29 and $99 a month. */
+  "2027": {
+    month: { free: 0, starter: 7, pro: 39, agency: 129 },
+    year: { free: 0, starter: 70, pro: 348, agency: 1188 },
+  },
 };
 
 /**
- * Yearly price per tier, in USD: twelve months for the price of ten. Sold
- * only where a yearly Dodo product is configured (apps/web billing config).
+ * The list new customers buy on. To switch: put the new list's Dodo products
+ * in apps/web/src/lib/billing/config.ts, then change this one line. A test
+ * fails while a product is missing. Steps: docs/PRICING.md.
  */
-export const PLAN_YEARLY_PRICES_USD: Record<PlanTier, number> = {
-  free: 0,
-  starter: 70,
-  pro: 200,
-  agency: 790,
-};
+export const CURRENT_PRICE_SET: PriceSet = "2026";
+
+/** What new customers pay a month, and a year. */
+export const PLAN_PRICES_USD: Record<PlanTier, number> = PRICE_SETS[CURRENT_PRICE_SET].month;
+export const PLAN_YEARLY_PRICES_USD: Record<PlanTier, number> = PRICE_SETS[CURRENT_PRICE_SET].year;
+
+/** A stored price list name; anything unknown is the first list. */
+export function toPriceSet(value: string | null | undefined): PriceSet {
+  return value === "2027" ? "2027" : "2026";
+}
+
+/** What one subscription pays each time it renews. */
+export function renewalPriceUsd(sub: { planId: string; billingInterval: string; priceSet?: string | null }): number {
+  const list = PRICE_SETS[toPriceSet(sub.priceSet)];
+  return (sub.billingInterval === "year" ? list.year : list.month)[toPlanTier(sub.planId)];
+}
+
+/**
+ * How copy describes paying yearly, worked out from a price list so the words
+ * can never promise more than the prices give. `label` is a tag, `deal`
+ * follows "you get", `nudge` stands alone.
+ */
+export function yearlyWords(set: PriceSet = CURRENT_PRICE_SET): { label: string; deal: string; nudge: string } {
+  const { month, year } = PRICE_SETS[set];
+  const paid = ["pro", "agency"] as const;
+  if (paid.every((p) => year[p] === month[p] * 10)) {
+    return { label: "2 months free", deal: "12 months for the price of 10", nudge: "Pay yearly and get 2 months free." };
+  }
+  const percent = Math.floor(Math.max(...paid.map((p) => (1 - year[p] / (month[p] * 12)) * 100)));
+  return {
+    label: `Save up to ${percent}%`,
+    deal: `up to ${percent}% off the monthly price`,
+    nudge: `Pay yearly and save up to ${percent}%.`,
+  };
+}
 
 /** How a paid plan is billed. */
 export type BillingInterval = "month" | "year";

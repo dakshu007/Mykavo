@@ -169,6 +169,20 @@ describe("Agency and grandfathered Pro", () => {
   });
 });
 
+describe("price list", () => {
+  it("records the list a plan was bought on, and later events without a product keep it", async () => {
+    await grantPaidPlan(prisma, { workspaceId, planId: "pro", status: "active", dodoSubscriptionId: "sub_p", priceSet: "2027" });
+    expect((await getWorkspaceEntitlement(prisma, workspaceId))?.priceSet).toBe("2027");
+    await grantPaidPlan(prisma, { workspaceId, planId: "pro", status: "active", dodoSubscriptionId: "sub_p" });
+    expect((await getWorkspaceEntitlement(prisma, workspaceId))?.priceSet).toBe("2027");
+  });
+
+  it("keeps everyone from before the column on the 2026 list", async () => {
+    await prisma.$executeRaw`insert into subscription (id, "workspaceId", "planId", "updatedAt") values (${`${RUN}-old`}, ${workspaceId}, 'pro', now())`;
+    expect((await getWorkspaceEntitlement(prisma, workspaceId))?.priceSet).toBe("2026");
+  });
+});
+
 describe("downgradeWorkspaceToFree", () => {
   it("downgrades to free and resets daily scan frequency to weekly", async () => {
     await grantPaidPlan(prisma, {
