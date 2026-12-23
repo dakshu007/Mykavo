@@ -12,6 +12,7 @@ import {
   CHANNEL_URL,
   TUTORIALS_PATH,
   embedUrl,
+  findTutorial,
   getTutorialVideos,
   watchPath,
   type TutorialVideo,
@@ -25,12 +26,6 @@ export const revalidate = 1800;
 
 export async function generateStaticParams() {
   return (await getTutorialVideos()).map((v) => ({ slug: v.slug }));
-}
-
-async function findVideo(slug: string): Promise<{ video: TutorialVideo; all: TutorialVideo[] } | null> {
-  const all = await getTutorialVideos();
-  const video = all.find((v) => v.slug === slug);
-  return video ? { video, all } : null;
 }
 
 function summary(v: TutorialVideo, max = 155): string {
@@ -47,7 +42,7 @@ function formatDate(iso: string): string {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const found = await findVideo(slug);
+  const found = await findTutorial(slug);
   if (!found) return {};
   const { video } = found;
   return withSocial({
@@ -101,7 +96,7 @@ function videoJsonLd(v: TutorialVideo) {
 
 export default async function TutorialWatchPage({ params }: Params) {
   const { slug } = await params;
-  const found = await findVideo(slug);
+  const found = await findTutorial(slug);
   if (!found) notFound();
   const { video, all } = found;
   const more = all.filter((v) => v.id !== video.id).slice(0, 6);

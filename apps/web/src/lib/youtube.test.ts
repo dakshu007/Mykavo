@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { channelIdFromHtml, decodeXml, parseChannelFeed, slugifyTitle, videosFromPlaylistItems, withSlugs, type YouTubeVideo } from "./youtube";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { channelIdFromHtml, decodeXml, findTutorial, parseChannelFeed, readChannel, slugifyTitle, videosFromPlaylistItems, withSlugs, type YouTubeVideo } from "./youtube";
 
 const FEED = `<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
@@ -116,5 +116,42 @@ describe("watch page slugs", () => {
       video("EMOJIEMOJI1", "🔥🔥", "2026-10-03T00:00:00Z"),
     ]);
     expect(videos.map((v) => v.slug)).toEqual(["same-title-newnewnew01", "same-title", "emojiemoji1"]);
+  });
+});
+
+describe("when YouTube does not answer", () => {
+  const known = "how-to-set-up-a-baseline-and-approve-it";
+  const answer = (feed: Response | Error, api?: Response) => {
+    vi.stubEnv("YOUTUBE_CHANNEL_ID", `UC${"a".repeat(22)}`);
+    vi.stubEnv("YOUTUBE_API_KEY", api ? "test" : "");
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL) => {
+      if (api && String(url).includes("googleapis")) return api;
+      if (feed instanceof Error) throw feed;
+      return feed;
+    }));
+  };
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("finds a video, and says one is missing only after reading the full list", async () => {
+    answer(new Response(FEED));
+    expect((await findTutorial(known))?.video.id).toBe("aaaaaaaaaaa");
+    answer(new Response(FEED));
+    expect(await findTutorial("no-such-video")).toBeNull();
+  });
+
+  it("never calls a page missing because of an outage", async () => {
+    answer(new Error("network"));
+    await expect(findTutorial(known)).rejects.toThrow("did not answer");
+    expect(await readChannel()).toEqual({ videos: [], complete: false });
+  });
+
+  it("does not trust the short feed when the full list failed", async () => {
+    answer(new Response(FEED), new Response("quota", { status: 403 }));
+    await expect(findTutorial("an-older-video")).rejects.toThrow("did not answer");
+    answer(new Response(FEED), new Response("quota", { status: 403 }));
+    expect((await findTutorial(known))?.video.id).toBe("aaaaaaaaaaa");
   });
 });

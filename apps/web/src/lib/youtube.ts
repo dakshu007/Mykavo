@@ -225,24 +225,44 @@ async function fromFeed(channelId: string): Promise<YouTubeVideo[]> {
 }
 
 /**
- * The channel's videos, newest first. Never throws: if YouTube cannot be
- * reached the page renders its empty state and the next revalidation tries
- * again.
+ * The channel's videos, newest first, and whether the list can be trusted.
+ * Never throws. `complete` is false when the best source we are set up for did
+ * not answer: the list is then empty or holds only the newest uploads, and no
+ * page may be called missing, or asked out of Google, because of it.
  */
-export async function getChannelVideos(): Promise<YouTubeVideo[]> {
+export async function readChannel(): Promise<{ videos: YouTubeVideo[]; complete: boolean }> {
   const channelId = await resolveChannelId();
-  if (!channelId) return [];
+  if (!channelId) return { videos: [], complete: false };
   const key = process.env.YOUTUBE_API_KEY?.trim();
   if (key) {
     try {
-      return await fromApi(channelId, key);
+      return { videos: await fromApi(channelId, key), complete: true };
     } catch {
       // Bad key or quota: the feed still has the newest uploads.
     }
   }
   try {
-    return await fromFeed(channelId);
+    return { videos: await fromFeed(channelId), complete: !key };
   } catch {
-    return [];
+    return { videos: [], complete: false };
   }
+}
+
+/** The channel's videos, or none when YouTube cannot be reached. */
+export async function getChannelVideos(): Promise<YouTubeVideo[]> {
+  return (await readChannel()).videos;
+}
+
+/**
+ * One video by its page's slug; null only when the full list was read and it
+ * is not in it. When YouTube does not answer this throws instead, so a visitor
+ * or Google keeps the last good page rather than being told it is gone.
+ */
+export async function findTutorial(slug: string): Promise<{ video: TutorialVideo; all: TutorialVideo[] } | null> {
+  const { videos, complete } = await readChannel();
+  const all = withSlugs(videos);
+  const video = all.find((v) => v.slug === slug);
+  if (video) return { video, all };
+  if (!complete) throw new Error("YouTube did not answer, so this video page cannot be checked right now");
+  return null;
 }
