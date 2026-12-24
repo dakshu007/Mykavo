@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_PARSE_CHARS, capHtml, findRegions, findTags, removeRegions, stripTags, type FindRegionsOptions } from "./html";
+import { MAX_PARSE_CHARS, capHtml, decodeEntities, findRegions, findTags, removeRegions, stripTags, type FindRegionsOptions } from "./html";
 
 /** Deterministic pseudo-random generator, so a failure always reproduces. */
 function rng(seed: number): () => number {
@@ -111,6 +111,24 @@ describe("stripTags", () => {
         .trim();
       expect(stripTags(s), s).toBe(want);
     }
+  });
+});
+
+describe("decodeEntities", () => {
+  it("decodes numeric entities, such as the dash in WordPress titles", () => {
+    expect(decodeEntities("Pricing &#8211; Aurora Outdoor")).toBe("Pricing \u2013 Aurora Outdoor");
+    expect(decodeEntities("Tom&#x27;s &#8220;shop&#8221; &#039;24")).toBe("Tom's \u201Cshop\u201D '24");
+    expect(decodeEntities("a&#160;b &nbsp; c")).toBe("a b   c");
+  });
+
+  it("decodes the common named entities", () => {
+    expect(decodeEntities("A &amp; B &rsquo;24 &hellip; &lt;b&gt;")).toBe("A & B \u201924 \u2026 <b>");
+  });
+
+  it("decodes once and leaves unknown or invalid entities alone", () => {
+    expect(decodeEntities("&amp;lt; &nope; &#0; &#xD800; &#9999999; fish & chips; ")).toBe(
+      "&lt; &nope; &#0; &#xD800; &#9999999; fish & chips;",
+    );
   });
 });
 

@@ -24,14 +24,47 @@ export function capHtml(html: string): string {
   return html.length > MAX_PARSE_CHARS ? html.slice(0, MAX_PARSE_CHARS) : html;
 }
 
+/** The named entities that turn up in titles, descriptions and link text. */
+const NAMED_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  ndash: "\u2013",
+  mdash: "\u2014",
+  lsquo: "\u2018",
+  rsquo: "\u2019",
+  ldquo: "\u201C",
+  rdquo: "\u201D",
+  hellip: "\u2026",
+  bull: "\u2022",
+  middot: "\u00B7",
+  laquo: "\u00AB",
+  raquo: "\u00BB",
+  copy: "\u00A9",
+  reg: "\u00AE",
+  trade: "\u2122",
+  pound: "\u00A3",
+  euro: "\u20AC",
+};
+
+/**
+ * Decode HTML entities the way a browser shows them, numeric ones included:
+ * WordPress writes the dash in its default titles as `&#8211;`. One pass, so
+ * `&amp;lt;` stays the text `&lt;`. Unknown entities are left alone.
+ */
 export function decodeEntities(s: string): string {
   return s
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
+    .replace(/&(#x[0-9a-f]{1,6}|#\d{1,7}|[a-z]{2,8});/gi, (whole, code: string) => {
+      if (code[0] !== "#") return NAMED_ENTITIES[code.toLowerCase()] ?? whole;
+      const hex = code[1] === "x" || code[1] === "X";
+      const n = hex ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      if (n === 0xa0) return " ";
+      const valid = n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff);
+      return valid ? String.fromCodePoint(n) : whole;
+    })
     .trim();
 }
 
