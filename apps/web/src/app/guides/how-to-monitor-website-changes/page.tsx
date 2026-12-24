@@ -16,7 +16,7 @@ import { site } from "@/config/site";
 export const metadata: Metadata = withSocial({
   title: "How to Monitor Website Changes (5 Methods, From Free to Automated)",
   description:
-    "Five ways to monitor a website for changes, from free to automatic. See what each one catches, tested on a real shop, and set up alerts in about ten minutes.",
+    "Five ways to monitor a website for changes, from free to automatic. See what each one catches, tested on a WordPress shop, and set up alerts in about ten minutes.",
   keywords: [
     "how to monitor website changes",
     "monitor website for changes",
@@ -127,7 +127,7 @@ export default function HowToMonitorChangesPage() {
             website changes.
           </>
         }
-        intro="Save a copy of each important page while it works, check it again on a schedule, and compare the two. You can do that by hand, with a free tool, or automatically. Here are five ways, what each one misses, and a test on a real shop that shows why it matters."
+        intro="Save a copy of each important page while it works, check it again on a schedule, and compare the two. You can do that by hand, with a free tool, or automatically. Here are five ways, what each one misses, and a test on a small shop that shows why it matters."
       >
         <PageOverviewBlock
           path="/guides/how-to-monitor-website-changes"
