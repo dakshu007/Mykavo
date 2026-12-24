@@ -16,6 +16,7 @@ import {
 import {
   BrowserPool,
   ScanPageError,
+  TagRecheckBudget,
   getDefaultStorage,
   scanPage,
   type ArtifactStorage,
@@ -35,6 +36,7 @@ import {
 import { logger } from "./logger";
 import { saveSnapshotText } from "./text-store";
 import { writeScanHistory } from "./scan-history-store";
+import { expectedTagsLoader } from "./expected-tags";
 import { planScanFrequency } from "./plan-sweep";
 import { runComparisonForScan } from "./compare-scan";
 import { captureSiteMeta } from "./site-meta";
@@ -138,6 +140,14 @@ export async function runScanWebsiteJob(
   let scanned = existing.length;
   let failed = 0;
 
+  // Analytics tags each page should have, so a missing one is looked for a
+  // little longer. A baseline scan has nothing to miss.
+  const expectedTags =
+    scan.triggerType === "BASELINE"
+      ? async () => []
+      : await expectedTagsLoader({ scanId, websiteId: website.id, workspaceId: website.workspaceId, storage });
+  const tagBudget = new TagRecheckBudget();
+
   async function scanOne(page: (typeof pages)[number]): Promise<void> {
     const artifactPrefix = `ws/${website.workspaceId}/scan/${scanId}/${page.id}`;
     const elementInputs = conversionEnabled
@@ -153,6 +163,7 @@ export async function runScanWebsiteJob(
         }))
       : [];
     try {
+      const tags = await expectedTags(page.id);
       const result = await pool.withBrowser((browser) =>
         scanPage(browser, page.url, storage, {
           artifactPrefix,
@@ -162,8 +173,10 @@ export async function runScanWebsiteJob(
           elements: elementInputs,
           ignoredSelectors,
           screenshotMasks,
+          expectedTags: tagBudget.worthChecking(tags),
         }),
       );
+      tagBudget.record(result.tagRecheck);
       // Links and scripts go to object storage as one file (no database
       // egress to read them back). If the upload fails they fall back to
       // PageLink/PageScript rows, so a storage hiccup never loses a scan.
@@ -266,6 +279,9 @@ export async function runScanWebsiteJob(
         monitoredPageId: page.id,
         httpStatus: result.httpStatus,
         weightKb: Math.round(result.pageWeightBytes / 1024),
+        ...(result.tagRecheck
+          ? { tagsFoundLate: result.tagRecheck.found.join(", "), tagsMissing: result.tagRecheck.missing.join(", ") }
+          : {}),
       });
     } catch (err) {
       failed++;

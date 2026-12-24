@@ -78,6 +78,9 @@ const VITAL_SERVICES: ReadonlySet<string> = new Set([
   "Razorpay",
 ]);
 
+/** Vital, but payments and support chat rather than analytics or marketing tags. */
+const NOT_ANALYTICS: ReadonlySet<string> = new Set(["Stripe", "PayPal", "Paddle", "Razorpay", "Intercom"]);
+
 /** Identify a known service from a script URL. Returns null when unknown. */
 export function identifyScriptService(src: string): string | null {
   return SCRIPT_SERVICES.find(([re]) => re.test(src))?.[1] ?? null;
@@ -86,4 +89,13 @@ export function identifyScriptService(src: string): string | null {
 /** True when losing this service breaks measurement or payments. */
 export function isVitalScriptService(service: string | null): boolean {
   return service !== null && VITAL_SERVICES.has(service);
+}
+
+/**
+ * True for analytics, tag manager and marketing tags whose loss is worth an
+ * email. Sites often load these only after the first interaction or some
+ * seconds after load, so a missing one is looked for a little longer.
+ */
+export function isAnalyticsScriptService(service: string | null): boolean {
+  return service !== null && isVitalScriptService(service) && !NOT_ANALYTICS.has(service);
 }

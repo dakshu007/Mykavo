@@ -25,6 +25,8 @@ import {
   detectTechnologies,
   PROBED_GLOBALS,
   PROBED_SELECTORS,
+  identifyScriptService,
+  isBotChallengeTitle,
   isSameOrigin,
   parseSelectorList,
 } from "@mykavo/shared";
@@ -37,12 +39,14 @@ import {
   type ElementObservation,
   type ElementProbe,
 } from "./extract";
+import { waitForDelayedTags, type TagRecheck } from "./delayed-tags";
 import type { ArtifactStorage } from "./storage";
 import {
   ScanPageError,
   type PageResourceLimit,
   type PageScanResult,
   type ScanPageOptions,
+  type ScannedScript,
   type MonitoredElementCheck,
 } from "./types";
 
@@ -497,17 +501,19 @@ export async function scanPage(
     });
 
     const seenScripts = new Set<string>();
-    const scripts = extraction.scripts.flatMap((s) => {
-      try {
-        const u = new URL(s.src);
-        const key = normalizeUrl(u, { stripAllParams: true });
-        if (seenScripts.has(key)) return [];
-        seenScripts.add(key);
-        return [{ src: s.src, domain: u.hostname, isThirdParty: !isSameOrigin(u, base) }];
-      } catch {
-        return [];
-      }
-    });
+    const classifyScripts = (srcs: string[]): ScannedScript[] =>
+      srcs.flatMap((src) => {
+        try {
+          const u = new URL(src);
+          const key = normalizeUrl(u, { stripAllParams: true });
+          if (seenScripts.has(key)) return [];
+          seenScripts.add(key);
+          return [{ src, domain: u.hostname, isThirdParty: !isSameOrigin(u, base) }];
+        } catch {
+          return [];
+        }
+      });
+    const scripts = classifyScripts(extraction.scripts.map((s) => s.src));
 
     // Screenshot masks (spec §25/§36): cover matching elements with a solid
     // block in the screenshot only - content is still compared. Playwright's
@@ -591,6 +597,25 @@ export async function scanPage(
       );
     }
 
+    // Last, so nothing recorded about the page depends on it: an analytics
+    // tag the baseline had is missing, and may only be waiting for a visitor.
+    const weightAtCapture = pageWeightBytes;
+    const requestsAtCapture = requestCount;
+    const limitAtCapture = resourceLimit;
+    let tagRecheck: TagRecheck | null = null;
+    if (response.status() < 400 && !isBotChallengeTitle(extraction.title)) {
+      const missingTags = (): string[] => {
+        const present = new Set(scripts.map((s) => identifyScriptService(s.src)));
+        return (options.expectedTags ?? []).filter((service) => !present.has(service));
+      };
+      const before = missingTags();
+      if (before.length > 0) {
+        scripts.push(...classifyScripts(await waitForDelayedTags(activePage, before, options.tagRecheckMs)));
+        const missing = missingTags();
+        tagRecheck = { found: before.filter((service) => !missing.includes(service)), missing };
+      }
+    }
+
     return {
       url,
       finalUrl,
@@ -609,11 +634,12 @@ export async function scanPage(
       h1Values: extraction.h1Values,
       structuredDataHash: extraction.structuredData ? sha256(extraction.structuredData) : null,
       signInScreen: extraction.signInScreen,
-      pageWeightBytes,
-      requestCount,
-      resourceLimit,
+      pageWeightBytes: weightAtCapture,
+      requestCount: requestsAtCapture,
+      resourceLimit: limitAtCapture,
       links,
       scripts,
+      tagRecheck,
       platformFingerprint,
       technologies,
       elements,

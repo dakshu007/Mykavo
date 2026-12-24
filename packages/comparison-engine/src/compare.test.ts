@@ -118,6 +118,13 @@ describe("compareSnapshots", () => {
     expect(removed?.title).toMatch(/Google Tag Manager/);
   });
 
+  it("reports nothing for a delayed tag the scanner found on its longer look", () => {
+    const [tagManager, stripe] = BASE.scripts;
+    // Found late, so it comes last in the snapshot's list.
+    const changes = compareSnapshots(BASE, withChanges({ scripts: [stripe!, tagManager!] }));
+    expect(changes).toEqual([]);
+  });
+
   it("ignores identical scripts with different cache-busting domains via service key", () => {
     const changes = compareSnapshots(BASE, withChanges({ textHash: "text-a", domHash: "dom-a" }));
     expect(changes.filter((c) => c.category === "SCRIPT")).toHaveLength(0);

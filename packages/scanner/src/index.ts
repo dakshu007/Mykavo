@@ -8,6 +8,7 @@ export {
   MAX_REQUESTS_PER_PAGE,
   MAX_PAGE_BYTES,
 } from "./scan-page";
+export { TagRecheckBudget, type TagRecheck } from "./delayed-tags";
 export { startEgressProxy, type EgressProxy } from "./egress-proxy";
 export {
   runLighthouse,

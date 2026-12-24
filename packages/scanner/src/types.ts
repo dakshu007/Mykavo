@@ -1,5 +1,6 @@
 import type { Page } from "playwright";
 import type { PlatformFingerprint, TechEntry } from "@mykavo/shared";
+import type { TagRecheck } from "./delayed-tags";
 
 export type ElementImportance = "NORMAL" | "IMPORTANT" | "CRITICAL";
 
@@ -62,6 +63,14 @@ export interface ScanPageOptions {
    * CSS selectors covered with a solid block in the screenshot only - * content is still compared (spec §25). Invalid selectors are skipped.
    */
   screenshotMasks?: string[];
+  /**
+   * Analytics services the page's baseline had, e.g. "Google Analytics". Only
+   * when one of them is missing does the scan interact with the page once and
+   * wait a bounded time for it (delayed-tags.ts). Omit or leave empty to never.
+   */
+  expectedTags?: string[];
+  /** Longest wait for a missing expected tag, in ms. Default TAG_RECHECK_MS. */
+  tagRecheckMs?: number;
 }
 
 /** Which per-page budget stopped further requests (scan-page.ts). */
@@ -109,6 +118,8 @@ export interface PageScanResult {
   resourceLimit: PageResourceLimit | null;
   links: ScannedLink[];
   scripts: ScannedScript[];
+  /** Set only when expected tags were missing and the page was watched for them. */
+  tagRecheck: TagRecheck | null;
   /**
    * Plugins, theme and core version read off the page's asset URLs, so an
    * update can be named as the cause of a change. `platform: null` when the

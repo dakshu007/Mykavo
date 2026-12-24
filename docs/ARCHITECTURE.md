@@ -159,6 +159,7 @@ Question in Ask Kavo
 ## 8. False-Positive Defense (core feature, not polish)
 
 - Scan stabilization: DOMContentLoaded + fonts + bounded network-quiet + post-load delay; animations/transitions disabled; volatile attributes stripped.
+- Delayed analytics tags: when an analytics tag the baseline had is missing, the open page gets one mouse move, a small scroll and up to 6 more seconds (`packages/scanner/src/delayed-tags.ts`). Normal scans never wait. Only the script itself counts: a queued `gtag("config")` without its loader is still reported as missing.
 - DOM normalization pipeline before hashing (comments, nonces, hydration attributes, whitespace, configured ignores).
 - Screenshot determinism: fixed viewport/scale/browser/locale/timezone, masks, ignored selectors.
 - Configurable thresholds; visual diff % alone never sets final severity.

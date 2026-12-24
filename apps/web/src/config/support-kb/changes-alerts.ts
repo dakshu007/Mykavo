@@ -5,6 +5,7 @@ import type { SupportArticle } from "./types";
  * change, and how alert emails, chat channels and push work.
  *
  * Verified against: packages/severity-engine (every severity rule),
+ * packages/scanner/src/delayed-tags.ts,
  * apps/worker/src/compare-scan.ts, notify.ts, health.ts, report.ts,
  * packages/database/src/changes.ts (Approve is a status change only; Update
  * baseline and Approve entire scan move the baseline),
@@ -400,10 +401,13 @@ export const ARTICLES: SupportArticle[] = [
       "my analytics stopped working",
       "analytics tag disappeared after deploy",
       "new third party script injected",
+      "analytics alert but google analytics is working",
+      "we delay analytics until the visitor scrolls or moves the mouse",
+      "does delayed or lazy loaded analytics cause a false alert",
     ],
     keywords: ["script", "analytics", "gtm", "tag manager", "pixel", "tracking", "third-party"],
     answer:
-      "MyKavo records the scripts each monitored page loads and compares them with the baseline. It recognises Google Analytics, Google Tag Manager, Meta Pixel, Stripe, Hotjar, Intercom, HubSpot, Microsoft Clarity and Plausible.\n\n- An analytics, tag manager, ads or payment script disappears, and is still gone on a second look: **High** (for example \"Google Analytics script disappeared\")\n- An unknown third-party script is added: **Medium**, worth checking it's expected\n- A recognised script is added, or a less important one is removed: **Low**\n\nA vanished analytics or tag manager script is the classic silent failure: the site looks fine but you stop measuring it.",
+      "MyKavo records the scripts each monitored page loads and compares them with the baseline. It recognises Google Analytics, Google Tag Manager, Meta Pixel, Stripe, Hotjar, Intercom, HubSpot, Microsoft Clarity and Plausible.\n\n- An analytics, tag manager, ads or payment script disappears, and is still gone on a second look: **High** (for example \"Google Analytics script disappeared\")\n- An unknown third-party script is added: **Medium**, worth checking it's expected\n- A recognised script is added, or a less important one is removed: **Low**\n\n**Analytics that loads late.** Some sites load analytics, tag manager or marketing tags only after the visitor's first interaction, or a few seconds after the page opens. When a tag from the baseline is missing, MyKavo moves the mouse, scrolls a little and watches the page for up to 6 seconds more. If the tag loads, nothing is reported. If only the tag's settings are left on the page and its script never loads, it still counts as missing, because nothing is being measured. When a tag stays missing on page after page, MyKavo stops waiting on the remaining pages of that scan. A tag that loads later than this, or only after a click or cookie consent, can still be reported as missing.\n\nA vanished analytics or tag manager script is the classic silent failure: the site looks fine but you stop measuring it.",
     related: ["change-severity-levels", "change-what-is-a-change", "change-conversion-elements"],
     evalQuestions: [
       "will I be told if our analytics tag disappears after a deploy",
