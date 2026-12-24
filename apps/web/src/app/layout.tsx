@@ -54,7 +54,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: {
-    default: `${site.name} - Website Change Monitoring and AI Blog Writer`,
+    default: `${site.name} - Website Change Monitoring and AI Site Engineer`,
     template: `%s - ${site.name}`,
   },
   description: site.description,
@@ -79,9 +79,8 @@ export const metadata: Metadata = {
     "website uptime monitoring",
     "website monitoring for agencies",
     "website monitoring software",
-    "ai blog writer",
-    "ai seo blog post writer",
-    "ai keyword research tool",
+    "ai website engineer",
+    "technical seo audit",
     "striking distance keywords",
     "search console keyword ideas",
   ],

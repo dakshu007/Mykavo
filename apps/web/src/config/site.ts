@@ -6,16 +6,16 @@ export const site = {
    * The site-wide meta description, and what an AI answer engine quotes when
    * it summarises MyKavo in one line.
    *
-   * MyKavo is two things that fit together: website monitoring (protects the
-   * traffic you have) and the AI Keywords & Blog Writer (helps you win more).
-   * The description names both, monitoring first, and keeps the change
-   * categories because a meta description is also a keyword surface.
+   * MyKavo is two products that fit together: Website Monitoring (know what
+   * changed) and the Site Engineer (fix what matters). Site audits and the AI
+   * Blog Writer are features of the Site Engineer. The description names both
+   * products, monitoring first.
    */
   description:
-    "MyKavo is website change monitoring plus an AI Keywords & Blog Writer. Get a severity-ranked alert with before-and-after proof when a visual, SEO, content, link or script change breaks a page, and find the keywords worth writing about, with the blog post drafted in one click.",
+    "MyKavo is website change monitoring with an AI site engineer. Get one alert, with before-and-after proof, when a visual, SEO, content, link or script change breaks a page. Then ask Kavo for the cause and approve the fix.",
   longDescription:
-    "MyKavo is a website change detection and regression monitoring platform with an AI Keywords & Blog Writer, built for agencies, developers, SEO teams, and website owners managing important websites. MyKavo creates approved website baselines, automatically scans monitored pages, detects meaningful changes, shows clear before-and-after comparisons, and alerts users when important regressions require attention. Its AI Keywords & Blog Writer reads the website, finds the keywords worth writing about from Google Search Console data, Google search suggestions and live search results, and drafts a full SEO blog post for the user to edit and publish.",
-  category: "Website Change Monitoring & AI Blog Writer SaaS",
+    "MyKavo is a website change detection and regression monitoring platform with an AI site engineer, built for agencies, developers, SEO teams, and website owners managing important websites. MyKavo creates approved website baselines, automatically scans monitored pages, detects meaningful changes, shows clear before-and-after comparisons, and alerts users when important regressions require attention. Its Site Engineer, Ask Kavo, audits the whole site, finds the cause of a problem across the code, hosting and CMS a user connects, and prepares the fix for approval. An AI Blog Writer is one of its features.",
+  category: "Website Change Monitoring SaaS",
   /**
    * The one-sentence definition of MyKavo. AI answer engines quote whatever
    * sentence a site repeats most consistently, so this exact wording is used
@@ -23,7 +23,7 @@ export const site = {
    * JSON-LD and the brand facts on /about. Change it here, nowhere else.
    */
   definition:
-    "MyKavo is website change monitoring plus an AI Keywords & Blog Writer: it re-checks the pages that matter on each website against an approved baseline and alerts you with before-and-after proof when something important changes or breaks (a page going noindex, a broken checkout button, a removed analytics script), and its AI Blog Writer finds the keywords your site can win, from your own Google Search Console data and live search results, and drafts the SEO blog post for you to edit and publish.",
+    "MyKavo is website change monitoring with an AI site engineer: it re-checks the pages that matter on each website against an approved baseline and alerts you with before-and-after proof when something important changes or breaks (a page going noindex, a broken checkout button, a removed analytics script), and its Site Engineer, Ask Kavo, audits the site, finds the cause and prepares the fix for you to approve.",
 } as const;
 
 /**

@@ -149,6 +149,13 @@ export function WriterLanding({ page }: { page: WriterPage }) {
                 </nav>
               ) : null}
               <Eyebrow>In one paragraph</Eyebrow>
+              <p className="mt-3 text-[14.5px] text-[#4a4a42]">
+                The AI Blog Writer is part of{" "}
+                <Link href="/ask-kavo" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">
+                  MyKavo Site Engineer
+                </Link>
+                .
+              </p>
               <p className={`${fontSerif} mt-4 text-[clamp(24px,2.6vw,34px)] leading-[1.32] text-[#151515]`}>{page.capsule}</p>
             </div>
             <dl className="grid grid-cols-2 gap-px self-start overflow-hidden rounded-[22px] border border-[#151515] bg-[#151515]">

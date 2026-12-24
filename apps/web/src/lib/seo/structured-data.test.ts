@@ -93,6 +93,7 @@ describe("FEATURE_LIST", () => {
       "Uptime and SSL monitoring",
       "Conversion element monitoring",
       "White-label client reports",
+      "AI site engineer",
       "AI keyword research",
       "AI SEO blog post writer",
     ]) {

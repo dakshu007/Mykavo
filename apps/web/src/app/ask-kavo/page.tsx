@@ -22,6 +22,7 @@ import { MORE_PROVIDERS, label } from "@/lib/ask/providers";
 import { ASK_MODELS, creditsLine } from "@/lib/ask/limits";
 import { getPlan, type PlanId } from "@/config/plans";
 import { ANDROID_MIN_VERSION } from "@/config/android-app";
+import { keywordAllowanceSummary } from "@/config/ai-keywords";
 import { site } from "@/config/site";
 import { ORGANIZATION_ID, breadcrumbList, faqPage, jsonLdScript, organizationNode } from "@/lib/seo/structured-data";
 
@@ -120,6 +121,10 @@ const FAQS = [
   {
     q: "What is Ask Kavo?",
     a: "Ask Kavo is the AI website engineer inside MyKavo. It audits pages live, reads your MyKavo Site Audit, detected changes and Search Console traffic, connects to your code, hosting and site builder, and proposes fixes. On Pro and Agency it opens them as pull requests that ship only after you approve them and the checks pass.",
+  },
+  {
+    q: "Can it write blog posts too?",
+    a: `Yes. The AI Blog Writer is part of the Site Engineer. Kavo suggests a post for a search your site can win, and once you approve it, MyKavo writes the full draft for you to edit. Nothing is published for you. Included: ${keywordAllowanceSummary()}.`,
   },
   {
     q: "What does the SEO Engineer do?",
@@ -329,7 +334,7 @@ export default function AskKavoLandingPage() {
         </section>
 
         {/* Connections */}
-        <section className={`${wrap} py-24 lg:py-36`}>
+        <section id="connections" className={`${wrap} scroll-mt-24 py-24 lg:py-36`}>
           <Heading
             title="Plugged into the tools you already use."
             body="The cause is often somewhere else: a build, a DNS record, a plugin. Connect your services and Kavo looks there too. Tokens are stored encrypted, and you can disconnect at any time."

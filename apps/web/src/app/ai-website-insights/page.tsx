@@ -110,7 +110,7 @@ const faqs = [
   },
   {
     q: "Does MyKavo AI also help with content?",
-    a: `Yes, through a separate feature: the ${AI_KEYWORDS_NAME}. AI Website Insights explains changes on the pages you monitor; AI Keywords helps you win more search traffic. It learns your business from your website, finds the keywords worth writing about from your Search Console data, Google search suggestions and live search results, and drafts a full SEO blog post for you to edit and copy into your site. Every plan includes it: ${keywordAllowanceSummary()}.`,
+    a: `Yes, through a separate feature: the ${AI_KEYWORDS_NAME}. AI Website Insights explains changes on the pages you monitor. The writer is part of the Site Engineer. It learns your business from your website, finds the keywords worth writing about from your Search Console data, Google search suggestions and live search results, and drafts a full SEO blog post for you to edit and copy into your site. Every plan includes it: ${keywordAllowanceSummary()}.`,
   },
   {
     q: "Which AI model does MyKavo use?",

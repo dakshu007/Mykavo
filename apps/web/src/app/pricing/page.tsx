@@ -28,19 +28,19 @@ import { ENGINES, type Engine } from "@/config/engines";
 import { ASK_MODELS, allowedModels, askQuotaFor, canUseFixes } from "@/lib/ask/limits";
 
 export const metadata: Metadata = withSocial({
-  title: "Pricing - Website Change Monitoring + AI Blog Writer from $0",
-  description: `Website change monitoring and the AI Keywords & Blog Writer from $0. Start on the Free plan for 1 website, no card. Pro ${PRO_PRICE}/month for 8 websites, Agency ${AGENCY_PRICE}/month for 30.`,
+  title: "Pricing - Website Change Monitoring + AI Site Engineer from $0",
+  description: `Website change monitoring and an AI site engineer from $0. Start on the Free plan for 1 website, no card. Pro ${PRO_PRICE}/month for 8 websites, Agency ${AGENCY_PRICE}/month for 30.`,
   keywords: [
     "website monitoring pricing",
-    "ai blog writer pricing",
+    "ai website engineer pricing",
     "site monitoring tools pricing",
     "website change detection pricing",
     "affordable website monitoring",
   ],
   alternates: { canonical: "/pricing" },
   openGraph: {
-    title: "MyKavo Pricing - Website Change Monitoring + AI Blog Writer from $0",
-    description: `A free plan for one website, no card. Pro at ${PRO_PRICE}/month for 8 websites. Agency at ${AGENCY_PRICE}/month for 30 websites, white-label client reports and 15 team members. Every plan includes AI keyword reports and blog posts.`,
+    title: "MyKavo Pricing - Website Change Monitoring + AI Site Engineer from $0",
+    description: `A free plan for one website, no card. Pro at ${PRO_PRICE}/month for 8 websites. Agency at ${AGENCY_PRICE}/month for 30 websites, white-label client reports and 15 team members. Every plan includes Website Monitoring and the Site Engineer.`,
     url: "/pricing",
     type: "website",
   },
@@ -53,7 +53,7 @@ function agentLimits(id: string) {
 
 type Row = { label: string; value: (p: (typeof plans)[number]) => string | boolean };
 
-/** The comparison, one group per engine, then what covers the whole account. */
+/** The comparison, one group per product, then what covers the whole account. */
 const comparison: { id: string; name: string; does?: string; rows: Row[] }[] = [
   ...ENGINES.map((e) => ({ id: e.id, name: e.name, does: e.does, rows: engineRows()[e.id] })),
   {
@@ -84,13 +84,11 @@ function engineRows(): Record<Engine["id"], Row[]> {
       { label: "Post-deploy checks", value: (p) => p.limits.deployChecks },
       { label: "WordPress Safe Updates", value: (p) => p.limits.deployChecks },
     ],
-    seo: [
+    site: [
       { label: "Site audits", value: (p) => `${formatLimit(p.limits.siteAuditsPerDay)} a day` },
       { label: "Pages per audit", value: (p) => formatLimit(p.limits.siteAuditPages) },
       { label: "Ranked fix list with Google traffic", value: () => true },
       { label: "What is fixed since the last audit", value: () => true },
-    ],
-    site: [
       {
         label: "Ask Kavo AI credits",
         value: (p) => {
@@ -101,10 +99,8 @@ function engineRows(): Record<Engine["id"], Row[]> {
       { label: "AI models", value: (p) => allowedModels(p.id).map((id) => ASK_MODELS.find((m) => m.id === id)!.name.split(" ")[0]).join(", ") },
       { label: "Connect code, hosting and site builder", value: () => true },
       { label: "Fixes as pull requests", value: (p) => canUseFixes(p.id) },
-    ],
-    writer: [
-      { label: "AI blog posts", value: (p) => `${formatLimit(agentLimits(p.id).posts)} a month` },
-      { label: "AI keyword reports", value: (p) => `${formatLimit(agentLimits(p.id).reports)} a month` },
+      { label: "AI Blog Writer: posts", value: (p) => `${formatLimit(agentLimits(p.id).posts)} a month` },
+      { label: "AI Blog Writer: keyword reports", value: (p) => `${formatLimit(agentLimits(p.id).reports)} a month` },
       {
         label: "Keywords shown per report",
         value: (p) => (agentLimits(p.id).visibleOpportunities === Infinity ? "All" : `Top ${agentLimits(p.id).visibleOpportunities}`),
@@ -118,8 +114,8 @@ const freePlan = getPlan("free");
 
 const pricingFaqs = [
   {
-    q: "What are the four engines?",
-    a: `${ENGINES.map((e) => `${e.name}: ${e.does}`).join(" ")} They work together: monitoring spots a change, the SEO Engineer ranks what to fix, and the Site Engineer prepares the fix for you to approve. All four are on every plan; bigger plans get more of each.`,
+    q: "What are Website Monitoring and the Site Engineer?",
+    a: `${ENGINES.map((e) => `${e.name}: ${e.does}`).join(" ")} They work together: monitoring spots a change, and the Site Engineer finds the cause and prepares the fix for you to approve. Site audits and the AI Blog Writer are part of the Site Engineer. Both products are on every plan; bigger plans get more of each.`,
   },
   {
     q: "How do Ask Kavo's AI credits work?",
@@ -127,11 +123,11 @@ const pricingFaqs = [
   },
   {
     q: "Is AI included?",
-    a: `Yes, on every plan, in two parts. AI Website Insights explains each alert in plain English with fix steps for your platform, and writes a weekly status note for every website: Free includes ${formatLimit(freePlan.limits.aiExplanationsPerMonth)} change explanations a month, Pro ${formatLimit(proPlan.limits.aiExplanationsPerMonth)} and Agency ${formatLimit(getPlan("agency").limits.aiExplanationsPerMonth)}, and weekly notes don't count toward that. The ${AI_KEYWORDS_NAME} finds keywords worth writing about and drafts SEO blog posts: ${keywordAllowanceSummary()}. Nothing is a paid add-on.`,
+    a: `Yes, on every plan. AI Website Insights explains each alert in plain English with fix steps for your platform, and writes a weekly status note for every website: Free includes ${formatLimit(freePlan.limits.aiExplanationsPerMonth)} change explanations a month, Pro ${formatLimit(proPlan.limits.aiExplanationsPerMonth)} and Agency ${formatLimit(getPlan("agency").limits.aiExplanationsPerMonth)}, and weekly notes don't count toward that. The ${AI_KEYWORDS_NAME} finds keywords worth writing about and drafts SEO blog posts: ${keywordAllowanceSummary()}. Nothing is a paid add-on.`,
   },
   {
     q: `What is the ${AI_KEYWORDS_NAME}?`,
-    a: `Monitoring protects the traffic you have; AI Keywords helps you win more. MyKavo reads your website and learns your business, then finds the keywords worth writing about from your Google Search Console data (including searches you already rank 8 to 20 for), Google search suggestions and today's live search results, ranked by what to write first. One click writes a full SEO blog post: title, URL slug, meta description, the article, an FAQ section and JSON-LD structured data, plus review notes. You edit it in MyKavo and copy it into your site; MyKavo never publishes it for you. Free shows the top ${FREE_VISIBLE_KEYWORDS} keywords per report, paid plans show all of them, and every post includes one free rewrite. Allowances refill monthly: on your billing date on paid plans, on your signup date on Free. Search Console is optional, but it makes the results better.`,
+    a: `It is a feature of the Site Engineer. MyKavo reads your website and learns your business, then finds the keywords worth writing about from your Google Search Console data (including searches you already rank 8 to 20 for), Google search suggestions and today's live search results, ranked by what to write first. One click writes a full SEO blog post: title, URL slug, meta description, the article, an FAQ section and JSON-LD structured data, plus review notes. You edit it in MyKavo and copy it into your site; MyKavo never publishes it for you. Free shows the top ${FREE_VISIBLE_KEYWORDS} keywords per report, paid plans show all of them, and every post includes one free rewrite. Allowances refill monthly: on your billing date on paid plans, on your signup date on Free. Search Console is optional, but it makes the results better.`,
   },
   {
     q: "Is there a free plan?",
@@ -219,7 +215,7 @@ export default function PricingPage() {
         <div className="mx-auto mb-10 max-w-2xl text-center">
           <p className={`${eyebrow} mb-3`}>{"// pricing //"}</p>
           <h1 className={`${fontDisplay} text-4xl leading-[1.05] text-[#151515] sm:text-5xl`}>
-            Four engines.{" "}
+            Two products.{" "}
             <span className="relative inline-block whitespace-nowrap">
               <span
                 aria-hidden
@@ -229,7 +225,7 @@ export default function PricingPage() {
             </span>
           </h1>
           <p className="mt-4 text-[15px] leading-7 text-[#6B6B60]">
-            Website Monitoring, SEO Engineer, Site Engineer and AI Blog Writer, all on every plan.
+            Website Monitoring tells you what changed. The Site Engineer helps you fix it. Both are on every plan.
             Start on Free, no card needed, and upgrade when you need more.
           </p>
         </div>
@@ -240,17 +236,25 @@ export default function PricingPage() {
           yearlyEnabled={yearlyBillingEnabled}
         />
 
-        {/* The four engines, with what each plan gets of them. */}
+        {/* The two products, with what each plan gets of them. */}
         <section aria-labelledby="engines-title" className="mt-24">
           <h2 id="engines-title" className={`${fontDisplay} mx-auto max-w-2xl text-balance text-center text-3xl text-[#151515] sm:text-4xl`}>
-            It watches, finds, fixes and writes.
+            It watches your site, then helps you fix it.
           </h2>
-          <div className="mt-10 grid border-t border-[#151515] sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-10 grid border-t border-[#151515] md:grid-cols-2">
             {ENGINES.map((e) => (
-              <div key={e.id} className="flex flex-col border-b border-black/10 py-7 sm:px-6 sm:even:border-l lg:border-b-0 lg:border-l lg:first:border-l-0 lg:first:pl-0 lg:last:pr-0">
-                <h3 className={`${fontDisplay} text-[21px] leading-7`}>{e.name}</h3>
-                <p className="mt-2 text-[14.5px] leading-6 text-[#5B5B52]">{e.does}</p>
-                <dl className="mt-5 space-y-2.5 text-[13.5px] leading-5">
+              <div key={e.id} className="flex flex-col border-b border-black/10 py-8 md:border-b-0 md:px-10 md:even:border-l md:first:pl-0 md:last:pr-0">
+                <h3 className={`${fontDisplay} text-[25px] leading-8`}>{e.name}</h3>
+                <p className="mt-2 text-[15.5px] leading-7 text-[#5B5B52]">{e.does}</p>
+                <ul className="mt-5 space-y-2 text-[15px] leading-6">
+                  {e.parts.map((part) => (
+                    <li key={part} className="flex items-start gap-2.5">
+                      <Check className="mt-1 size-4 shrink-0" aria-hidden />
+                      {part}
+                    </li>
+                  ))}
+                </ul>
+                <dl className="mt-6 space-y-2.5 text-[14px] leading-6">
                   {plans.map((p) => (
                     <div key={p.id}>
                       <dt className="font-semibold text-[#151515]">{p.name}</dt>

@@ -202,7 +202,7 @@ function WriterCtaBlock() {
       <div className="grid gap-8 px-6 py-8 sm:px-9 sm:py-10 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:items-center">
         <div className="min-w-0">
           <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FFD400]">
-            MyKavo AI Blog Writer
+            MyKavo Site Engineer · AI Blog Writer
           </p>
           <p className="mt-3 text-[28px] font-semibold leading-[1.1] tracking-tight text-[#F4F5EE] sm:text-[32px]">
             Know what to write next.{" "}

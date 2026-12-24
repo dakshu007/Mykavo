@@ -25,7 +25,7 @@ const POINTS = [
 export function AiWriterCta({
   placement,
   heading = "Know what to write next. Then get it written.",
-  body = "MyKavo's AI Keywords & Blog Writer finds the searches your website can win and writes the SEO post for each one, ready to edit.",
+  body = "The AI Blog Writer in MyKavo's Site Engineer finds the searches your website can win and writes the SEO post for each one, ready to edit.",
   className = "",
 }: {
   /** Where it is shown, for click counts (e.g. "blog:overview"). */
@@ -43,7 +43,7 @@ export function AiWriterCta({
           </span>
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#6B6B60]">
-              AI Keywords &amp; Blog Writer
+              MyKavo Site Engineer · AI Blog Writer
             </p>
             {/* "!" so page prose rules cannot restyle the heading or list. */}
             <h2 className={`${fontDisplay} mt-1.5! text-[22px]! leading-tight! font-medium! text-[#151515]! sm:text-[26px]!`}>

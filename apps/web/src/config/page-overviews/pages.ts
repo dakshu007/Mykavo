@@ -1,5 +1,5 @@
 import { formatLimit, getPlan } from "@/config/plans";
-import { AI_KEYWORDS_NAME, keywordAllowanceSummary } from "@/config/ai-keywords";
+import { keywordAllowanceSummary } from "@/config/ai-keywords";
 import type { PageOverview } from "./types";
 
 const free = getPlan("free");
@@ -302,7 +302,7 @@ export const PAGE_OVERVIEWS: Record<string, PageOverview> = {
   },
 
   "/pricing": {
-    answer: `MyKavo has three plans: Free at $0 for ${FREE_PLAN}, Pro at $${pro.priceMonthlyUsd}/month for ${sites(pro.limits.websites)} and Agency at $${agency.priceMonthlyUsd}/month for ${sites(agency.limits.websites)}, with daily scans on every paid plan. Every plan includes website monitoring and the ${AI_KEYWORDS_NAME}, and every new account starts on Free, with no card.`,
+    answer: `MyKavo has three plans: Free at $0 for ${FREE_PLAN}, Pro at $${pro.priceMonthlyUsd}/month for ${sites(pro.limits.websites)} and Agency at $${agency.priceMonthlyUsd}/month for ${sites(agency.limits.websites)}, with daily scans on every paid plan. Every plan includes Website Monitoring and the Site Engineer, and every new account starts on Free, with no card.`,
     takeaways: [
       `AI keyword reports and blog posts: ${keywordAllowanceSummary()}, refilled monthly.`,
       `Pro covers ${formatLimit(pro.limits.pagesPerWebsite)} pages per website and Agency ${formatLimit(agency.limits.pagesPerWebsite)}; Pro adds up to ${pro.limits.maxMembers} team members and a year of history.`,

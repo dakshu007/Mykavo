@@ -37,23 +37,19 @@ const GROUPS: NavGroup[] = [
       { href: "/visual-regression-testing", label: "Visual regression" },
       { href: "/seo-monitoring", label: "SEO monitoring" },
       { href: "/website-content-monitoring", label: "Content monitoring" },
-      { href: "/site-audit", label: "Site Audit" },
       { href: "/ai-website-insights", label: "AI Website Insights" },
       { href: "/#client-reports", label: "Client reports" },
       { href: "/preview", label: "Dashboard preview" },
     ],
   },
   {
-    title: "AI Writer",
+    title: "Site Engineer",
     links: [
-      { href: "/ai-blog-writer", label: "AI blog writer", badge: "New" },
-      { href: "/best-ai-blog-writer", label: "Best AI blog writer" },
-      { href: "/seo-blog-writer", label: "SEO blog writer" },
-      { href: "/ai-content-writer", label: "AI content writer" },
-      { href: "/ai-article-writer", label: "AI article writer" },
-      { href: "/free-ai-blog-writer", label: "Free AI blog writer" },
-      { href: "/blog-post-generator", label: "Blog post generator" },
-      { href: "/ai-blog-writer-for-wordpress", label: "For WordPress" },
+      { href: "/ask-kavo", label: "Ask Kavo", badge: "Beta" },
+      { href: "/site-audit", label: "SEO site audit" },
+      { href: "/ask-kavo#seo-engineer", label: "Ranked fix list" },
+      { href: "/ask-kavo#connections", label: "Connections" },
+      { href: "/ai-blog-writer", label: "AI Blog Writer" },
     ],
   },
   {
@@ -96,8 +92,8 @@ const ASSISTANTS: NavLink[] = [
 
 /** Plain links in the left island, after the Product menu. */
 const TOP_LINKS: NavLink[] = [
-  { href: "/ask-kavo", label: "Ask Kavo", badge: "Beta" },
-  { href: "/ai-blog-writer", label: "AI Writer" },
+  { href: "/#categories", label: "Monitoring" },
+  { href: "/ask-kavo", label: "Site Engineer", badge: "Beta" },
   { href: "/pricing", label: "Pricing" },
   { href: TOOLS_HUB_PATH, label: "Free tools" },
   { href: "/blog", label: "Blog" },

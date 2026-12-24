@@ -18,7 +18,7 @@ import {
 export const metadata: Metadata = withSocial({
   title: "About - The Story Behind MyKavo",
   description:
-    "MyKavo comes from the Tamil word Kaval - protection, vigilance, standing guard. The story behind the name, why MyKavo pairs website monitoring with an AI Keywords & Blog Writer, and the developer building it.",
+    "MyKavo comes from the Tamil word Kaval - protection, vigilance, standing guard. The story behind the name, why MyKavo pairs website monitoring with an AI site engineer, and the developer building it.",
   keywords: [
     "about MyKavo",
     "MyKavo story",
@@ -159,8 +159,8 @@ export default function AboutPage() {
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-[15px] leading-7 text-[#6B6B60]">
             MyKavo watches the websites you manage so a silent deploy, a plugin update, or a
-            client edit never turns into lost rankings, lost sales, or an awkward phone call. Then
-            its AI Keywords &amp; Blog Writer helps those sites win more search traffic.
+            client edit never turns into lost rankings, lost sales, or an awkward phone call. And
+            when something does break, its Site Engineer helps you find the cause and fix it.
           </p>
         </section>
 
@@ -254,13 +254,12 @@ export default function AboutPage() {
               focus on building your business.
             </p>
             <p>
-              Keeping a site safe turned out to be only half of the job. The other half is growing
-              it, and the same small teams had no simple way to know what to write next. So MyKavo
-              now includes the{" "}
-              <span className="font-semibold text-[#151515]">AI Keywords &amp; Blog Writer</span>: it
-              learns your business from your website, finds the keywords worth writing about, and
-              drafts the blog post for you to edit and publish. Monitoring protects the traffic you
-              have. AI Keywords helps you win more.
+              Knowing that something broke turned out to be only half of the job. The other half is
+              fixing it, and the same small teams had to dig through code, hosting and plugins to find
+              out why. So MyKavo now includes a{" "}
+              <span className="font-semibold text-[#151515]">Site Engineer</span>, called Ask Kavo: it
+              audits the site, finds the cause and prepares the fix for you to approve. It can also
+              find what your site should write about next and draft the post.
             </p>
           </div>
         </section>

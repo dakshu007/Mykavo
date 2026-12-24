@@ -16,12 +16,11 @@ import { eyebrow, fontDisplay } from "./style";
  * picture the product working - what gets monitored (a page), how (a stored
  * baseline), and what comes out (one ranked alert).
  *
- * The negative definition earns its place. "Not uptime checks, not a crawler,
- * not a rank tracker" is the fastest way to place a product in a head that is
+ * The negative definition earns its place. "More than an uptime check, and not
+ * a rank tracker" is the fastest way to place a product in a head that is
  * already full of tools, and it stays honest: MyKavo does not track rankings
- * or backlinks. It used to say "not an SEO suite", which stopped being true
- * when the AI Keywords & Blog Writer shipped, so the paragraph now names that
- * second half in one line and leaves the detail to its own section.
+ * or backlinks. The last line names the second product, the Site Engineer, and
+ * leaves the detail to its own section.
  */
 
 const definitions = [
@@ -75,16 +74,16 @@ export function WhatItIsSection() {
             </span>
           </h2>
           <p className="mx-auto mt-6 max-w-2xl text-[15px] leading-7 text-[#6B6B60] sm:text-base">
-            Not uptime checks. Not a crawler. Not a rank tracker. You choose the pages that
+            More than an uptime check, and not a rank tracker. You choose the pages that
             matter, and MyKavo remembers exactly how each one should look - then tells you
-            when that stops being true. Alongside it sits the{" "}
+            when that stops being true. When it does, your{" "}
             <a
-              href="#ai-keywords"
+              href="#site-engineer"
               className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4"
             >
-              AI Keywords &amp; Blog Writer
-            </a>
-            : monitoring protects the traffic you have, AI Keywords helps you win more.
+              Site Engineer
+            </a>{" "}
+            finds the cause and prepares the fix.
           </p>
         </div>
 

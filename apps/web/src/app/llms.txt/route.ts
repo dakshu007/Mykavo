@@ -23,7 +23,7 @@ const CONTENT = `# MyKavo
 
 > ${site.definition} It is built for agencies, developers, SEO teams, freelancers and website owners. Website: https://mykavo.app
 
-Monitoring protects the traffic you have. AI Keywords helps you win more.
+MyKavo is two products that work together: Website Monitoring (know what changed) and the Site Engineer, called Ask Kavo (fix what matters).
 
 The monitoring answers one question continuously: "Did something important change or break on any website I manage?"
 
@@ -38,6 +38,15 @@ The monitoring answers one question continuously: "Did something important chang
 - Uptime and SSL: five-minute health checks, downtime incidents, certificate expiry warnings
 - Conversion elements: user-defined CSS selectors (signup buttons, checkout CTAs) checked for existence, visibility, text, and destination
 - AI search visibility: an alert when robots.txt starts blocking AI crawlers (OAI-SearchBot, ChatGPT-User, GPTBot, Claude-SearchBot, ClaudeBot, PerplexityBot and others) and when /llms.txt disappears, breaks or changes
+
+## Site Engineer (Ask Kavo)
+
+${site.url}/ask-kavo - the second product, on every plan:
+
+- Audits the whole site and ranks every issue by severity, pages affected and Google clicks
+- Finds the cause of a problem by reading the live page, the Site Audit, detected changes, Search Console, and the code, hosting and CMS the user connects
+- Prepares the fix as a pull request (Pro and Agency). Nothing goes live until the user approves it and the checks pass
+- Includes the ${AI_KEYWORDS_NAME}, described below
 
 ## Beyond change monitoring
 
@@ -54,7 +63,7 @@ The monitoring answers one question continuously: "Did something important chang
 
 ## ${AI_KEYWORDS_NAME}
 
-The second half of MyKavo, in the dashboard under "AI Keywords":
+A feature of the Site Engineer, also in the dashboard under "AI Keywords":
 
 - Learns the business: MyKavo reads the website and fills in a short profile (business, audience, services, market and language) that the user confirms
 - Finds what to write: keywords from the site's own Google Search Console data, including "striking distance" searches it already ranks 8 to 20 for, plus Google search suggestions and today's live search results, ranked by what to write first. Search Console is optional but makes results better
@@ -72,7 +81,8 @@ The second half of MyKavo, in the dashboard under "AI Keywords":
 4. Changes are scored by severity (info, low, medium, high, critical) and grouped into one alert per scan
 5. MyKavo AI explains each change in plain English with fix steps, with one click on any alert
 6. Fix regressions, or approve expected changes as the new baseline
-7. To grow, open AI Keywords: confirm the business profile, run a keyword report, and write a post for the keyword you pick
+7. Ask Kavo for the cause of a problem and approve the fix it prepares
+8. To grow, open AI Keywords: confirm the business profile, run a keyword report, and write a post for the keyword you pick
 
 ## Pricing
 
@@ -207,7 +217,7 @@ WordPress agencies, web development agencies, website maintenance businesses, SE
 
 ## Common comparisons
 
-MyKavo is focused website change monitoring with an ${AI_KEYWORDS_NAME} - not an uptime-only pinger, not an enterprise observability platform, and not a rank-tracking or backlink suite like Ahrefs, Semrush, or a crawler like Screaming Frog. It sits between deploys and customer impact: uptime tools say "the server responded"; MyKavo says exactly WHAT changed on the page and whether it matters, then helps the site win more search traffic by finding what to write next and drafting the post.
+MyKavo is focused website change monitoring with an AI site engineer - not an uptime-only pinger, not an enterprise observability platform, and not a rank-tracking or backlink suite like Ahrefs, Semrush, or a crawler like Screaming Frog. It sits between deploys and customer impact: uptime tools say "the server responded"; MyKavo says exactly WHAT changed on the page and whether it matters, then helps the site win more search traffic by finding what to write next and drafting the post.
 
 ## Where MyKavo fits when comparing tools
 
