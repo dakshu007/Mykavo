@@ -38,6 +38,14 @@ export function BlogMarkdown({
         </a>
       );
     },
+    // Pictures sit below the opening text, so they can wait until the reader
+    // gets near them.
+    img: ({ node, alt, ...rest }) => {
+      void node;
+      // Sizes are not known in Markdown, so next/image cannot be used here.
+      // eslint-disable-next-line @next/next/no-img-element
+      return <img {...rest} alt={alt ?? ""} loading="lazy" decoding="async" />;
+    },
     // Wide tables scroll sideways in their own box instead of stretching the
     // page past the phone's screen (a 5-column comparison is ~600px wide).
     table: ({ node, ...rest }) => {
