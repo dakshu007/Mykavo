@@ -184,6 +184,7 @@ export function softwareApplicationNode(params: {
 export const FEATURE_LIST = [
   "Website change detection",
   "AI explanations of every change, with fix steps",
+  "AI site engineer that finds the cause and prepares fixes for approval",
   "AI weekly website status summaries",
   "AI keyword research from Google Search Console data",
   "AI SEO blog post writer with FAQ and JSON-LD",

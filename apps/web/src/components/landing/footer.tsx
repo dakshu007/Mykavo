@@ -42,9 +42,9 @@ const columns = [
     title: "Product",
     links: [
       { href: "/whats-new-on-mykavo", label: "What's new" },
-      { href: "/ask-kavo", label: "Ask Kavo", tag: "beta" },
+      { href: "/ask-kavo", label: "Site Engineer (Ask Kavo)", tag: "beta" },
       { href: "/ai-website-insights", label: "AI Insights" },
-      { href: "/ai-blog-writer", label: "AI Keywords & Blog Writer" },
+      { href: "/ai-blog-writer", label: "AI Blog Writer" },
       { href: "/ai-connector", label: "AI connector" },
       { href: "/#how-it-works", label: "How it works" },
       { href: "/#categories", label: "What it watches" },
@@ -92,19 +92,6 @@ const columns = [
     ],
   },
   {
-    title: "AI Writer",
-    links: [
-      { href: "/ai-blog-writer", label: "AI blog writer" },
-      { href: "/best-ai-blog-writer", label: "Best AI blog writer" },
-      { href: "/seo-blog-writer", label: "SEO blog writer" },
-      { href: "/ai-content-writer", label: "AI content writer" },
-      { href: "/ai-article-writer", label: "AI article writer" },
-      { href: "/free-ai-blog-writer", label: "Free AI blog writer" },
-      { href: "/blog-post-generator", label: "Blog post generator" },
-      { href: "/ai-blog-writer-for-wordpress", label: "AI writer for WordPress" },
-    ],
-  },
-  {
     title: "Alternatives",
     links: [
       { href: "/alternatives/jasper-alternative", label: "Jasper alternative" },
@@ -143,7 +130,7 @@ export function LandingFooter() {
   return (
     <footer className="overflow-hidden border-t border-black/10 bg-[#F3F1E6]">
       <div className="mx-auto max-w-7xl px-5 pt-16 lg:px-8">
-        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.15fr_repeat(7,minmax(0,1fr))]">
+        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.15fr_repeat(6,minmax(0,1fr))]">
           <div>
             <Link prefetch={false} href="/" aria-label="MyKavo home" className="inline-flex items-center gap-2.5">
               <LogoMark size={28} />
@@ -151,7 +138,7 @@ export function LandingFooter() {
             </Link>
             <p className="mt-4 max-w-60 text-sm leading-6 text-[#6B6B60]">{site.tagline}</p>
             <p className="mt-2 max-w-60 text-[13px] leading-5 text-[#6B6B60]">
-              Website monitoring and an AI Keywords &amp; Blog Writer, in one place.
+              Website monitoring and an AI site engineer, in one place.
             </p>
 
             {/* Socials in the v4 language: ink border + offset shadow, gold on

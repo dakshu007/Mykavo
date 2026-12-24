@@ -40,13 +40,13 @@ import { SiteAuditSection } from "@/components/landing/site-audit";
 import { ClientReportsSection } from "@/components/landing/client-reports";
 import { SearchConsoleSection } from "@/components/landing/search-console";
 import { AiInsightsSection } from "@/components/landing/ai-insights";
-import { AiKeywordsSection } from "@/components/landing/ai-keywords";
+import { SiteEngineerSection } from "@/components/landing/site-engineer";
 import { StickyCta } from "@/components/landing/sticky-cta";
 import { LandingFooter } from "@/components/landing/footer";
 import { LogoMark } from "@/components/brand/logo";
 import { eyebrow, eyebrowOnDark, fontDisplay, fontSans } from "@/components/landing/style";
 import { getPlan, plans } from "@/config/plans";
-import { AI_KEYWORDS_NAME, keywordAllowanceSummary } from "@/config/ai-keywords";
+import { keywordAllowanceSummary } from "@/config/ai-keywords";
 import { FEATURE_LIST, organizationNode, softwareApplicationNode, websiteNode } from "@/lib/seo/structured-data";
 
 export const metadata: Metadata = withSocial({
@@ -63,10 +63,10 @@ export const metadata: Metadata = withSocial({
     // "Change Detection Tool" for the AI Blog Writer, and the monitoring
     // searches ("monitor website for changes", "page change monitoring")
     // were the ones that fell most in the following week.
-    absolute: "Website Change Monitoring Tool + AI Blog Writer - MyKavo",
+    absolute: "Website Change Monitoring Tool + AI Site Engineer - MyKavo",
   },
   description:
-    "Website change monitoring, page by page: MyKavo alerts you with before-and-after proof when an important page breaks. Plus an AI Blog Writer for SEO posts.",
+    "Website change monitoring, page by page: MyKavo alerts you with before-and-after proof when an important page breaks. Then its AI site engineer prepares the fix.",
   keywords: [
     "website monitoring tools",
     "best website monitoring software",
@@ -81,15 +81,15 @@ export const metadata: Metadata = withSocial({
     "SEO monitoring tools",
     "site monitoring tools",
     "broken link monitoring",
-    "ai blog writer",
-    "ai keyword research",
+    "ai website engineer",
+    "technical seo audit",
   ],
   alternates: { canonical: "/" },
   // Shared links show the same promise as the search result.
   openGraph: {
-    title: "Website Change Monitoring Tool + AI Blog Writer - MyKavo",
+    title: "Website Change Monitoring Tool + AI Site Engineer - MyKavo",
     description:
-      "Website change monitoring, page by page: MyKavo alerts you with before-and-after proof when an important page breaks. Plus an AI Blog Writer for SEO posts.",
+      "Website change monitoring, page by page: MyKavo alerts you with before-and-after proof when an important page breaks. Then its AI site engineer prepares the fix.",
     url: "/",
     type: "website",
   },
@@ -180,7 +180,7 @@ const useCases = [
   { icon: Search, title: "SEO teams", desc: "Know the moment titles, canonicals, robots meta, or indexability signals change unexpectedly." },
   { icon: Wrench, title: "Maintenance businesses", desc: "Prove your maintenance value with monitoring history and clear change reports." },
   { icon: Store, title: "E-commerce", desc: "Checkout buttons, payment scripts, and product pages - watched on every scan." },
-  { icon: Globe, title: "Website owners", desc: "Sleep well knowing someone is watching your most important pages, and know what to write next to grow." },
+  { icon: Globe, title: "Website owners", desc: "Sleep well knowing someone is watching your most important pages, and can help you fix them." },
 ];
 
 const freeTools = [
@@ -273,15 +273,15 @@ const faqs = [
   },
   {
     q: "What does MyKavo AI do?",
-    a: `Two things. AI Website Insights explains every alert in plain English: what changed, why it matters and step-by-step fixes for your platform (WordPress, Shopify, Webflow and more), with an urgency call of act now, check this week or probably fine, plus a short weekly status note for each website. The ${AI_KEYWORDS_NAME} finds the keywords worth writing about and drafts SEO blog posts. Both are included on every plan, free plan too.`,
+    a: `Two things. AI Website Insights explains every alert in plain English: what changed, why it matters and step-by-step fixes for your platform (WordPress, Shopify, Webflow and more), with an urgency call of act now, check this week or probably fine, plus a short weekly status note for each website. The Site Engineer, Ask Kavo, answers questions about your site, finds the cause of a problem and prepares the fix. Both are included on every plan, free plan too.`,
   },
   {
-    q: `What is the ${AI_KEYWORDS_NAME}?`,
-    a: `It is the part of MyKavo that helps you win new search traffic. MyKavo reads your website and learns your business, then finds the keywords worth writing about from your Google Search Console data (including searches you already rank 8 to 20 for), Google search suggestions and today's live search results, ranked by what to write first. One click writes a full SEO blog post: title, URL slug, meta description, the article, an FAQ section and JSON-LD structured data, plus review notes. You edit it in MyKavo and copy it into your site; it stays a draft and is never published for you. Every plan includes it: ${keywordAllowanceSummary()}.`,
+    q: "What is the Site Engineer?",
+    a: `Site Engineer is the second half of MyKavo, and you talk to it in Ask Kavo. Monitoring tells you what changed; the Site Engineer finds out why. It audits the whole site, looks for the cause in the code, hosting and CMS you connect, and prepares the fix. Nothing goes live until you approve it, and fixes as pull requests are on Pro and Agency. It also includes the AI Blog Writer, which finds searches your site can win and drafts the post for you to edit: ${keywordAllowanceSummary()}.`,
   },
   {
     q: "Does MyKavo replace rank trackers or backlink tools?",
-    a: "No. MyKavo does not track rankings or analyze backlinks, so keep a dedicated SEO suite if you need those. Monitoring protects the traffic you have, and AI Keywords helps you win more: it suggests what to write for your own site, using your own Search Console data where connected, and drafts the post.",
+    a: "No. MyKavo does not track rankings or analyze backlinks, so keep a dedicated SEO suite if you need those. MyKavo watches your pages, finds what broke them and helps you fix it.",
   },
   {
     q: "What is a baseline?",
@@ -494,10 +494,10 @@ export default function HomePage() {
             next step, and the first thing many visitors now look for. */}
         <AiInsightsSection />
 
-        {/* AI Keywords & Blog Writer - the second half of MyKavo. Monitoring
-            protects the traffic you have; this helps you win more. Straight
-            after the AI band so the two AI features read together. */}
-        <AiKeywordsSection />
+        {/* Site Engineer - the second product. Monitoring says what changed;
+            this finds the cause and prepares the fix. Audits and the AI Blog
+            Writer are shown as parts of it. */}
+        <SiteEngineerSection />
 
         {/* What it watches - interactive category tabs */}
         <Section id="categories">

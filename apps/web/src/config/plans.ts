@@ -35,10 +35,10 @@ import {
 import { AGENT_LIMITS } from "@mykavo/keyword-agent/pure";
 import { canUseFixes, creditsLine } from "@/lib/ask/limits";
 
-/** The SEO Engineer line on a plan card, from what the crawler and the quota allow. */
-function seoEngineerLine(id: PlanTier): string {
+/** The site audit line on a plan card, from what the crawler and the quota allow. */
+function seoAuditLine(id: PlanTier): string {
   const audits = SITE_AUDITS_PER_DAY[id];
-  return `SEO Engineer - ${audits} site audit${audits === 1 ? "" : "s"} a day, ${PLAN_SITE_AUDIT_PAGES[id].toLocaleString("en-US")} pages each`;
+  return `SEO audits - ${audits} site audit${audits === 1 ? "" : "s"} a day, ${PLAN_SITE_AUDIT_PAGES[id].toLocaleString("en-US")} pages each`;
 }
 
 /** The Site Engineer (Ask Kavo) line on a plan card, from the limits it enforces. */
@@ -48,10 +48,10 @@ function siteEngineerLine(id: PlanTier): string {
 
 const SITE_AUDITS_PER_DAY: Record<PlanTier, number> = { free: 1, starter: 3, pro: 10, agency: 25 };
 
-/** The AI Keywords and Blog Writer line on a plan card, from the agent's own limits. */
+/** The AI Blog Writer line (a Site Engineer feature) on a plan card, from the agent's own limits. */
 function keywordAgentLine(id: keyof typeof AGENT_LIMITS): string {
   const { reports, posts } = AGENT_LIMITS[id];
-  return `AI Keywords & Blog Writer - ${reports} keyword report${reports === 1 ? "" : "s"} and ${posts} blog post${posts === 1 ? "" : "s"} a month`;
+  return `AI Blog Writer - ${reports} keyword report${reports === 1 ? "" : "s"} and ${posts} blog post${posts === 1 ? "" : "s"} a month`;
 }
 
 export type PlanId = PlanTier;
@@ -186,8 +186,8 @@ const allPlans: Plan[] = [
       "1 website",
       "5 monitored pages",
       "Weekly scans",
-      seoEngineerLine("free"),
       siteEngineerLine("free"),
+      seoAuditLine("free"),
       keywordAgentLine("free"),
       "AI Website Insights - 10 explanations a month",
       "30-day history",
@@ -229,8 +229,8 @@ const allPlans: Plan[] = [
       "2 websites",
       "10 monitored pages per website",
       "Daily scans",
-      seoEngineerLine("starter"),
       siteEngineerLine("starter"),
+      seoAuditLine("starter"),
       keywordAgentLine("starter"),
       "AI Website Insights - 30 explanations a month",
       "Manual scans - 5 a day",
@@ -274,8 +274,8 @@ const allPlans: Plan[] = [
       "8 websites",
       "15 monitored pages per website",
       "Daily scans",
-      seoEngineerLine("pro"),
       siteEngineerLine("pro"),
+      seoAuditLine("pro"),
       keywordAgentLine("pro"),
       "AI Website Insights - 100 explanations a month",
       "Manual scans - 20 a day",
@@ -322,8 +322,8 @@ const allPlans: Plan[] = [
       "30 websites",
       "25 monitored pages per website",
       "Daily scans",
-      seoEngineerLine("agency"),
       siteEngineerLine("agency"),
+      seoAuditLine("agency"),
       keywordAgentLine("agency"),
       "AI Website Insights - 500 explanations a month",
       "Manual scans - 100 a day",
@@ -441,7 +441,7 @@ export function unlimitedAgencyPlan(): Plan {
       "Unlimited websites",
       "Unlimited monitored pages",
       "Daily scans",
-      "AI Keywords & Blog Writer - unlimited keyword reports and blog posts",
+      "AI Blog Writer - unlimited keyword reports and blog posts",
       "AI Website Insights - unlimited explanations",
       "Unlimited manual scans",
       "White-label client reports",
@@ -450,7 +450,7 @@ export function unlimitedAgencyPlan(): Plan {
       "WordPress Safe Updates - a check after every update",
       "Conversion element monitoring",
       "1-year history",
-      `SEO Engineer - site audits of ${agency.limits.siteAuditPages.toLocaleString("en-US")} pages, unlimited a day`,
+      `SEO audits - site audits of ${agency.limits.siteAuditPages.toLocaleString("en-US")} pages, unlimited a day`,
       "Unlimited team members",
       "Ask ChatGPT and Claude about your sites",
       "Email alerts",

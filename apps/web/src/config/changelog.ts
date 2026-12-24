@@ -27,6 +27,18 @@ export const CHANGELOG_PATH = "/whats-new-on-mykavo";
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: "2026-12-24",
+    title: "Two products, clearly named",
+    summary: "MyKavo is now Website Monitoring and the Site Engineer. Everything else is a feature inside one of them.",
+    items: [
+      {
+        kind: "improved",
+        text: "Site audits, fixes and the AI Blog Writer are now part of the Site Engineer. Nothing was removed, and every plan includes the same amounts as before.",
+        href: "/pricing",
+      },
+    ],
+  },
+  {
     date: "2026-12-23",
     title: "Check what your customers see",
     summary: "Ask Kavo opens a page like a visitor and checks that the right price, offer and button are really there.",
