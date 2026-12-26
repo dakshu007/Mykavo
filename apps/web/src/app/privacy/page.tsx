@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
       eyebrowText="legal"
       title="Privacy Policy"
       intro="This policy explains, in plain English, what data MyKavo collects, why we collect it, where it lives, and the choices you have. MyKavo is operated by Dakshesh Babu, an independent developer. If anything here is unclear, email support@mykavo.app and you will get a straight answer."
-      updated="November 24, 2026"
+      updated="December 26, 2026"
     >
       <h2>1. What data we collect</h2>
       <h3>Account data</h3>
@@ -129,10 +129,11 @@ export default function PrivacyPolicyPage() {
         , including the Limited Use requirements. We do not sell Google user data, do not use it for
         advertising, do not share it with anyone except as needed to run the features above, and do
         not use it to develop, improve or train generalized AI or machine-learning models. Search
-        Console data reaches an AI provider in one case only: when you ask the AI Keyword Agent to
-        write a post for a search you already rank for, that search phrase is sent to Anthropic to
-        write the post. Your positions, clicks, impressions and other Search Console figures are never
-        sent to an AI provider.
+        Console data reaches an AI provider only when you ask for it, in two cases. When you ask the
+        AI Keyword Agent to write a post for a search you already rank for, that search phrase is
+        sent to Anthropic to write the post. When you ask Ask Kavo something that needs your Search
+        Console data, the searches, pages and figures it reads are sent to Anthropic to write your
+        answer. Anthropic does not use them to train its models.
       </p>
       <h3>Billing data</h3>
       <p>
@@ -265,8 +266,8 @@ export default function PrivacyPolicyPage() {
           </tr>
           <tr>
             <td>Anthropic (US)</td>
-            <td>AI Website Insights (change explanations, weekly summaries) and the AI Keyword Agent (business profile, keyword research, post drafts)</td>
-            <td>Details of detected changes and website status counts; the public text of your website&apos;s pages, your business details, the keywords you choose and any notes you add to a post; not used to train AI models</td>
+            <td>AI Website Insights (change explanations, weekly summaries), the AI Keyword Agent (business profile, keyword research, post drafts) and Ask Kavo (answers to your questions)</td>
+            <td>Details of detected changes and website status counts; the public text of your website&apos;s pages, your business details, the keywords you choose and any notes you add to a post; your Ask Kavo questions, the pictures you attach to them and what Kavo reads to answer them; not used to train AI models</td>
           </tr>
           <tr>
             <td>Google</td>

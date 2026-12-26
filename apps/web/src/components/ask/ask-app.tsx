@@ -16,6 +16,8 @@ import { mainUrl } from "@/lib/ask/host";
 import type { AnswerStyle } from "@/lib/ask/answer-style";
 import type { Briefing } from "@/lib/ask/briefing";
 import { allowedModels, ASK_MODELS, currentModelId, defaultModelFor } from "@/lib/ask/limits";
+import { latestImages, MAX_IMAGES, textWithImageNames, type ImageRef, type SentImage } from "@/lib/ask/images";
+import { forgetImages, imageFilesFrom, keepImages, loadImages, prepareImage, pruneImages } from "@/lib/ask/ui-images";
 import type { ProposalView } from "@/lib/ask/proposals";
 import {
   findConversation,
@@ -23,6 +25,7 @@ import {
   loadDraft,
   loadPickedSite,
   loadRecentSites,
+  namedImages,
   savePickedSite,
   removeConversation as removeLocal,
   renameConversation,
@@ -72,10 +75,15 @@ const WelcomeTour = dynamic(() => import("@/components/ask/ask-tour").then((m) =
  * (or Esc) aborts the request and keeps what was written so far.
  *
  * Everything the person keeps (conversations, pins, names, thumbs, recent
- * sites, an unsent draft, fix-list ticks, the theme, the answer style, the tour) lives in this browser only.
+ * sites, an unsent draft, fix-list ticks, the theme, the answer style, the tour,
+ * attached pictures) lives in this browser only. Pictures travel with each
+ * request that needs them and are never stored on the server.
  */
 
-type ChatMessage = { role: "user"; text: string } | AssistantView;
+type ChatMessage = { role: "user"; text: string; images?: ImageRef[] } | AssistantView;
+
+/** Sent for a picture with no words. */
+const PICTURE_QUESTION = "What does this picture show, and is anything wrong?";
 
 /** A one-line sidebar title from the first question. */
 function titleOf(messages: ChatMessage[]): string {
@@ -90,7 +98,7 @@ function toLocal(messages: ChatMessage[]): LocalMessage[] {
     .filter((m) => m.role === "user" || m.text.trim() !== "" || (m.proposals?.length ?? 0) > 0)
     .map((m) =>
       m.role === "user"
-        ? { role: "user", text: m.text }
+        ? { role: "user", text: m.text, ...(m.images?.length ? { images: m.images } : {}) }
         : {
             role: "assistant",
             text: m.text,
@@ -207,7 +215,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const [planSheet, setPlanSheet] = useState(false);
   const hasPlan = useRef(false);
   // Written while Kavo was still answering: goes out when it is done.
-  const [queued, setQueued] = useState<string | null>(null);
+  const [queued, setQueued] = useState<{ text: string; images: SentImage[] } | null>(null);
+  // Pictures waiting in the box.
+  const [attached, setAttached] = useState<SentImage[]>([]);
+  const [preparing, setPreparing] = useState(0);
+  const [pictureError, setPictureError] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const pruned = useRef(false);
   const tourChecked = useRef(false);
   const modelTouched = useRef(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -246,6 +260,61 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     el.focus();
     window.requestAnimationFrame(() => el.setSelectionRange(el.value.length, el.value.length));
   }, []);
+
+  /** Pictures are kept per person, like the conversations. */
+  const findImages = useCallback((refs: readonly ImageRef[]) => loadImages(storageKey.current ?? "", refs), []);
+
+  const addPictures = useCallback(
+    async (files: File[]) => {
+      setPictureError(null);
+      const room = MAX_IMAGES - attached.length;
+      if (files.length > room) setPictureError(`Up to ${MAX_IMAGES} pictures in one question.`);
+      const chosen = files.slice(0, Math.max(0, room));
+      if (chosen.length === 0) return;
+      setPreparing((n) => n + 1);
+      try {
+        for (const file of chosen) {
+          const image = await prepareImage(file);
+          setAttached((prev) => [...prev, image].slice(0, MAX_IMAGES));
+        }
+      } catch (err) {
+        setPictureError(err instanceof Error ? err.message : "That picture couldn't be added.");
+      } finally {
+        setPreparing((n) => n - 1);
+      }
+    },
+    [attached.length],
+  );
+
+  // A picture can be dropped anywhere on the page.
+  useEffect(() => {
+    if (!signedIn) return;
+    const hasFiles = (e: DragEvent) => Array.from(e.dataTransfer?.types ?? []).includes("Files");
+    const over = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!e.relatedTarget) setDragging(false);
+    };
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      setDragging(false);
+      const files = imageFilesFrom(e.dataTransfer);
+      if (files.length > 0) void addPictures(files);
+      else setPictureError("Kavo can read pictures: PNG, JPG or WebP.");
+    };
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, [signedIn, addPictures]);
 
   const showLocal = useCallback(() => {
     if (!storageKey.current) return;
@@ -340,6 +409,10 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       };
       storageKey.current = data.storageKey;
       showLocal();
+      if (!pruned.current) {
+        pruned.current = true;
+        void pruneImages(data.storageKey, namedImages(loadConversations(data.storageKey)));
+      }
       setCheckState(loadChecklistState(data.storageKey));
       setHiddenWatch(loadHiddenWatch(data.storageKey));
       // First visit on this device: a short tour, once the first screen has settled.
@@ -533,7 +606,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   );
 
   const continueAnswer = useCallback(
-    async (id: string, signal: AbortSignal, from?: Pick<StreamEnd, "slow" | "settled">) => {
+    async (id: string, signal: AbortSignal, refs: readonly ImageRef[], from?: Pick<StreamEnd, "slow" | "settled">) => {
+      const images = await findImages(refs);
       let slowRun = from?.slow ? 1 : 0;
       let drops = from && !from.settled && !from.slow ? 1 : 0;
       const giveUp = (message: string) =>
@@ -550,7 +624,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           const res = await fetch("/api/ask/continue", {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ conversationId: id, ...(slowRun > 0 ? { slow: slowRun } : {}), ...(drops > 0 ? { drops } : {}) }),
+            body: JSON.stringify({ conversationId: id, ...(slowRun > 0 ? { slow: slowRun } : {}), ...(drops > 0 ? { drops } : {}), ...(images.length > 0 ? { images } : {}) }),
             signal,
           });
           if (!res.ok) {
@@ -585,7 +659,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       }
       giveUp("This answer took too many steps. Try asking about one page or one fix at a time.");
     },
-    [patchLast, readStream, trimTail],
+    [patchLast, readStream, trimTail, findImages],
   );
 
   /** Remember the sites named in a question, for "Audit again". */
@@ -618,12 +692,14 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   }, []);
 
   const send = useCallback(
-    async (question: string, opts?: { replaceLast?: boolean; fresh?: boolean }) => {
-      const q = question.trim();
+    async (question: string, opts?: { replaceLast?: boolean; fresh?: boolean; images?: SentImage[] }) => {
+      const images = opts?.images ?? [];
+      const q = question.trim() || (images.length > 0 ? PICTURE_QUESTION : "");
       if (!q) return;
       if (busy) {
-        setQueued(q);
+        setQueued({ text: q, images });
         setInput("");
+        setAttached([]);
         return;
       }
       if (!signedIn) {
@@ -642,15 +718,24 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       stick.current = true;
       setBusy(true);
       setInput("");
+      // Only what was sent leaves the box: a suggestion tapped meanwhile does not take the pictures with it.
+      if (images.length > 0) setAttached([]);
+      setPictureError(null);
       setEditingLast(false);
-      setMessages([...base, { role: "user", text: q }, { role: "assistant", text: "", checks: [], status: "Thinking" }]);
+      const refs = images.map(({ id, name }) => ({ id, name }));
+      const asked: ChatMessage = { role: "user", text: q, ...(refs.length > 0 ? { images: refs } : {}) };
+      const carried = latestImages([...base, asked]);
+      setMessages([...base, asked, { role: "assistant", text: "", checks: [], status: "Thinking" }]);
       rememberSites(q);
       // A website named in the question is what it is about; otherwise it is the one under the box.
       const named = extractDomains(q);
       const about = named.length === 0 ? target.current.sites?.find((s) => s.host === target.current.host) : undefined;
       if (named.length > 0) setPicked((now) => (now && !named.includes(now) ? null : now));
       track("ask_kavo_question", { first: threadId ? 0 : 1 });
+      if (refs.length > 0) track("ask_kavo_picture", { count: refs.length });
       try {
+        await keepImages(storageKey.current ?? "", images);
+        const sending = await findImages(carried);
         const res = await fetch("/api/ask/chat", {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -660,12 +745,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
             ...(models.allowed.includes(model) ? { model } : {}),
             ...(style !== "balanced" ? { style } : {}),
             ...(about ? { websiteId: about.id } : {}),
+            ...(sending.length > 0 ? { images: sending, attached: refs.map((r) => r.id) } : {}),
             ...(threadId
               ? {
                   conversationId: threadId,
                   ...(replacing ? { replaceLastTurn: true } : {}),
                   // Used only if the server's 24-hour copy has expired.
-                  history: toLocal(base).map((m) => ({ role: m.role, text: m.text.slice(0, 20_000) })),
+                  history: toLocal(base).map((m) => ({
+                    role: m.role,
+                    text: (m.role === "user" ? textWithImageNames(m.text, m.images) : m.text).slice(0, 20_000),
+                  })),
                 }
               : {}),
           }),
@@ -686,7 +775,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         const cid = end.id ?? threadId;
         if (!end.settled) {
           if (!end.more) trimTail(end.tail);
-          if (cid) await continueAnswer(cid, controller.signal, end);
+          if (cid) await continueAnswer(cid, controller.signal, carried, end);
           else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
         }
       } catch {
@@ -731,6 +820,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       persist,
       setInput,
       rememberSites,
+      findImages,
     ],
   );
 
@@ -742,8 +832,11 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     if (busy || !queued) return;
     const timer = window.setTimeout(() => {
       setQueued(null);
-      if (endedWell) void send(queued);
-      else setInput(input ? `${queued}\n${input}` : queued);
+      if (endedWell) void send(queued.text, { images: queued.images });
+      else {
+        setInput(input ? `${queued.text}\n${input}` : queued.text);
+        setAttached((prev) => [...queued.images, ...prev].slice(0, MAX_IMAGES));
+      }
     }, 0);
     return () => window.clearTimeout(timer);
   }, [busy, queued, endedWell, send, setInput, input]);
@@ -776,7 +869,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
           setBusy(true);
           setMessages((prev) => [...prev, { role: "assistant", text: "", checks: [], status: "Still working on it" }]);
           try {
-            await continueAnswer(id, controller.signal);
+            await continueAnswer(id, controller.signal, latestImages(data.messages));
           } catch {
             if (controller.signal.aborted) patchLast((m) => ({ ...m, status: undefined, stopped: true }));
             else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
@@ -812,6 +905,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const removeConversation = useCallback(
     async (id: string) => {
       if (storageKey.current) {
+        const gone = findConversation(storageKey.current, id);
+        if (gone) void forgetImages(storageKey.current, [...namedImages([gone])]);
         removeLocal(storageKey.current, id);
         const sk = storageKey.current;
         setCheckState((prev) => {
@@ -872,10 +967,19 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     [conversationId, messages, announce],
   );
 
+  /** A question's pictures, as far as they are still on this device. */
+  const picturesOf = useCallback(
+    (index: number) => {
+      const m = messages[index];
+      return m?.role === "user" && m.images?.length ? findImages(m.images) : Promise.resolve([]);
+    },
+    [messages, findImages],
+  );
+
   const retry = useCallback(() => {
     const i = lastUserIndex(messages);
-    if (i >= 0) void send(messages[i].text, { replaceLast: true });
-  }, [messages, send]);
+    if (i >= 0) void picturesOf(i).then((images) => send(messages[i].text, { replaceLast: true, images }));
+  }, [messages, send, picturesOf]);
 
   /** Pick up an answer that failed part way: the finished checks are kept and it is not a new question. */
   const carryOn = useCallback(async () => {
@@ -886,7 +990,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     setBusy(true);
     patchLast((m) => ({ ...m, error: undefined, status: "Picking up where Kavo stopped" }));
     try {
-      await continueAnswer(conversationId, controller.signal);
+      await continueAnswer(conversationId, controller.signal, latestImages(messages));
     } catch {
       if (controller.signal.aborted) patchLast((m) => ({ ...m, status: undefined, stopped: true }));
       else patchLast((m) => ({ ...m, status: undefined, error: { code: "failed", message: "Connection lost. Please try again." } }));
@@ -898,7 +1002,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         return all;
       });
     }
-  }, [busy, conversationId, continueAnswer, patchLast, persist]);
+  }, [busy, conversationId, messages, continueAnswer, patchLast, persist]);
 
   const editLast = useCallback(() => {
     if (busy) return;
@@ -906,12 +1010,14 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     if (i < 0) return;
     setInput(messages[i].text);
     setEditingLast(true);
+    void picturesOf(i).then(setAttached);
     focusComposer();
-  }, [busy, messages, setInput, focusComposer]);
+  }, [busy, messages, setInput, focusComposer, picturesOf]);
 
   const cancelEdit = useCallback(() => {
     setEditingLast(false);
     setInput("");
+    setAttached([]);
   }, [setInput]);
 
   const setFeedback = useCallback(
@@ -1154,7 +1260,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
     <Composer
       value={input}
       onChange={setInput}
-      onSend={() => void send(input)}
+      onSend={() => void send(input, { images: attached })}
       onStop={stop}
       onEditLast={empty ? undefined : editLast}
       onCancelEdit={cancelEdit}
@@ -1178,9 +1284,24 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         focusComposer();
       }}
       onConnections={signedIn ? () => setShowConnections(true) : undefined}
-      queued={queued}
+      queued={queued?.text ?? null}
       onCancelQueued={() => setQueued(null)}
       onLatest={!big && !atBottom ? scrollToLatest : undefined}
+      pictures={
+        signedIn
+          ? {
+              images: attached,
+              preparing: preparing > 0,
+              dragging,
+              error: pictureError,
+              onAdd: (files) => void addPictures(files),
+              onRemove: (id) => {
+                setPictureError(null);
+                setAttached((prev) => prev.filter((i) => i.id !== id));
+              },
+            }
+          : undefined
+      }
       placeholder={big ? "Paste your website, or ask anything" : "Ask a follow-up"}
     />
   );
@@ -1377,7 +1498,7 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
               <div ref={thread} className="mx-auto max-w-[720px] px-4 pb-14 pt-4 sm:px-6 sm:pt-6">
                 {messages.map((m, i) =>
                   m.role === "user" ? (
-                    <UserMessage key={i} text={m.text} onEdit={i === lastUser && !busy ? editLast : undefined} />
+                    <UserMessage key={i} text={m.text} images={m.images} loadImages={findImages} onEdit={i === lastUser && !busy ? editLast : undefined} />
                   ) : (
                     <div key={i} data-answer={i} className="scroll-mt-4">
                     <AssistantMessage

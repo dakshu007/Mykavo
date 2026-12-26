@@ -73,6 +73,7 @@ export type AnalyticsEvent =
   | "ask_kavo_keyword"
   | "ask_kavo_seo_fix"
   | "ask_kavo_question"
+  | "ask_kavo_picture"
   // The /ask-kavo landing page
   | "ask_kavo_landing_viewed"
   | "ask_kavo_signup_prompt"

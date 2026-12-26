@@ -10,12 +10,14 @@
  * working without it.
  */
 
+import type { ImageRef } from "@/lib/ask/images";
 import type { ProposalView } from "@/lib/ask/proposals";
 
 export type AnswerFeedback = "up" | "down";
 
 export type LocalMessage =
-  | { role: "user"; text: string }
+  /** Pictures are only named here; they are kept in ui-images.ts. */
+  | { role: "user"; text: string; images?: ImageRef[] }
   | {
       role: "assistant";
       text: string;
@@ -135,6 +137,11 @@ export function removeConversation(storageKey: string, id: string): void {
 
 export function findConversation(storageKey: string, id: string): LocalConversation | null {
   return loadConversations(storageKey).find((c) => c.id === id) ?? null;
+}
+
+/** The ids of every picture a saved conversation still shows. */
+export function namedImages(conversations: readonly LocalConversation[]): Set<string> {
+  return new Set(conversations.flatMap((c) => c.messages.flatMap((m) => (m.role === "user" ? (m.images ?? []).map((i) => i.id) : []))));
 }
 
 /* Recent sites: the domains this person asked about, newest first. */

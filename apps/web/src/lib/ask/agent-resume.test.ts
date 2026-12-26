@@ -84,7 +84,7 @@ const answer = (text: string) => ({ model: "claude-haiku-5-5", stop_reason: "end
 const question: Row = { id: "m1", role: "user", content: [{ type: "text", text: "Why?" }], fromPerson: true };
 const asking: Row = { id: "m2", role: "assistant", content: [{ type: "tool_use", id: "t1", name: "audit_page", input: {} }], fromPerson: false };
 
-async function run(more: { startedAt?: number } = {}) {
+async function run(more: { startedAt?: number; images?: { id: string; name: string; data: string }[] } = {}) {
   const events: AskEvent[] = [];
   const outcome = await runRounds({
     conversationId: "c1",
@@ -155,6 +155,59 @@ describe("carrying on with an answer", () => {
     expect(outcome).toBe("superseded");
     expect(h.rows).toHaveLength(2);
     expect(events.some((e) => e.type === "done" || e.type === "error")).toBe(false);
+  });
+});
+
+describe("attached pictures", () => {
+  const DATA = "/9j/PICTURE";
+  const withPicture: Row = {
+    id: "m1",
+    role: "user",
+    content: [{ type: "kavo_image", id: "img-00001", name: "error.png" }, { type: "text", text: "What is this?" }],
+    fromPerson: true,
+  };
+  const sent = [{ id: "img-00001", name: "error.png", data: DATA }];
+  const seen = (call: number) => JSON.stringify(h.calls[call]!.messages);
+
+  it("reach the model and are never stored", async () => {
+    h.rows = [withPicture];
+    const { outcome } = await run({ images: sent });
+    expect(outcome).toBe("done");
+    expect(h.calls[0]).toMatchObject({
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Attached picture (error.png):" },
+            { type: "image", source: { type: "base64", media_type: "image/jpeg", data: DATA } },
+            { type: "text", text: "What is this?" },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(h.rows)).not.toContain(DATA);
+  });
+
+  it("are said to be missing when the browser did not bring them", async () => {
+    h.rows = [withPicture];
+    await run();
+    expect(seen(0)).toContain("did not come with this message");
+    expect(seen(0)).not.toContain("kavo_image");
+  });
+
+  it("cost no answer when the model cannot open one", async () => {
+    const { default: Anthropic } = await import("@anthropic-ai/sdk");
+    h.rows = [withPicture];
+    h.reply = () => {
+      if (h.calls.length > 1) return answer("I can't see it.");
+      throw Object.assign(new (Anthropic.APIError as unknown as new (m: string) => Error)("Could not process image"), { status: 400 });
+    };
+    const { outcome, text } = await run({ images: sent });
+    expect(outcome).toBe("done");
+    expect(text).toBe("");
+    expect(seen(0)).toContain(DATA);
+    expect(seen(1)).not.toContain(DATA);
+    expect(h.rows).toHaveLength(2);
   });
 });
 
