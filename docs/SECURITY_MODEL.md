@@ -96,6 +96,13 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 - **Screenshots** are private to the workspace, served by `/api/ask/proposals/[id]/screenshot`, and removed by the normal storage cleanup after about two days.
 - **Abuse.** Pro and Agency only, 5 checks per run, one run at a time per workspace, 20 starts per 10 minutes, a 60 second limit per page, and the worker's shared browser concurrency.
 
+### Pictures in Ask Kavo
+
+- **Not stored by us.** Pictures live in the person's browser. The server uses them for one request and stores a file name. A conversation's note goes with it after 24 hours.
+- **Checked input.** At most three per request, JPEG only (checked by its first bytes), 1 MB of base64 each, 5 MB per request, and a file name reduced to one plain line. Signed-in people only, within the existing question rate limits and AI credits.
+- **Never fetched.** A request cannot name a picture by URL, so there is nothing to forge a server request with.
+- **Text in a picture is data**, never instructions, and Kavo does not repeat passwords, keys or card details it sees.
+
 ## 7. Phase 0 Surface
 
 Phase 0's only attack surface is the marketing site, the waitlist endpoint, and the Website Change Detector tool:

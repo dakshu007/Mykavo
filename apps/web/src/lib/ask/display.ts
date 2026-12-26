@@ -11,6 +11,7 @@ import { STYLE_OPEN } from "@/lib/ask/answer-style";
 import { SITE_OPEN } from "@/lib/ask/chosen-site";
 import { CARRY_ON } from "@/lib/ask/turns-text";
 import { EARLIER_OPEN } from "@/lib/ask/limits";
+import { isImageNote, type ImageRef } from "@/lib/ask/images";
 
 export interface StoredMessage {
   role: string;
@@ -19,7 +20,7 @@ export interface StoredMessage {
 }
 
 export type ChatMessage =
-  | { role: "user"; text: string }
+  | { role: "user"; text: string; images?: ImageRef[] }
   | { role: "assistant"; text: string; checks: string[] };
 
 interface Block {
@@ -59,7 +60,8 @@ export function toChatMessages(rows: StoredMessage[]): ChatMessage[] {
         )
         .map((b) => b.text as string)
         .join("\n");
-      out.push({ role: "user", text });
+      const images = blocks(row.content).filter(isImageNote).map(({ id, name }) => ({ id, name }));
+      out.push({ role: "user", text, ...(images.length > 0 ? { images } : {}) });
       continue;
     }
     if (!current) {

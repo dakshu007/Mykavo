@@ -24,11 +24,13 @@ import {
 } from "lucide-react";
 import type { ChecklistBinding } from "@/components/ask/ask-markdown";
 import { ActionsMenu } from "@/components/ask/ask-menu";
+import { MessageImages } from "@/components/ask/ask-images";
 import { KavoLoader } from "@/components/ask/kavo-loader";
 import { PixelIcon } from "@/components/ask/pixel-icon";
 import { useSmoothText } from "@/components/ask/use-smooth-text";
 import { mainUrl } from "@/lib/ask/host";
 import { creditsUsed } from "@/lib/ask/ui-credits";
+import type { ImageRef, SentImage } from "@/lib/ask/images";
 import type { ProposalView } from "@/lib/ask/proposals";
 import type { AnswerFeedback } from "@/lib/ask/local-store";
 import type { CalloutKind } from "@/lib/ask/ui-callouts";
@@ -75,9 +77,21 @@ export interface AssistantView {
   credits?: number;
 }
 
-export function UserMessage({ text, onEdit }: { text: string; onEdit?: () => void }) {
+export function UserMessage({
+  text,
+  images,
+  loadImages,
+  onEdit,
+}: {
+  text: string;
+  images?: readonly ImageRef[];
+  /** Finds a question's pictures on this device. */
+  loadImages: (refs: readonly ImageRef[]) => Promise<SentImage[]>;
+  onEdit?: () => void;
+}) {
   return (
     <div className="ask-msg-in group mb-6 mt-10 flex flex-col items-end first:mt-0">
+      {images?.length ? <MessageImages refs={images} load={loadImages} /> : null}
       <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] bg-kv-ink/6 px-4 py-2.5 text-[15px] leading-6 text-kv-ink">
         {text}
       </div>

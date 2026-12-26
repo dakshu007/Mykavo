@@ -1,14 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowUp, Check, ChevronDown, CornerDownLeft, Flame, Globe, Mic, Pencil, Plug, Plus, RotateCcw, Snowflake, Sprout, Square, X, Zap } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, CornerDownLeft, Flame, Globe, ImagePlus, Mic, Pencil, Plug, Plus, RotateCcw, Snowflake, Sprout, Square, X, Zap } from "lucide-react";
 import dynamic from "next/dynamic";
 import { KavoPal } from "@/components/mascot/kavo-pal";
 import { Snowman } from "@/components/mascot/christmas";
+import { PendingImages } from "@/components/ask/ask-images";
 import { ActionsMenu } from "@/components/ask/ask-menu";
 import { mainUrl } from "@/lib/ask/host";
 import { applySlashCommand, matchSlashCommands, type SlashCommand } from "@/lib/ask/ui-commands";
 import { STYLE_LABELS, type AnswerStyle } from "@/lib/ask/answer-style";
+import { MAX_IMAGES, type SentImage } from "@/lib/ask/images";
+import { ACCEPTED_IMAGES, imageFilesFrom } from "@/lib/ask/ui-images";
 import { planBadge } from "@/lib/ask/ui-models";
 import { voiceErrorMessage, withTranscript } from "@/lib/ask/ui-voice";
 
@@ -23,6 +26,7 @@ const StyleSlider = dynamic(() => import("@/components/ask/style-slider").then((
  * model answers sit quietly on one line underneath. Typing "/" at the start
  * opens the playbooks, navigable with the arrow keys. A message sent while
  * Kavo is still answering waits its turn. Dictation only fills the box.
+ * Pictures can be picked, pasted or dropped; they wait above the text.
  */
 
 export interface ModelOption {
@@ -67,6 +71,7 @@ export function Composer({
   queued = null,
   onCancelQueued,
   onLatest,
+  pictures,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -99,6 +104,17 @@ export function Composer({
   onCancelQueued?: () => void;
   /** Jumps to the end of the conversation; given only while the reader is further up. */
   onLatest?: () => void;
+  /** Attaching pictures; left out for visitors who are not signed in. */
+  pictures?: {
+    images: readonly SentImage[];
+    /** One is being made ready. */
+    preparing: boolean;
+    /** A file is being dragged over the page. */
+    dragging: boolean;
+    error: string | null;
+    onAdd: (files: File[]) => void;
+    onRemove: (id: string) => void;
+  };
 }) {
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
@@ -176,11 +192,16 @@ export function Composer({
     }
   }
 
+  const picker = useRef<HTMLInputElement>(null);
+  const waiting = pictures?.images.length ?? 0;
+  const full = waiting >= MAX_IMAGES;
+  const written = value.trim() !== "" || waiting > 0;
+  const canSend = written && !pictures?.preparing;
   const nearLimit = value.length > MAX_CHARS - 500;
   const voice = useVoiceInput(value, onChange);
   const send = () => {
     voice.stop();
-    if (value.trim()) onSend();
+    if (canSend) onSend();
   };
   const openPlaybooks = () => {
     onChange("/");
@@ -245,8 +266,9 @@ export function Composer({
           e.preventDefault();
           send();
         }}
-        className={`ask-box rounded-[22px] border bg-kv-card ${voice.listening ? "!border-[#D92D20]" : ""}`}
+        className={`ask-box rounded-[22px] border bg-kv-card ${voice.listening ? "!border-[#D92D20]" : ""} ${pictures?.dragging ? "!border-[#FFD400] outline-2 outline-offset-2 outline-[#FFD400]" : ""}`}
       >
+        {pictures ? <PendingImages images={pictures.images} preparing={pictures.preparing} onRemove={pictures.onRemove} /> : null}
         <label htmlFor="ask-kavo-input" className="sr-only">
           Ask Kavo. Type / for playbooks.
         </label>
@@ -260,9 +282,16 @@ export function Composer({
             if (dismissed !== null && e.target.value !== dismissed) setDismissed(null);
           }}
           onKeyDown={onKeyDown}
+          onPaste={(e) => {
+            const files = imageFilesFrom(e.clipboardData);
+            // Copied from a document, text comes with a picture of itself: the text is what was meant.
+            if (!pictures || files.length === 0 || e.clipboardData.getData("text/plain")) return;
+            e.preventDefault();
+            pictures.onAdd(files);
+          }}
           rows={1}
           maxLength={MAX_CHARS}
-          placeholder={placeholder}
+          placeholder={pictures?.dragging ? "Drop your picture here" : waiting > 0 ? "Ask about your picture" : placeholder}
           role="combobox"
           aria-autocomplete="list"
           aria-expanded={menuOpen}
@@ -287,6 +316,34 @@ export function Composer({
                 : [{ label: "What Kavo can do", icon: Plug, onSelect: () => window.location.assign(mainUrl("/ask-kavo")) }]),
             ]}
           />
+          {pictures ? (
+            <>
+              <input
+                ref={picker}
+                type="file"
+                accept={ACCEPTED_IMAGES}
+                multiple
+                hidden
+                onChange={(e) => {
+                  const files = Array.from(e.target.files ?? []);
+                  // Cleared, so the same file can be picked again after it was removed.
+                  e.target.value = "";
+                  if (files.length > 0) pictures.onAdd(files);
+                  textareaRef.current?.focus();
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => picker.current?.click()}
+                disabled={full}
+                aria-label="Add a picture"
+                title={full ? `Up to ${MAX_IMAGES} pictures in one question` : "Add a picture, or paste one"}
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-kv-mut transition-colors enabled:hover:bg-kv-ink/6 enabled:hover:text-kv-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:opacity-30"
+              >
+                <ImagePlus className="size-[18px]" aria-hidden />
+              </button>
+            </>
+          ) : null}
           <span className="flex-1" />
           {nearLimit ? (
             <span className="mr-1 text-[12px] tabular-nums text-kv-faint" aria-live="polite">
@@ -309,7 +366,7 @@ export function Composer({
               <Mic className="relative size-[18px]" aria-hidden />
             </button>
           ) : null}
-          {busy && !value.trim() ? (
+          {busy && !written ? (
             <button
               type="button"
               onClick={onStop}
@@ -322,7 +379,7 @@ export function Composer({
           ) : (
             <button
               type="submit"
-              disabled={!value.trim()}
+              disabled={!canSend}
               className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#FFD400] text-[#151515] transition-[transform,background-color,color] duration-150 enabled:hover:scale-105 enabled:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kv-ink disabled:bg-kv-ink/8 disabled:text-kv-faint motion-reduce:transition-none"
               aria-label={busy ? "Send when Kavo is done" : "Send"}
               title={busy ? "Send when Kavo is done" : undefined}
@@ -333,9 +390,9 @@ export function Composer({
         </div>
       </form>
       <div className="mt-1.5 flex min-h-8 items-center gap-3 pl-[18px] pr-1.5 text-[13px] text-kv-mut">
-        {voice.listening || voice.error ? (
-          <p className={`min-w-0 flex-1 truncate ${voice.error ? "text-kv-red" : ""}`} role="status" aria-live="polite">
-            {voice.listening ? "Listening. Nothing is sent until you press Send." : voice.error}
+        {voice.listening || voice.error || pictures?.error ? (
+          <p className={`min-w-0 flex-1 ${voice.listening ? "truncate" : "text-kv-red"}`} role="status" aria-live="polite">
+            {voice.listening ? "Listening. Nothing is sent until you press Send." : (voice.error ?? pictures?.error)}
           </p>
         ) : sitePicker ? (
           <div className="flex min-w-0 flex-1">{sitePicker}</div>

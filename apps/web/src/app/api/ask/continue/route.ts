@@ -2,6 +2,7 @@ import { z } from "zod";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { logger } from "@/lib/logger";
 import { requestStart, runRounds } from "@/lib/ask/agent";
+import { bodyTooLarge, imagesSchema } from "@/lib/ask/image-input";
 import { findOwnConversation, getAskViewer, isPhoneApp, jsonError, ndjsonStream } from "@/lib/ask/server";
 
 /**
@@ -17,6 +18,8 @@ const bodySchema = z.object({
   slow: z.number().int().min(0).max(10).optional(),
   /** Connections in a row that dropped before this request. */
   drops: z.number().int().min(0).max(20).optional(),
+  /** The conversation's latest pictures, from the browser. Used now, never stored. */
+  images: imagesSchema.optional(),
 });
 
 export async function POST(request: Request) {
@@ -27,6 +30,7 @@ export async function POST(request: Request) {
   const limit = rateLimit(`ask-continue:${viewer.userId}`, { limit: 30, windowMs: 60_000 });
   if (!limit.allowed) return jsonError("Please wait a moment.", 429, "rate");
 
+  if (bodyTooLarge(request)) return jsonError("Those pictures are too big to send.", 413, "too_large");
   let input: z.infer<typeof bodySchema>;
   try {
     input = bodySchema.parse(await request.json());
@@ -50,6 +54,7 @@ export async function POST(request: Request) {
       signal,
       startedAt,
       phone: isPhoneApp(request),
+      images: input.images,
       // A step that keeps dropping is also worth thinking less about.
       slow: Math.max(input.slow ?? 0, Math.min(input.drops ?? 0, 3)),
     }),

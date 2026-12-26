@@ -3,6 +3,7 @@
  * from what is saved on this device.
  */
 
+import { textWithImageNames } from "@/lib/ask/images";
 import type { LocalMessage } from "@/lib/ask/local-store";
 
 export interface ExportableConversation {
@@ -23,7 +24,7 @@ export function conversationToMarkdown(conversation: ExportableConversation): st
   parts.push(`Exported from Ask Kavo (MyKavo) on ${isoDate(conversation.updatedAt)}.`, "");
   for (const m of conversation.messages) {
     if (m.role === "user") {
-      parts.push("## You", "", ...m.text.trim().split("\n").map((line) => `> ${line}`), "");
+      parts.push("## You", "", ...textWithImageNames(m.text.trim(), m.images).split("\n").map((line) => `> ${line}`), "");
     } else {
       parts.push("## Kavo", "");
       if (m.checks.length > 0) parts.push(`_Checked: ${m.checks.join("; ")}_`, "");

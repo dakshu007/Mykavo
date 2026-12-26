@@ -27,6 +27,23 @@ export const CHANGELOG_PATH = "/whats-new-on-mykavo";
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: "2026-12-26",
+    title: "Ask Kavo about a picture",
+    summary: "Add a screenshot to your question and Kavo reads it, on every plan.",
+    items: [
+      {
+        kind: "new",
+        text: "Press the picture button in Ask Kavo, paste a screenshot or drop one on the page, then ask. Good for error messages, Search Console screens and pages that look wrong. Up to 3 pictures in one question.",
+        href: "/ask-kavo",
+      },
+      {
+        kind: "new",
+        text: "Your pictures are kept in your own browser. MyKavo does not save them on its servers.",
+        href: "/privacy",
+      },
+    ],
+  },
+  {
     date: "2026-12-24",
     title: "Two products, clearly named",
     summary: "MyKavo is now Website Monitoring and the Site Engineer. Everything else is a feature inside one of them.",

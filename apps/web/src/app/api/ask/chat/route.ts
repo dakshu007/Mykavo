@@ -14,6 +14,8 @@ import {
 } from "@/lib/ask/limits";
 import { ANSWER_STYLES } from "@/lib/ask/answer-style";
 import { hostOf } from "@/lib/ask/briefing";
+import { bodyTooLarge, imagesSchema } from "@/lib/ask/image-input";
+import { IMAGE_ID, MAX_IMAGES } from "@/lib/ask/images";
 import { logger } from "@/lib/logger";
 import { closeOpenToolCalls, discardLastTurn } from "@/lib/ask/turns";
 import { findOwnConversation, getAskViewer, isPhoneApp, jsonError, ndjsonStream } from "@/lib/ask/server";
@@ -40,6 +42,10 @@ const bodySchema = z.object({
   style: z.enum(ANSWER_STYLES).optional(),
   /** The website picked under the box. */
   websiteId: z.string().regex(/^[A-Za-z0-9_-]{1,64}$/).optional(),
+  /** Pictures from the browser: this question's, and the conversation's latest. Used now, never stored. */
+  images: imagesSchema.optional(),
+  /** Which of them belong to this question. */
+  attached: z.array(z.string().regex(IMAGE_ID)).max(MAX_IMAGES).optional(),
 });
 
 export async function POST(request: Request) {
@@ -50,6 +56,7 @@ export async function POST(request: Request) {
   const limit = rateLimit(`ask:${viewer.userId}`, { limit: 12, windowMs: 60_000 });
   if (!limit.allowed) return jsonError("You're asking a little fast. Give Kavo a moment.", 429, "rate");
 
+  if (bodyTooLarge(request)) return jsonError("Those pictures are too big to send. Remove one and try again.", 413, "too_large");
   let input: z.infer<typeof bodySchema>;
   try {
     input = bodySchema.parse(await request.json());
@@ -119,6 +126,8 @@ export async function POST(request: Request) {
     style: input.style,
     site: picked ? { id: picked.id, host: hostOf(picked.url) } : null,
     earlier: restoring ? earlierTranscript(input.history) : null,
+    // A restored conversation has no notes of its older pictures: they come in with this question.
+    images: restoring || !input.conversationId ? input.images : input.images?.filter((i) => input.attached?.includes(i.id)),
   });
   const conversationId = conversation.id;
   const phone = isPhoneApp(request);
@@ -126,7 +135,7 @@ export async function POST(request: Request) {
   return ndjsonStream(
     request,
     (emit, signal) =>
-      runRounds({ conversationId, workspaceId: viewer.workspaceId, userId: viewer.userId, plan: viewer.planId, model, emit, signal, startedAt, phone }),
+      runRounds({ conversationId, workspaceId: viewer.workspaceId, userId: viewer.userId, plan: viewer.planId, model, emit, signal, startedAt, phone, images: input.images }),
     { type: "conversation", id: conversation.id, title: conversation.title },
   );
 }

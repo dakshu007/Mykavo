@@ -143,6 +143,10 @@ const FAQS = [
     a: `Hosting: Netlify, Vercel, Render, AWS, DigitalOcean, Railway, Fly.io, Heroku, Kinsta, WP Engine, Linode, Vultr, Hetzner, Google Cloud with Firebase, Azure, Hostinger and OVHcloud. DNS and CDN: Cloudflare with Pages and Workers, Bunny.net, Fastly, GoDaddy, NS1, DNS Made Easy, KeyCDN, Gcore and Akamai. Code and builds: GitHub with GitHub Actions and GitHub Pages, GitLab with its CI/CD pipelines, CircleCI, Azure DevOps, Jenkins, TeamCity, Octopus Deploy, Argo CD, Harness and AWS CodeDeploy. Sites and stores: WordPress, WooCommerce, Shopify, Webflow, Wix, Squarespace, BigCommerce, Ghost, HubSpot, Contentful, Sanity, Storyblok, Prismic, Contentstack, Builder.io, Strapi, Drupal, Magento and Duda. Google Search Console connects too. You only connect what you use, and each one has a short guide for making a key with the least access it needs.`,
   },
   {
+    q: "Can I send Kavo a screenshot?",
+    a: "Yes, on every plan. Add, paste or drop up to 3 pictures with a question, such as an error message, a Search Console screen or a page that looks wrong. Kavo reads the picture and, when it shows a public page, checks the live page too. Pictures are kept in your own browser. To answer, each one is sent to our AI provider, Anthropic; MyKavo does not save it on its servers.",
+  },
+  {
     q: "Where are my conversations stored?",
     a: "On your device, in your browser. The server keeps a working copy of a conversation for 24 hours so a long answer can finish and resume, and after that it is gone from the server.",
   },

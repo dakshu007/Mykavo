@@ -67,6 +67,28 @@ export const ARTICLES: SupportArticle[] = [
     ],
   },
   {
+    id: "ask-kavo-pictures",
+    category: "tools",
+    title: "Can I send Ask Kavo a screenshot?",
+    questions: [
+      "Can I send Ask Kavo a screenshot?",
+      "attach an image in ask kavo",
+      "upload a picture to kavo",
+      "ask a question about a screenshot",
+      "paste a screenshot in the chat",
+      "where are the pictures i send to kavo stored",
+      "does mykavo keep my screenshots from the chat",
+      "kavo says picture not on this device",
+      "how many images can i add to one kavo question",
+      "remove a picture before sending it to kavo",
+    ],
+    keywords: ["screenshot", "picture", "image", "attach", "upload", "paste"],
+    answer:
+      "Yes, on every plan. In [Ask Kavo](/ask), press the picture button in the box, paste a screenshot, or drop one on the page. Then ask your question. You can add up to 3 pictures to one question: PNG, JPG, WebP or GIF.\n\nGood pictures to send: an error message, a Search Console or PageSpeed screen, a page that looks wrong, or a setting you are not sure about.\n\n**Where they are kept**: in your own browser, not on our servers. When you ask, the picture is sent to our AI provider, Anthropic, so Kavo can read it. On another device, or after you clear your browser, the chat shows only the file name.\n\nA picture uses a little more AI credit than text alone. Cover passwords and card details before you send one.",
+    related: ["tool-free-tools-hub"],
+    evalQuestions: ["can the chat read an error screenshot", "is a photo i add to the chat saved by you"],
+  },
+  {
     id: "ask-kavo-customer-check",
     category: "tools",
     title: "How do I check what customers see on a page?",
