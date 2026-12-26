@@ -73,7 +73,7 @@ export function ConnectedSites({ sites, canManage }: { sites: ConnectedSiteView[
           Get the MyKavo WordPress plugin
         </a>{" "}
         or install the MyKavo app on a Shopify store, then press Connect in it to see monitoring
-        right inside WordPress or Shopify - with a check after every update or theme change.
+        right inside WordPress or Shopify - with a check after every update or theme change on Pro and Agency.
       </p>
     );
   }
