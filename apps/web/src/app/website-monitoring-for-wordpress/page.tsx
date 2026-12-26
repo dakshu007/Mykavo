@@ -33,11 +33,11 @@ const faqs = [
   },
   {
     q: "Does MyKavo need a WordPress plugin?",
-    a: "No. MyKavo monitors the rendered public pages from the outside, like a visitor does, so it works on hardened installs, headless WordPress, and sites where you cannot add plugins. Where you can, the free MyKavo plugin adds Safe Updates - a check the moment any update finishes, with the update named on every change it found - and brings the dashboard into wp-admin. It adds nothing to the pages visitors load.",
+    a: "No. MyKavo monitors the rendered public pages from the outside, like a visitor does, so it works on hardened installs, headless WordPress, and sites where you cannot add plugins. Where you can, the free MyKavo plugin lists every update and brings the dashboard into wp-admin. On the Pro and Agency plans it also adds Safe Updates: a check the moment any update finishes, with the update named on every change it found. It adds nothing to the pages visitors load.",
   },
   {
     q: "Can it tell me if a plugin update broke my site?",
-    a: "Yes, that is the core use case. With the MyKavo plugin installed, the check runs the moment the update finishes and every change it finds names the update - \"Updated Elementor 3.29 → 3.30\". Without the plugin, the next scheduled scan compares each monitored page against its baseline and flags what changed: a shifted layout, a missing form, a removed analytics script, new PHP warnings rendered into the page, or a page that now returns a 500.",
+    a: "Yes, that is the core use case. With the MyKavo plugin on the Pro or Agency plan, the check runs the moment the update finishes and every change it finds names the update - \"Updated Elementor 3.29 → 3.30\". Without the plugin, or on the Free plan, the next scheduled scan compares each monitored page against its baseline and flags what changed: a shifted layout, a missing form, a removed analytics script, new PHP warnings rendered into the page, or a page that now returns a 500.",
   },
   {
     q: "Does it monitor WooCommerce checkouts?",
@@ -73,7 +73,7 @@ export default function WordPressMonitoringPage() {
             that catches what updates break.
           </>
         }
-        intro="WordPress website monitoring watches your rendered pages for the damage plugin updates, theme changes, and client edits leave behind - broken layouts, lost SEO tags, missing forms, vanished tracking scripts - and alerts you with before-and-after proof. It works from the outside with nothing installed, and a free plugin adds a check after every update."
+        intro="WordPress website monitoring watches your rendered pages for the damage plugin updates, theme changes, and client edits leave behind - broken layouts, lost SEO tags, missing forms, vanished tracking scripts - and alerts you with before-and-after proof. It works from the outside with nothing installed, and on the Pro and Agency plans a free plugin adds a check after every update."
       >
         <PageOverviewBlock
           path="/website-monitoring-for-wordpress"
@@ -133,7 +133,7 @@ export default function WordPressMonitoringPage() {
         </p>
         <ul>
           <li>
-            <strong>A check after every update</strong> - plugins, themes, WordPress itself and
+            <strong>A check after every update (Pro and Agency plans)</strong> - plugins, themes, WordPress itself and
             translations, automatic updates included, plus plugins switched on or off and theme
             switches.
           </li>
@@ -147,6 +147,10 @@ export default function WordPressMonitoringPage() {
             WP-CLI commands.
           </li>
           <li>
+            <strong>On the Free plan</strong> - the plugin still lists every update, and the regular
+            weekly scan catches what changed.
+          </li>
+          <li>
             <strong>Zero front-end cost</strong> - no scripts, queries, autoloaded options or cron on
             the pages your visitors load.
           </li>
@@ -158,8 +162,8 @@ export default function WordPressMonitoringPage() {
           <li>Approve baselines for the pages that matter: home, services, contact, checkout.</li>
           <li>Run your plugin/theme updates as usual (or let them auto-update).</li>
           <li>
-            MyKavo checks straight after each update with the plugin installed, and on schedule
-            either way, comparing against the approved baselines.
+            MyKavo checks on schedule, and straight after each update when the plugin is installed on
+            a Pro or Agency plan, comparing against the approved baselines.
           </li>
           <li>
             Get one severity-ranked alert per site with before-and-after evidence - fix what

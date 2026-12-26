@@ -117,10 +117,13 @@ export function sinceLine(fix: Pick<SeoFix, "since" | "pages" | "pagesBefore">):
   }
 }
 
+/** What the number is. Without it, 100 next to a list of warnings looks wrong. */
+export const SCORE_MEANING = "The score is the share of checked pages without an error. Warnings don't lower it.";
+
 /** One sentence for a health score. */
 export function scoreLine(score: number, errors: number, issues = 1): string {
   if (issues === 0) return "Every check passed.";
-  if (errors === 0) return "No errors found. The rest is polish.";
+  if (errors === 0) return "No errors found. The warnings below are still worth fixing.";
   if (score >= 90) return "Healthy, with a few things to clean up.";
   if (score >= 70) return "Decent, but some pages have real problems.";
   if (score >= 40) return "Many pages have errors. Start at the top of the list.";

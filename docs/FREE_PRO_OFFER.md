@@ -46,3 +46,12 @@ that applied, it does not come back.
 ## Release order
 
 Run the migration `20261226180000_pilot_application` before the web release.
+
+## Is it working?
+
+`/dashboard/ask-report` (admin only) shows who asked Kavo something, who came
+back within 7 and 30 days, thumbs up and down, approved fixes, AI cost, where
+they came from and whether they pay. People on the free month are listed even
+if they never asked. Thumbs are stored in `ask_feedback`: which answer and
+which way, never the text. The counting is in
+`apps/web/src/lib/admin/ask-report-core.ts`.

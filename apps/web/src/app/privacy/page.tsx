@@ -157,6 +157,11 @@ export default function PrivacyPolicyPage() {
         what is on the page. Only the MyKavo team can see it, it is not shared with anyone, and it
         is deleted with your account.
       </p>
+      <p>
+        In Ask Kavo we count your questions and the fixes you approve, and we keep your thumbs up or
+        down on an answer so we can improve it. We store which answer it was and which way you
+        voted, not the question or the answer. These are deleted with your account too.
+      </p>
       <h3>Analytics and product emails</h3>
       <p>
         We use Google Analytics 4 and Microsoft Clarity on our public marketing pages (not inside

@@ -2432,6 +2432,24 @@ model IntegrationCredential {
 /// with file edits, or a hosting action (purge a Cloudflare cache, redeploy a
 /// Netlify site). Nothing runs until the person approves it in the chat.
 /// Also holds "Check what customers see" results (kind "customer_check").
+/// A thumbs up or down on one Ask Kavo answer. Which answer and which way,
+/// never what was asked or said.
+model AskFeedback {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  userId         String
+  conversationId String
+  /// The answer's place in the conversation.
+  answer         Int
+  helpful        Boolean
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([userId, conversationId, answer])
+  @@index([workspaceId, createdAt])
+  @@map("ask_feedback")
+}
+
 model AskProposal {
   id             String    @id @default(cuid())
   workspaceId    String

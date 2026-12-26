@@ -1027,7 +1027,16 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
       setMessages(apply);
       // While an answer is arriving, the save at its end includes this.
       if (!busy) persist(conversationId, apply(messages), false);
-      if (value) announce(value === "up" ? "Thanks for the feedback." : "Thanks. Noted on this device.");
+      if (conversationId) {
+        // Only which answer and which way, never its text. Best effort: it
+        // is already kept on this device.
+        void fetch("/api/ask/feedback", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ conversationId, answer: index, value: value ?? null }),
+        }).catch(() => undefined);
+      }
+      if (value) announce(value === "up" ? "Thanks for the feedback." : "Thanks. That helps us improve Kavo.");
     },
     [busy, conversationId, messages, persist, announce],
   );
