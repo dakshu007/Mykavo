@@ -374,6 +374,11 @@ export const AUDIT_CHECKS: Record<string, AuditCheckDef> = {
     explain: "Submitting a page for indexing while telling engines not to index it is contradictory.",
     fix: "Remove noindexed URLs from the sitemap, or drop the noindex if the page should rank.",
   },
+  "sitemap-robots-blocked": {
+    category: "Sitemap", severity: "WARNING", title: "Sitemap lists URL blocked by robots.txt",
+    explain: "The sitemap asks search engines to read this page while robots.txt tells them not to, so they cannot see what is on it.",
+    fix: "If the page should be found, remove the robots.txt rule that blocks it. If not, take it out of the sitemap.",
+  },
 
   // ---------- Robots.txt ----------
   "robots-missing": {

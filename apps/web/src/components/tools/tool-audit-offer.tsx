@@ -67,7 +67,7 @@ export function ToolAuditOffer({ url, tool }: { url: string; tool: string }) {
     <form onSubmit={submit} noValidate className="mx-auto mt-7 max-w-md border-t border-[#F5F5F0]/10 pt-6 text-left">
       <p className="text-[13.5px] font-semibold text-[#F5F5F0]">Not ready for an account?</p>
       <p className="mt-0.5 text-[12.5px] leading-5 text-[#9C9E93]">
-        Get a free audit of all of {host} by email: up to 150 pages, 98 checks, the worst issues explained.
+        Get a free audit of all of {host} by email: up to 150 pages, 99 checks, the worst issues explained.
       </p>
       <div className="mt-3 flex flex-col gap-2 sm:flex-row">
         <label className="sr-only" htmlFor={`audit-email-${tool}`}>

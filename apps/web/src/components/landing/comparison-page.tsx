@@ -126,7 +126,7 @@ export function ComparisonPage({ comparison }: { comparison: Comparison }) {
       <ul className="not-prose my-6 space-y-2.5">
         {[
           ...planSummaryLines(),
-          "Site audit on every plan: 98 checks across 23 categories, with CSV export",
+          "Site audit on every plan: 99 checks across 23 categories, with CSV export",
           "Every alert carries the previous and current value, and a screenshot diff for visual change",
         ].map((point) => (
           <li key={point} className="flex items-start gap-3 text-[15px] text-[#151515]/90">

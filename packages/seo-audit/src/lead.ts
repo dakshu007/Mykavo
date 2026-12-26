@@ -36,6 +36,7 @@ export const LEAD_WITH: readonly string[] = [
   "img-broken",
   "sitemap-broken-url",
   "sitemap-noindex-url",
+  "sitemap-robots-blocked",
   "desc-missing",
   "h1-missing",
   "schema-invalid-json",

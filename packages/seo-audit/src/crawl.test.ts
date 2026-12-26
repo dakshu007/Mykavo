@@ -8,6 +8,8 @@ const site = vi.hoisted(() => ({
   calls: [] as Array<{ url: string; options: SafeFetchOptions | undefined }>,
   pages: new Map<string, { status: number; body: string; contentType?: string; location?: string }>(),
   blocked: new Set<string>(),
+  /** Followed inside safeFetch, as the real one does: address -> where it lands. */
+  redirects: new Map<string, string>(),
 }));
 
 vi.mock("@mykavo/shared/ssrf", async () => {
@@ -17,12 +19,13 @@ vi.mock("@mykavo/shared/ssrf", async () => {
     safeFetch: vi.fn(async (url: string, options?: SafeFetchOptions): Promise<SafeFetchResult> => {
       site.calls.push({ url, options });
       if (site.blocked.has(url)) throw new actual.UnsafeUrlError("BLOCKED_IP", "This host resolves to a blocked address.");
-      const page = site.pages.get(url) ?? { status: 404, body: "" };
+      const landed = site.redirects.get(url) ?? url;
+      const page = site.pages.get(landed) ?? { status: 404, body: "" };
       const headers = new Headers({ "content-type": page.contentType ?? "text/html" });
       if (page.location) headers.set("location", page.location);
       const wantBody = options?.readBody ? options.readBody(page.status, headers) : true;
       return {
-        finalUrl: url,
+        finalUrl: landed,
         status: page.status,
         headers,
         body: wantBody ? page.body : "",
@@ -42,6 +45,7 @@ beforeEach(() => {
   site.calls.length = 0;
   site.pages.clear();
   site.blocked.clear();
+  site.redirects.clear();
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => {
@@ -108,5 +112,31 @@ describe("runSiteAudit egress", () => {
     await runSiteAudit(`${ORIGIN}/`, { ...DEFAULT_LIMITS, maxPages: 5, concurrency: 1 }, (p) => seen.push(p));
     expect(seen[0]).toEqual({ pagesCrawled: 0, urlsDiscovered: expect.any(Number) });
     expect(seen.at(-1)).toEqual({ pagesCrawled: 1, urlsDiscovered: 2 });
+  });
+
+  const found = (r: Awaited<ReturnType<typeof runSiteAudit>>, checkId: string) =>
+    r.issues.find((g) => g.checkId === checkId)?.urls.map((u) => u.url);
+  const html = (title: string, body: string) => `<html><head><title>${title}</title></head><body><h1>${title}</h1>${body}</body></html>`;
+
+  it("counts a page once when a redirect also leads to it", async () => {
+    const long = Array.from({ length: 80 }, (_, i) => `word${i}`).join(" ");
+    site.pages.set(`${ORIGIN}/`, { status: 200, body: html("Home", '<a href="/old">Old</a> <a href="/prices">Prices</a>') });
+    site.pages.set(`${ORIGIN}/prices`, { status: 200, body: html("Prices", long) });
+    site.redirects.set(`${ORIGIN}/old`, `${ORIGIN}/prices`);
+    const result = await runSiteAudit(`${ORIGIN}/`, { ...DEFAULT_LIMITS, concurrency: 1 });
+    expect(found(result, "http-redirect")).toEqual([`${ORIGIN}/old`]);
+    for (const id of ["title-duplicate", "h1-duplicate", "content-duplicate"]) expect(found(result, id)).toBeUndefined();
+  });
+
+  it("reports sitemap pages that robots.txt blocks, unless an Allow covers them", async () => {
+    site.pages.set(`${ORIGIN}/robots.txt`, { status: 200, contentType: "text/plain", body: "User-agent: *\nDisallow: /journal\nAllow: /journal/open\n" });
+    site.pages.set(`${ORIGIN}/sitemap.xml`, {
+      status: 200,
+      contentType: "application/xml",
+      body: ["/", "/journal/secret", "/journal/open"].map((p) => `<url><loc>${ORIGIN}${p}</loc></url>`).join(""),
+    });
+    site.pages.set(`${ORIGIN}/`, { status: 200, body: html("Home", "") });
+    const result = await runSiteAudit(`${ORIGIN}/`, { ...DEFAULT_LIMITS, concurrency: 1 });
+    expect(found(result, "sitemap-robots-blocked")).toEqual([`${ORIGIN}/journal/secret`]);
   });
 });
