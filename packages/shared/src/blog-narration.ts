@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { TABLE_NOTE_TEXT } from "./read-along";
+import { TABLE_NOTE_TEXT, type TimelineSegment } from "./read-along";
 
 /**
  * Turns a blog post's markdown into the script a narrator reads for
@@ -288,6 +288,48 @@ export function buildNarration(post: {
     )
     .digest("hex");
   return { chapters: built, characters, hash };
+}
+
+/** A stretch of an existing recording, in ms. `endMs` null = to the end. */
+export interface ReusableChapter {
+  oldIndex: number;
+  startMs: number;
+  endMs: number | null;
+}
+
+/**
+ * For each chapter of an edited script: where the stored recording already
+ * reads exactly the same blocks, or null when it has to be narrated.
+ *
+ * Changing one paragraph used to narrate (and bill) the whole post again;
+ * with this only the chapters whose words changed are sent to the speech API.
+ */
+export function reusableChapters(
+  script: NarrationScript,
+  stored: { chapters: ReadonlyArray<{ title: string; startMs: number }>; timeline: readonly TimelineSegment[] },
+  pauseMs: number,
+): Array<ReusableChapter | null> {
+  const spoken = stored.chapters.map((_, i) => stored.timeline.filter((s) => s.c === i).map((s) => s.t));
+  const used = new Set<number>();
+  return script.chapters.map((chapter) => {
+    const oldIndex = stored.chapters.findIndex((old, i) => {
+      const blocks = spoken[i]!;
+      return (
+        !used.has(i) &&
+        old.title === chapter.title &&
+        blocks.length > 0 &&
+        blocks.length === chapter.segments.length &&
+        blocks.every((text, n) => text === chapter.segments[n])
+      );
+    });
+    if (oldIndex < 0) return null;
+    const startMs = stored.chapters[oldIndex]!.startMs;
+    const next = stored.chapters[oldIndex + 1];
+    const endMs = next ? next.startMs - pauseMs : null;
+    if (endMs !== null && endMs <= startMs) return null;
+    used.add(oldIndex);
+    return { oldIndex, startMs, endMs };
+  });
 }
 
 /** Number of bars in the player's waveform. */

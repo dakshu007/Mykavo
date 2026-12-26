@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildNarration, chunkText, speakableInline, waveformPeaks, FAQ_CHAPTER, INTRO_CHAPTER } from "./blog-narration";
+import { buildNarration, chunkText, reusableChapters, speakableInline, waveformPeaks, FAQ_CHAPTER, INTRO_CHAPTER } from "./blog-narration";
 
 const post = {
   title: "12 Best SEO Monitoring Tools in 2026 (Free + Paid)",
@@ -111,5 +111,40 @@ describe("waveformPeaks", () => {
     expect(peaks).toEqual([0, 0, 100, 100]);
     expect(waveformPeaks(new Int16Array(0))).toEqual([]);
     expect(waveformPeaks(new Int16Array(100), 10)).toEqual(new Array(10).fill(0));
+  });
+});
+
+describe("reusableChapters", () => {
+  const before = { title: "T", content: "Intro.\n\n## One\n\nFirst.\n\n## The end\n\nOld ending." };
+  const old = buildNarration(before);
+  const stored = {
+    chapters: old.chapters.map((c, i) => ({ title: c.title, startMs: i * 5000 })),
+    timeline: old.chapters.flatMap((c, i) => c.segments.map((t) => ({ c: i, t, w: [i * 5000] }))),
+  };
+
+  it("keeps every chapter whose words did not change", () => {
+    const edited = buildNarration({
+      ...before,
+      // A link on existing words is not spoken, so chapter One is untouched.
+      content: "Intro.\n\n## One\n\n[First](https://example.com).\n\n## Next step\n\nNew ending.",
+    });
+    expect(reusableChapters(edited, stored, 700)).toEqual([
+      { oldIndex: 0, startMs: 0, endMs: 4300 },
+      { oldIndex: 1, startMs: 5000, endMs: 9300 },
+      null,
+    ]);
+  });
+
+  it("follows chapters that moved and reads the last one to the end", () => {
+    const moved = buildNarration({ ...before, content: "Intro.\n\n## The end\n\nOld ending.\n\n## One\n\nFirst, edited." });
+    expect(reusableChapters(moved, stored, 700)).toEqual([
+      { oldIndex: 0, startMs: 0, endMs: 4300 },
+      { oldIndex: 2, startMs: 10000, endMs: null },
+      null,
+    ]);
+  });
+
+  it("keeps nothing without a timeline", () => {
+    expect(reusableChapters(old, { chapters: stored.chapters, timeline: [] }, 700)).toEqual([null, null, null]);
   });
 });

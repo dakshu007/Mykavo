@@ -7,8 +7,10 @@ import { getDefaultStorage } from "@mykavo/scanner/storage";
 import {
   buildNarration,
   chunkSegments,
+  reusableChapters,
   waveformPeaks,
   type NarrationScript,
+  type ReusableChapter,
 } from "@mykavo/shared/blog-narration";
 import { TIMELINE_VERSION, type TimelineSegment } from "@mykavo/shared/read-along";
 import { logger } from "./logger";
@@ -27,6 +29,9 @@ import { logger } from "./logger";
  *   4. encodes ONE MP3 with ffmpeg (a single lossy pass over lossless audio)
  *      and stores it in object storage,
  *   5. records duration, chapters and waveform in blog_audio.
+ *
+ * An edited post keeps the recording of every chapter whose words did not
+ * change: only the changed chapters are narrated (and billed) again.
  *
  * Off unless ELEVENLABS_API_KEY is set. Bounded by a daily character cap and
  * a per-sweep post limit, so a bug can never spend the account dry.
@@ -87,6 +92,7 @@ async function synthesize(
   text: string,
   sampleRate: number,
   previousRequestIds: string[],
+  previousText: string | undefined,
   nextText: string | undefined,
 ): Promise<Synthesized> {
   // The with-timestamps variant returns the same audio plus the start time
@@ -98,6 +104,7 @@ async function synthesize(
     voice_settings: { stability: 0.5, similarity_boost: 0.75, style: 0, use_speaker_boost: true },
   };
   if (previousRequestIds.length > 0) body.previous_request_ids = previousRequestIds.slice(-3);
+  else if (previousText) body.previous_text = previousText.slice(-1000);
   if (nextText) body.next_text = nextText.slice(0, 1000);
 
   let lastError = "";
@@ -162,6 +169,63 @@ function runFfmpeg(args: string[]): Promise<void> {
   });
 }
 
+/** The stored recording an edited post can keep parts of. */
+interface Recording {
+  pcm: Buffer;
+  sampleRate: number;
+  timeline: TimelineSegment[];
+  /** Per chapter of the new script: the part to keep, or null to narrate it. */
+  plan: Array<ReusableChapter | null>;
+}
+
+/** Decodes a stored narration to 16-bit mono samples at its own rate. */
+async function decodeMp3(mp3: Buffer): Promise<{ pcm: Buffer; sampleRate: number }> {
+  const dir = await mkdtemp(join(tmpdir(), "blog-audio-"));
+  try {
+    const mp3Path = join(dir, "stored.mp3");
+    const wavPath = join(dir, "stored.wav");
+    await writeFile(mp3Path, mp3);
+    await runFfmpeg([
+      "-hide_banner", "-loglevel", "error", "-y", "-i", mp3Path,
+      "-map", "0:a:0", "-ac", "1", "-c:a", "pcm_s16le", "-bitexact", "-f", "wav", wavPath,
+    ]);
+    const wav = await readFile(wavPath);
+    const data = wav.indexOf("data", 12, "latin1");
+    if (wav.toString("latin1", 12, 16) !== "fmt " || data < 0) throw new Error("unreadable stored narration");
+    return { pcm: wav.subarray(data + 8), sampleRate: wav.readUInt32LE(24) };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+interface StoredAudio {
+  storageKey: string | null;
+  voiceId: string;
+  modelId: string;
+  timelineVersion: number;
+  durationMs: number;
+  chapters: Prisma.JsonValue;
+  timeline: Prisma.JsonValue;
+}
+
+/** Loads what can be kept of the stored recording; null = narrate everything. */
+async function loadRecording(cfg: AudioConfig, script: NarrationScript, audio: StoredAudio): Promise<Recording | null> {
+  if (!audio.storageKey || audio.timelineVersion !== TIMELINE_VERSION) return null;
+  if (audio.voiceId !== cfg.voiceId || audio.modelId !== cfg.modelId) return null;
+  // Both columns are only ever written by this file, in these shapes.
+  const chapters = audio.chapters as unknown as Narrated["chapters"] | null;
+  const timeline = audio.timeline as unknown as TimelineSegment[] | null;
+  if (!Array.isArray(chapters) || !Array.isArray(timeline)) return null;
+  const plan = reusableChapters(script, { chapters, timeline }, PAUSE_BETWEEN_CHAPTERS_MS);
+  if (plan.every((p) => p === null)) return null;
+  const mp3 = await getDefaultStorage().get(audio.storageKey);
+  if (!mp3) return null;
+  const { pcm, sampleRate } = await decodeMp3(mp3);
+  // The timings only fit the file they were measured on.
+  if (Math.abs((pcm.length / 2 / sampleRate) * 1000 - audio.durationMs) > 150) return null;
+  return { pcm, sampleRate, timeline, plan };
+}
+
 interface Narrated {
   mp3: Buffer;
   durationMs: number;
@@ -170,17 +234,23 @@ interface Narrated {
   timeline: TimelineSegment[];
 }
 
-async function narrate(cfg: AudioConfig, script: NarrationScript, title: string): Promise<Narrated> {
+async function narrate(
+  cfg: AudioConfig,
+  script: NarrationScript,
+  title: string,
+  recording: Recording | null = null,
+): Promise<Narrated> {
   const plan = script.chapters.map((chapter) => ({ chapter, chunks: chunkSegments(chapter.segments) }));
   const flat = plan.flatMap((p) => p.chunks.map((c) => c.text));
 
   // 44.1 kHz where the plan allows it, else 24 kHz; decided on the first
   // request and kept for the whole post (one file, one sample rate).
-  let sampleRate = 44100;
+  // Kept parts of an old recording set the rate instead.
+  let sampleRate = recording?.sampleRate ?? 44100;
   const parts: Buffer[] = [];
   const chapters: Narrated["chapters"] = [];
   const timeline: TimelineSegment[] = [];
-  const requestIds: string[] = [];
+  let requestIds: string[] = [];
   let bytes = 0;
   let index = 0;
   const msAt = (byteOffset: number) => (byteOffset / 2 / sampleRate) * 1000;
@@ -192,18 +262,39 @@ async function narrate(cfg: AudioConfig, script: NarrationScript, title: string)
       bytes += pause.length;
     }
     chapters.push({ title: chapter.title, startMs: Math.round(msAt(bytes)) });
+
+    const keep = recording?.plan[chapterIndex];
+    if (recording && keep) {
+      const byteAt = (ms: number) => Math.round((ms * recording.sampleRate) / 1000) * 2;
+      const pcm = recording.pcm.subarray(
+        byteAt(keep.startMs),
+        keep.endMs === null ? undefined : byteAt(keep.endMs),
+      );
+      const shift = Math.round(msAt(bytes)) - keep.startMs;
+      for (const entry of recording.timeline) {
+        if (entry.c === keep.oldIndex) timeline.push({ c: chapterIndex, t: entry.t, w: entry.w.map((ms) => ms + shift) });
+      }
+      parts.push(pcm);
+      bytes += pcm.length;
+      index += chunks.length;
+      // The next request follows this chapter, not the last one requested.
+      requestIds = [];
+      continue;
+    }
+
     // One timeline entry per segment of this chapter, filled chunk by chunk.
     const entries = new Map<number, TimelineSegment>();
 
     for (const chunk of chunks) {
+      const previous = flat[index - 1];
       const next = flat[index + 1];
       let result: Synthesized;
       try {
-        result = await synthesize(cfg, chunk.text, sampleRate, requestIds, next);
+        result = await synthesize(cfg, chunk.text, sampleRate, requestIds, previous, next);
       } catch (err) {
-        if (index === 0 && sampleRate === 44100 && err instanceof FatalAudioError && /output_format/i.test(err.message)) {
+        if (!recording && index === 0 && sampleRate === 44100 && err instanceof FatalAudioError && /output_format/i.test(err.message)) {
           sampleRate = 24000;
-          result = await synthesize(cfg, chunk.text, sampleRate, requestIds, next);
+          result = await synthesize(cfg, chunk.text, sampleRate, requestIds, previous, next);
         } else {
           throw err;
         }
@@ -264,6 +355,34 @@ async function narrate(cfg: AudioConfig, script: NarrationScript, title: string)
 function storageKeyFor(slug: string, hash: string): string {
   const safe = slug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").slice(0, 80) || "post";
   return `blog-audio/${safe}-${hash.slice(0, 12)}.mp3`;
+}
+
+/** The stored recording for a post about to be narrated, if parts of it can be kept. */
+async function reuseFor(
+  cfg: AudioConfig,
+  postId: string,
+  slug: string,
+  script: NarrationScript,
+): Promise<Recording | null> {
+  try {
+    const audio = await prisma.blogAudio.findUnique({
+      where: { postId },
+      select: {
+        storageKey: true,
+        voiceId: true,
+        modelId: true,
+        timelineVersion: true,
+        durationMs: true,
+        chapters: true,
+        timeline: true,
+      },
+    });
+    return audio ? await loadRecording(cfg, script, audio) : null;
+  } catch (err) {
+    // Reuse only saves money: without it the whole post is narrated.
+    logger.error("blog audio: stored recording not reusable", { slug }, err);
+    return null;
+  }
 }
 
 let running = false;
@@ -350,7 +469,12 @@ export async function runBlogAudioSweep(now: Date = new Date()): Promise<void> {
     if (due.length === 0) return;
 
     for (const { post, script } of due) {
-      if (spentLastDay() + script.characters > cfg.dailyChars) {
+      const recording = await reuseFor(cfg, post.id, post.slug, script);
+      const toNarrate = script.chapters.reduce(
+        (sum, chapter, i) => sum + (recording?.plan[i] ? 0 : chapter.text.length),
+        0,
+      );
+      if (spentLastDay() + toNarrate > cfg.dailyChars) {
         logger.info("blog audio paused: daily character cap reached", {
           spent: spentLastDay(),
           cap: cfg.dailyChars,
@@ -361,7 +485,7 @@ export async function runBlogAudioSweep(now: Date = new Date()): Promise<void> {
       const attempts = sameText ? (post.audio?.attempts ?? 0) + 1 : 1;
       const started = Date.now();
       try {
-        const result = await narrate(cfg, script, post.title);
+        const result = await narrate(cfg, script, post.title, recording);
         const key = storageKeyFor(post.slug, script.hash);
         await getDefaultStorage().put(key, result.mp3, "audio/mpeg");
         const data = {
@@ -396,6 +520,7 @@ export async function runBlogAudioSweep(now: Date = new Date()): Promise<void> {
         logger.info("blog audio ready", {
           slug: post.slug,
           characters: script.characters,
+          narrated: toNarrate,
           durationMs: result.durationMs,
           bytes: result.mp3.length,
           tookMs: Date.now() - started,
