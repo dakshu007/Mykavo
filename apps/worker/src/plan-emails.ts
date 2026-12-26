@@ -8,8 +8,8 @@
  */
 
 import { prisma, getWorkspaceEntitlement, trialDaysLeft, isMissingTableError } from "@mykavo/database";
-import { renderAutomation } from "@mykavo/email";
-import { PLAN_PRICES_USD, TRIAL_MAX_WEBSITES, TRIAL_REMINDER_DAYS_LEFT, displayPersonName } from "@mykavo/shared";
+import { PILOT_ENDED_COPY, PILOT_ENDING_COPY, renderAutomation, trialEndedEmail, trialEndingEmail } from "@mykavo/email";
+import { PILOT_SOURCE, PLAN_PRICES_USD, TRIAL_MAX_WEBSITES, TRIAL_REMINDER_DAYS_LEFT, displayPersonName } from "@mykavo/shared";
 import { PLAN_PAGE_LIMITS, PLAN_WEBSITE_LIMITS } from "@mykavo/shared/plan-tier";
 import { activeCampaign, campaignCovers, campaignPrice } from "@mykavo/shared/campaign";
 import { appBase } from "./automation-data";
@@ -158,6 +158,19 @@ async function sendTrialReminders(budget: number, a: Automations, now: Date): Pr
             endsOn: dayFormat.format(new Date(campaign.endsAt.getTime() - 1)),
           }
         : null;
+    const data = {
+      name: to.name,
+      daysLeft: Math.max(1, trialDaysLeft(trial.endsAt, now)),
+      endsOn: dayFormat.format(trial.endsAt),
+      price: PLAN_PRICES_USD.pro,
+      scans,
+      changes,
+      websites,
+      upgradeUrl: `${appBase}/dashboard/billing?from=email:trial_ending`,
+      worst: worstEvent,
+      free: { websites: PLAN_WEBSITE_LIMITS.free, pages: PLAN_PAGE_LIMITS.free, frequency: "once a week" },
+      offer,
+    };
     const result = await sendAutomatedEmail({
       workspaceId: trial.workspaceId,
       to: to.email,
@@ -165,25 +178,7 @@ async function sendTrialReminders(budget: number, a: Automations, now: Date): Pr
       unsubscribable: false,
       a,
       render: () =>
-        renderAutomation(
-          {
-            key: "trial_ending",
-            data: {
-              name: to.name,
-              daysLeft: Math.max(1, trialDaysLeft(trial.endsAt, now)),
-              endsOn: dayFormat.format(trial.endsAt),
-              price: PLAN_PRICES_USD.pro,
-              scans,
-              changes,
-              websites,
-              upgradeUrl: `${appBase}/dashboard/billing?from=email:trial_ending`,
-              worst: worstEvent,
-              free: { websites: PLAN_WEBSITE_LIMITS.free, pages: PLAN_PAGE_LIMITS.free, frequency: "once a week" },
-              offer,
-            },
-          },
-          a.settings,
-        ),
+        trial.source === PILOT_SOURCE ? trialEndingEmail(data, PILOT_ENDING_COPY) : renderAutomation({ key: "trial_ending", data }, a.settings),
     });
     if (!result.ok) {
       logger.warn("trial reminder failed, stopping this run", { workspaceId: trial.workspaceId, error: result.error });
@@ -219,6 +214,7 @@ async function sendTrialEnded(budget: number, a: Automations, now: Date): Promis
       where: { workspaceId: trial.workspaceId, reason: "OVER_LIMIT" },
       select: { websiteId: true },
     });
+    const upgradeUrl = `${appBase}/dashboard/billing?from=email:trial_ended`;
     const pausedWebsites = pausedRows.length
       ? (await prisma.website.findMany({ where: { id: { in: pausedRows.map((r) => r.websiteId) } }, select: { name: true } })).map((w) => w.name)
       : [];
@@ -229,18 +225,12 @@ async function sendTrialEnded(budget: number, a: Automations, now: Date): Promis
       unsubscribable: false,
       a,
       render: () =>
-        renderAutomation(
-          {
-            key: "trial_ended",
-            data: {
-              name: to.name,
-              pausedWebsites,
-              trialWebsites: TRIAL_MAX_WEBSITES,
-              upgradeUrl: `${appBase}/dashboard/billing?from=email:trial_ended`,
-            },
-          },
-          a.settings,
-        ),
+        trial.source === PILOT_SOURCE
+          ? trialEndedEmail({ name: to.name, pausedWebsites, upgradeUrl }, PILOT_ENDED_COPY)
+          : renderAutomation(
+              { key: "trial_ended", data: { name: to.name, pausedWebsites, trialWebsites: TRIAL_MAX_WEBSITES, upgradeUrl } },
+              a.settings,
+            ),
     });
     if (!result.ok) {
       logger.warn("trial ended email failed, stopping this run", { workspaceId: trial.workspaceId, error: result.error });

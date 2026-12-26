@@ -110,12 +110,13 @@ export const PLAN_PAGE_LIMITS: Record<PlanTier, number> = {
 
 /**
  * The website limit a workspace's entitlement gives: unlimited for the
- * platform admin, the trial cap during a trial, otherwise the tier's.
+ * platform admin, the trial cap during a trial, otherwise the tier's. The
+ * free Pro offer (`pilot`, pilot.ts) is a trial without the cap.
  */
-export function websiteLimitFor(ent: { planId: string; unlimited?: boolean; billedBy?: string | null }): number {
+export function websiteLimitFor(ent: { planId: string; unlimited?: boolean; billedBy?: string | null; pilot?: boolean }): number {
   if (ent.unlimited) return Infinity;
   const tierLimit = PLAN_WEBSITE_LIMITS[toPlanTier(ent.planId)];
-  return ent.billedBy === "trial" ? Math.min(tierLimit, TRIAL_MAX_WEBSITES) : tierLimit;
+  return ent.billedBy === "trial" && !ent.pilot ? Math.min(tierLimit, TRIAL_MAX_WEBSITES) : tierLimit;
 }
 
 /** Monitored pages per website a workspace's entitlement allows. */

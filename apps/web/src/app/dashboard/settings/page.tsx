@@ -144,7 +144,7 @@ export default async function SettingsPage() {
   // Key limits straight from the plan config - never hardcoded (spec §37).
   // A trial's website cap is below the plan it trials, so say so next to
   // the number (e.g. "3 during the trial (Pro has 8)").
-  const paidPlan = plan.trial ? getPlan(plan.id) : null;
+  const paidPlan = plan.trial && !plan.trial.pilot ? getPlan(plan.id) : null;
   const websitesLimit = paidPlan
     ? `${formatLimit(plan.limits.websites)} during the trial (${paidPlan.name} has ${formatLimit(paidPlan.limits.websites)})`
     : formatLimit(plan.limits.websites);
@@ -222,7 +222,7 @@ export default async function SettingsPage() {
               </span>
               <p className="text-[13px] text-ink-secondary">
                 {plan.trial
-                  ? `Trial ends ${plan.trial.endsAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}, no charge`
+                  ? `${plan.trial.pilot ? "Free until" : "Trial ends"} ${plan.trial.endsAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}, no charge`
                   : `$${plan.priceMonthlyUsd}/month`}
               </p>
             </div>

@@ -2496,3 +2496,28 @@ model AccountDeletion {
   @@index([createdAt(sort: Desc)])
   @@map("account_deletion")
 }
+
+/// Someone who applied for the free Pro offer (packages/database/src/pilot.ts).
+model PilotApplication {
+  id                  String    @id @default(cuid())
+  name                String
+  /// Lowercased. Unique: applying again changes nothing.
+  email               String    @unique
+  website             String
+  note                String?
+  /// "PENDING" | "APPROVED" | "DECLINED". An approval takes one spot.
+  status              String    @default("PENDING")
+  /// The page they applied from.
+  source              String?
+  requestedAt         DateTime  @default(now())
+  decidedAt           DateTime?
+  decidedByUserId     String?
+  approvalEmailSentAt DateTime?
+  /// When the 30 days started: at approval, or at sign-up when they had no account.
+  grantedAt           DateTime?
+  endsAt              DateTime?
+  workspaceId         String?
+
+  @@index([status, requestedAt(sort: Desc)])
+  @@map("pilot_application")
+}

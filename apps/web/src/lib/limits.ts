@@ -144,7 +144,7 @@ export async function assertCanAddWebsite(workspaceId: string): Promise<void> {
   if (count >= limit) {
     // A trial is capped below the plan it trials, so the way up is that
     // plan itself (Pro trial -> Pro), not the plan above it.
-    const paid = plan.trial ? getPlan(plan.id) : null;
+    const paid = plan.trial && !plan.trial.pilot ? getPlan(plan.id) : null;
     if (paid) {
       throw new LimitError(
         "WEBSITE_LIMIT",

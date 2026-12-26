@@ -16,6 +16,7 @@
     "./ai-crawlers": "./src/ai-crawlers.ts",
     "./app-access": "./src/app-access.ts",
     "./plan-tier": "./src/plan-tier.ts",
+    "./pilot": "./src/pilot.ts",
     "./campaign": "./src/campaign.ts",
     "./product-events": "./src/product-events.ts",
     "./blog-narration": "./src/blog-narration.ts",

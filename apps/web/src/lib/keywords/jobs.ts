@@ -57,7 +57,7 @@ export async function loadAllowance(workspaceId: string, now: Date = new Date())
   for (const r of rows) if (r.kind === "report" || r.kind === "post") used[r.kind] = r._count._all;
   return {
     planId: ent?.planId ?? "free",
-    limits: agentLimitsFor(ent?.planId ?? "free", onTrial),
+    limits: agentLimitsFor(ent?.planId ?? "free", onTrial && !ent?.pilot),
     unlimited: ent?.unlimited === true,
     onTrial,
     period,

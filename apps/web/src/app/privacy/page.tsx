@@ -35,6 +35,11 @@ export default function PrivacyPolicyPage() {
         your TOTP secret so we can verify your codes. At signup we check that your email address
         can actually receive mail, so alerts do not silently bounce.
       </p>
+      <h3>Offer applications</h3>
+      <p>
+        If you apply for free access to a paid plan, we store the name, email address, website and
+        note you send us, so we can decide and reply. It is deleted with your account, or when you ask us to.
+      </p>
       <h3>Monitoring data</h3>
       <p>
         The core of MyKavo is the data you ask us to collect: the websites and URLs you choose to

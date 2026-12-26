@@ -26,6 +26,7 @@ import {
   PLAN_SITE_AUDIT_PAGES,
   PLAN_YEARLY_PRICES_USD,
   PLAN_WEBSITE_LIMITS,
+  PILOT_DAYS,
   PRICE_SETS,
   TRIAL_DAYS,
   TRIAL_MAX_WEBSITES,
@@ -62,7 +63,7 @@ export interface Plan {
   id: PlanId;
   name: string;
   /** Set while this plan comes from a free trial, not a payment. */
-  trial?: { endsAt: Date } | null;
+  trial?: { endsAt: Date; /** The free Pro offer: full limits. */ pilot?: boolean } | null;
   priceMonthlyUsd: number;
   /** Billed once a year; 0 for Free. Sold only where yearly checkout is configured. */
   priceYearlyUsd: number;
@@ -366,9 +367,11 @@ export function resolvePlan(
   trialEndsAt: Date | null = null,
   /** The price list the workspace pays on; new customers' prices otherwise. */
   priceSet: PriceSet = CURRENT_PRICE_SET,
+  /** The running trial is the free Pro offer. */
+  pilot = false,
 ): Plan {
   if (unlimited) return unlimitedAgencyPlan();
-  if (trialEndsAt) return trialPlan(id, trialEndsAt);
+  if (trialEndsAt) return pilot ? pilotPlan(id, trialEndsAt) : trialPlan(id, trialEndsAt);
   const prices = PRICE_SETS[priceSet];
   const plan: Plan = { ...getPlan(id), priceMonthlyUsd: prices.month[id], priceYearlyUsd: prices.year[id] };
   if (id !== "pro" || !grandfathered) return plan;
@@ -406,6 +409,17 @@ export function trialPlan(id: PlanId, endsAt: Date): Plan {
     trial: { endsAt },
     limits: { ...plan.limits, websites },
     features: plan.features.map((f) => (f === paidLine ? trialLine : f)),
+  };
+}
+
+/** The free Pro offer: everything in the plan, for 30 days, then back to Free. */
+export function pilotPlan(id: PlanId, endsAt: Date): Plan {
+  const plan = getPlan(id);
+  return {
+    ...plan,
+    name: `${plan.name} free month`,
+    headline: `Everything in ${plan.name}, free for ${PILOT_DAYS} days.`,
+    trial: { endsAt, pilot: true },
   };
 }
 

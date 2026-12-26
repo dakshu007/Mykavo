@@ -36,6 +36,9 @@ export type AnalyticsEvent =
   | "cta_clicked"
   // Cookie banner answered. props: choice (all | essential), page
   | "cookie_consent"
+  // Free Pro offer (floating Kavo). props: page
+  | "pilot_offer_opened"
+  | "pilot_applied"
   // Homepage "Email me a free site audit" accepted. props: placement
   | "audit_requested"
   // WordPress plugin page
