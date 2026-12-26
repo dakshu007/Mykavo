@@ -86,7 +86,7 @@ export const PAGE_OVERVIEWS: Record<string, PageOverview> = {
 
   "/website-monitoring-for-wordpress": {
     answer:
-      "To monitor a WordPress site for changes, baseline the pages that matter and re-check them after updates and on a schedule. MyKavo compares the rendered pages from the outside, with nothing installed, and alerts you when a plugin update, theme change or client edit breaks layout, SEO tags, forms or tracking scripts. The free MyKavo plugin adds a check right after every update and names the update behind each change.",
+      "To monitor a WordPress site for changes, baseline the pages that matter and re-check them after updates and on a schedule. MyKavo compares the rendered pages from the outside, with nothing installed, and alerts you when a plugin update, theme change or client edit breaks layout, SEO tags, forms or tracking scripts. On the Pro and Agency plans, the free MyKavo plugin adds a check right after every update and names the update behind each change.",
     takeaways: [
       "A noindex flip, often a staging setting that reached production, is a critical alert.",
       "Monitoring works on hardened installs, headless WordPress and sites where you cannot add plugins.",

@@ -124,7 +124,7 @@ ${TOOLS.map((t) => `- ${t.name}: ${site.url}/tools/${t.slug} - ${t.blurb}`).join
 - [Ask Kavo](${site.url}/ask-kavo): the AI website engineer - audits pages live, reads connected code and hosting, and prepares fixes for approval. Its SEO Engineer runs a whole-site audit and ranks every issue by severity, pages affected and Google clicks
 - [Site Audit](${site.url}/site-audit): the technical SEO crawl - every check listed, plan limits, how it works
 - [MyKavo platforms](${site.url}/platforms): everywhere MyKavo works - web app, WordPress plugin, Chrome extension, MCP server for AI assistants and deploy hooks live today; Android app by request; Shopify app coming soon
-- [MyKavo for WordPress](${site.url}/wordpress-plugin): the free plugin - a check after every update, with the update named if something broke
+- [MyKavo for WordPress](${site.url}/wordpress-plugin): the free plugin - lists every update, and on Pro and Agency checks the site after each one and names the update if something broke
 - [MyKavo for Chrome](${site.url}/chrome-extension): the free extension - an instant SEO check of any page, and one-click website monitoring
 - [MyKavo for Android](${site.url}/android-app): the Android app - push alerts for critical and high changes, triage and approve changes, run scans and add websites, live-synced with the web dashboard. Free on every plan, early access by request
 - [MyKavo for Shopify](${site.url}/shopify-app): the Shopify app, coming soon to the Shopify App Store - a check after every theme publish and edit, with before-and-after evidence in the Shopify admin

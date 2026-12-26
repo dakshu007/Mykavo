@@ -178,7 +178,7 @@ const CARDS: Card[] = [
   {
     id: "wordpress",
     name: "WordPress plugin",
-    line: "A check after every update, and a rollback when one breaks the site.",
+    line: "A rollback when an update breaks the site, and on Pro and Agency a check after every update.",
     logo: <BrandGlyph slug="wordpress" className="size-[22px]" />,
     preview: <WordPressPreview />,
     href: "/wordpress-plugin?from=home_everywhere",
