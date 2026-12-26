@@ -64,6 +64,12 @@ on:
   pull_request:
     branches: [main]
 
+  # January 1, 00:07 in India: rebuild so the pages that are built ahead of
+  # time move to the new year too (copyright line, "Best ... in 2027" titles).
+  # Blog posts do it on their own within the hour (apps/web/src/lib/fresh-year.ts).
+  schedule:
+    - cron: "37 18 31 12 *"
+
   # Escape hatch: redeploy an arbitrary ref by hand (e.g. to re-publish after
   # an infrastructure blip). Requires typing "deploy" to confirm. The tests
   # still run first.

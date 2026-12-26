@@ -1,4 +1,5 @@
 import { livePostWhere } from "@/lib/blog-schedule";
+import { freshPost } from "@/lib/fresh-year";
 import type { Metadata } from "next";
 import { withSocial } from "@/lib/social-metadata";
 import Link from "next/link";
@@ -97,7 +98,7 @@ async function livePosts() {
       `,
     ]);
     const words = new Map(counts.map((c) => [c.slug, Number(c.words)]));
-    return posts.map((post) => ({ ...post, words: words.get(post.slug) ?? 0 }));
+    return posts.map((post) => ({ ...freshPost(post), words: words.get(post.slug) ?? 0 }));
   };
   try {
     return { posts: await query(), unavailable: false };

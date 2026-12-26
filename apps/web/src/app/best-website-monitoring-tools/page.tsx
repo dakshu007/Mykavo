@@ -1,3 +1,4 @@
+import { currentYear } from "@/lib/fresh-year";
 import type { Metadata } from "next";
 import { withSocial } from "@/lib/social-metadata";
 import Link from "next/link";
@@ -34,7 +35,7 @@ import {
  */
 
 export const metadata: Metadata = withSocial({
-  title: "Best Website Monitoring Tools in 2026 - An Honest Comparison",
+  title: `Best Website Monitoring Tools in ${currentYear()} - An Honest Comparison`,
   description:
     "There is no single best website monitoring tool - there are four different jobs and a different right answer for each. An honest comparison of change detection, uptime, technical SEO crawling and visual regression testing, including where each one stops.",
   keywords: [
@@ -115,7 +116,7 @@ export default function BestWebsiteMonitoringToolsPage() {
 
       <MarketingPageShell
         eyebrowText="comparison"
-        title="Best website monitoring tools in 2026"
+        title={`Best website monitoring tools in ${currentYear()}`}
         intro="An honest comparison, including where each one stops - and where MyKavo is the wrong choice."
       >
         <PageOverviewBlock

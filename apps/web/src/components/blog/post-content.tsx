@@ -4,16 +4,18 @@ import { GoogleButton } from "@/components/landing/google-cta";
 import { WpPluginInstall } from "@/components/landing/wp-plugin-download";
 import { WP_PLUGIN_PAGE_PATH, WP_PLUGIN_REQUIRES } from "@/config/wordpress-plugin";
 import { cn } from "@/lib/utils";
-import { parsePost, withMidpointSlot, type FaqItem, type PostHeading, type SegmentOrSlot } from "./blocks";
+import { freshenPost, parsePost, withMidpointSlot, type FaqItem, type PostHeading, type SegmentOrSlot } from "./blocks";
 import { BlogMarkdown } from "./markdown";
 
 /**
  * Renders a post's markdown plus its shortcode blocks ({{cta}}, {{cta-wordpress}}, {{cta-writer}}, {{toc}},
  * {{faq}}…{{/faq}}) in author order. Used by both the public post page and
  * the editor live preview, so the preview shows exactly what readers see.
+ * `fresh` moves evergreen years on for readers; the editor shows what is stored.
  */
-export function PostContent({ content, midpoint }: { content: string; midpoint?: React.ReactNode }) {
-  const { segments: parsed } = parsePost(content);
+export function PostContent({ content, midpoint, fresh = false }: { content: string; midpoint?: React.ReactNode; fresh?: boolean }) {
+  const parsedPost = parsePost(content);
+  const { segments: parsed } = fresh ? freshenPost(parsedPost) : parsedPost;
   // An in-article block (the post's free tool) goes between sections, mid-read.
   const segments: SegmentOrSlot[] = midpoint ? withMidpointSlot(parsed) : parsed;
   return (

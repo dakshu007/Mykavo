@@ -5,9 +5,10 @@ import Link from "next/link";
 import { ArrowRight, Ghost, Tag } from "lucide-react";
 import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import { track } from "@/lib/analytics";
-import { activeCampaign, campaignEndsLabel, campaignPlansLabel, campaignPrice, formatUsd, hasPixelBar, welcomedYear, type Campaign } from "@/config/campaign";
+import { activeCampaign, campaignEndsLabel, campaignPlansLabel, campaignPrice, formatUsd, hasPixelBar, type Campaign } from "@/config/campaign";
 import { PROMO_ATTR, useLiveCampaign } from "@/lib/campaign-client";
 import { PromoBar } from "@/components/promo/promo-bar";
+import { NewYearBanner } from "@/components/seasonal/new-year-banner";
 import { KavoPal } from "@/components/mascot/kavo-pal";
 
 /**
@@ -57,11 +58,11 @@ export function PricingCampaignBanner() {
   }, [campaign]);
 
   if (!campaign) return null;
+  if (campaign.theme === "new-year") return <NewYearBanner placement="pricing" className="mb-10" />;
 
   const bf = campaign.theme === "black-friday";
-  // Christmas and New Year: Kavo in black and gold.
+  // Christmas: Kavo in black and gold. New Year has its own banner, above.
   const pixel = hasPixelBar(campaign.theme);
-  const newYear = campaign.theme === "new-year";
   const prices = campaign.plans.map((p) => ({
     name: p === "pro" ? "Pro" : p === "agency" ? "Agency" : "Starter",
     regular: PLAN_PRICES_USD[p],
@@ -77,7 +78,7 @@ export function PricingCampaignBanner() {
           <Tag className="size-6 text-[#0B0B0B]" aria-hidden />
         </span>
       ) : pixel ? (
-        <KavoPal scale={4} hat={newYear ? "party" : true} />
+        <KavoPal scale={4} hat />
       ) : (
         <span className="promo-bob inline-flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FF7A1A]">
           <Ghost className="size-6 text-[#151515]" aria-hidden />
@@ -90,15 +91,6 @@ export function PricingCampaignBanner() {
         <p className="mt-1 text-[17px] font-semibold text-[#F5F5F0]">
           {campaign.percent}% off {campaignPlansLabel(campaign)} for your first {campaign.cycles} months
         </p>
-        {newYear ? (
-          <p className="mt-1 text-[14px] leading-6 text-[#F5F5F0]">
-            Give your site a fresh start in {welcomedYear(campaign)}.{" "}
-            <Link prefetch={false} href="/ask-kavo" className="underline decoration-[#FFD400] decoration-2 underline-offset-4 hover:text-[#FFD400]">
-              Ask Kavo
-            </Link>{" "}
-            finds what is holding it back and helps you bring it back to life.
-          </p>
-        ) : null}
         <p className="mt-1 text-[14px] leading-6 text-[#B8BAAE]">
           {prices.map((p, i) => (
             <span key={p.name}>

@@ -1,3 +1,4 @@
+import { currentYear } from "@/lib/fresh-year";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { site } from "@/config/site";
@@ -65,7 +66,7 @@ export function MarketingFooter() {
           ))}
         </div>
         <div className="mt-12 flex flex-col justify-between gap-3 border-t border-line pt-6 text-[13px] text-ink-faint sm:flex-row">
-          <p>© {new Date().getFullYear()} MyKavo. All rights reserved.</p>
+          <p>© {currentYear()} MyKavo. All rights reserved.</p>
           <p>Built for people who keep websites working.</p>
         </div>
       </div>

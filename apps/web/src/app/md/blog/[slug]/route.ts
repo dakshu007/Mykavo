@@ -11,6 +11,7 @@
 import { prisma } from "@mykavo/database";
 import { site } from "@/config/site";
 import { livePostWhere } from "@/lib/blog-schedule";
+import { freshBody, freshPost } from "@/lib/fresh-year";
 import { postToMarkdown } from "@/lib/seo/post-markdown";
 
 export const dynamic = "force-dynamic";
@@ -36,7 +37,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   if (!post) {
     return new Response("Not found\n", { status: 404, headers: { "cache-control": "no-store" } });
   }
-  return new Response(postToMarkdown(post, site.url), {
+  return new Response(postToMarkdown({ ...freshPost(post), content: freshBody(post.content) }, site.url), {
     headers: {
       "content-type": "text/markdown; charset=utf-8",
       "cache-control": "public, max-age=600, s-maxage=600",

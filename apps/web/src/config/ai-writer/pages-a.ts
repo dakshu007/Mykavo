@@ -1,3 +1,4 @@
+import { currentYear } from "@/lib/fresh-year";
 import type { WriterPage } from "./types";
 import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 
@@ -14,7 +15,7 @@ export const pagesA: WriterPage[] = [
     navLabel: "Best AI Blog Writer",
     navBlurb: "An honest buyer's guide: what to judge, and who each tool suits.",
     primaryKeyword: "best ai blog writer",
-    metaTitle: "Best AI Blog Writer in 2026: An Honest Buyer's Guide",
+    metaTitle: `Best AI Blog Writer in ${currentYear()}: An Honest Buyer's Guide`,
     metaDescription:
       "How to pick the best AI blog writer for ranking, with an honest look at MyKavo, Jasper, Surfer and ChatGPT: what each costs and who each one is best for.",
     keywords: [

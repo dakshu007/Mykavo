@@ -11,7 +11,8 @@
  * no offer at all, so the site never promises a discount checkout can't give.
  *
  * EVERY YEAR: a campaign marked `renews` extends last year's code in Dodo by
- * itself when its window opens (campaign-server.ts). For the others, extend
+ * itself when its window opens (campaign-server.ts), and one marked `creates`
+ * makes a missing code itself, once per run. For the others, extend
  * the code's expiry date in Dodo to cover the window below (or create it
  * again). Nothing in the code needs to change.
  */
@@ -43,6 +44,8 @@ export interface Campaign {
   endsAt: Date;
   /** Last year's expired code is extended in Dodo when this year's window opens. */
   renews: boolean;
+  /** The code is created in Dodo, once per run, if it does not exist when the window opens. */
+  creates: boolean;
 }
 
 interface Window {
@@ -61,6 +64,8 @@ interface SeasonalCampaign {
   page: string;
   /** See Campaign.renews. Off unless set: it turns a real discount back on. */
   renews?: boolean;
+  /** See Campaign.creates. Off unless set: it makes a real discount. */
+  creates?: boolean;
   /** The yearly window. */
   window: (year: number) => Window;
   /** A year that runs on different dates (or with a different code). */
@@ -134,6 +139,7 @@ export const SEASONAL_CAMPAIGNS: readonly SeasonalCampaign[] = [
     plans: ["pro", "agency"],
     theme: "new-year",
     page: "/pricing",
+    creates: true,
     // Straight after Christmas, through 5 January. The window crosses into
     // the next year, which activeCampaign already looks back for.
     window: (year) => ({ startsAt: istMidnight(year, 12, 27), endsAt: istMidnight(year + 1, 1, 6) }),
@@ -155,6 +161,7 @@ export function campaignsForYear(year: number): Campaign[] {
       theme: s.theme,
       page: s.page,
       renews: s.renews === true,
+      creates: s.creates === true,
       startsAt: o?.startsAt ?? w.startsAt,
       endsAt: o?.endsAt ?? w.endsAt,
     };
@@ -268,6 +275,7 @@ export interface CampaignJson {
   startsAt: string;
   endsAt: string;
   renews: boolean;
+  creates: boolean;
 }
 
 export function campaignToJson(c: Campaign): CampaignJson {

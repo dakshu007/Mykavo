@@ -1,3 +1,4 @@
+import { freshPost } from "@/lib/fresh-year";
 import { livePostWhere } from "@/lib/blog-schedule";
 import { prisma } from "@mykavo/database";
 import { site, socials } from "@/config/site";
@@ -245,7 +246,7 @@ async function latestGuides(): Promise<string> {
       take: 30,
     });
     if (posts.length === 0) return "";
-    const lines = posts.map(
+    const lines = posts.map((p) => freshPost(p)).map(
       (p) => `- [${p.title}](${site.url}/blog/${p.slug})${p.excerpt ? `: ${p.excerpt.replace(/\s+/g, " ").trim()}` : ""} (Markdown: ${site.url}/blog/${p.slug}.md)`,
     );
     return `\n## Latest guides\n\nEvery blog post is also available as plain Markdown: add .md to its address.\n\n${lines.join("\n")}\n`;

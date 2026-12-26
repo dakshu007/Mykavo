@@ -1,3 +1,4 @@
+import { freshBody, freshTitle } from "@/lib/fresh-year";
 import { slugify } from "@/lib/slugify";
 
 /**
@@ -388,4 +389,25 @@ export function withMidpointSlot(segments: BlockSegment[], ratio = 0.35): Segmen
     seen += lineCounts[si];
   }
   return [...segments, { type: "slot" }];
+}
+
+/**
+ * A parsed post with evergreen years moved on ("in 2026" reads 2027 next
+ * year, see lib/fresh-year). Runs after parsing so every heading keeps the
+ * anchor it was published with: links to #...-in-2026 still land.
+ */
+export function freshenPost(parsed: ParsedPost, year?: number): ParsedPost {
+  return {
+    segments: parsed.segments.map((segment) => {
+      if (segment.type === "markdown") return { ...segment, content: freshBody(segment.content, year) };
+      if (segment.type === "faq") {
+        return {
+          ...segment,
+          items: segment.items.map((i) => ({ question: freshTitle(i.question, year), answer: freshBody(i.answer, year) })),
+        };
+      }
+      return segment;
+    }),
+    headings: parsed.headings.map((h) => ({ ...h, text: freshTitle(h.text, year) })),
+  };
 }

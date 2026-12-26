@@ -76,7 +76,7 @@ export function HolidayOffer({ variant, placement }: { variant: "banner" | "stri
       >
         <KavoPal scale={1.75} hat={hat} outlined={light} className="ml-1.5" />
         <span className="min-w-0">
-          <span className={`font-semibold ${light ? "text-[#151515]" : "text-white"}`}>{newYear ? `Start ${year} with Ask Kavo:` : "Christmas sale:"}</span>{" "}
+          <span className={`font-semibold ${light ? "text-[#151515]" : "text-white"}`}>{newYear ? `Take care of your site in ${year}:` : "Christmas sale:"}</span>{" "}
           {holiday.percent}% off{" "}
           {campaignPlansLabel(holiday)} for {holiday.cycles} months, code{" "}
           <span className={`font-mono font-semibold ${light ? "text-[#151515]" : "text-[#FFD400]"}`}>{holiday.code}</span>
@@ -115,7 +115,7 @@ export function HolidayOffer({ variant, placement }: { variant: "banner" | "stri
           <h2 className={`${fontDisplay} mt-3 text-3xl leading-[1.08] text-white sm:text-4xl`}>
             {newYear ? (
               <>
-                Bring your website <span className="text-[#FFD400]">back to life</span> in {year}
+                In {year}, take care of the site that <span className="text-[#FFD400]">makes you money</span>
               </>
             ) : (
               <>
@@ -125,7 +125,7 @@ export function HolidayOffer({ variant, placement }: { variant: "banner" | "stri
           </h2>
           <p className="mt-3 max-w-xl text-[15px] leading-7 text-[#B8BAAE]">
             {newYear
-              ? "Start the year with Ask Kavo. It checks your site live, shows what is broken or slipping, and helps you fix it."
+              ? "MyKavo watches it every day. Ask Kavo finds what is holding it back and helps you fix it."
               : "Set up monitoring before you log off for the holidays, and let MyKavo watch your pages while you're away."}{" "}
             {holiday.percent}% off {campaignPlansLabel(holiday)} for your first {holiday.cycles} months.
           </p>

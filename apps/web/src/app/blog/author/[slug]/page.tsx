@@ -11,6 +11,7 @@ import { AuthorBox } from "@/components/blog/author-box";
 import { BlogCta } from "@/components/blog/blog-cta";
 import { authorView } from "@/lib/blog-authors";
 import { livePostWhere } from "@/lib/blog-schedule";
+import { freshPost } from "@/lib/fresh-year";
 import { ORGANIZATION_ID, breadcrumbList, jsonLdScript } from "@/lib/seo/structured-data";
 
 /**
@@ -40,7 +41,7 @@ async function load(slug: string) {
       orderBy: { publishedAt: "desc" },
       select: { slug: true, title: true, excerpt: true, publishedAt: true },
     });
-    return { author, view: authorView(author), posts };
+    return { author, view: authorView(author), posts: posts.map((p) => freshPost(p)) };
   } catch {
     return null;
   }

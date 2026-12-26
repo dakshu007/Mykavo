@@ -1,3 +1,4 @@
+import { NewYearBanner } from "@/components/seasonal/new-year-banner";
 import type { Metadata } from "next";
 import { withSocial } from "@/lib/social-metadata";
 import Link from "next/link";
@@ -398,6 +399,9 @@ export default function HomePage() {
       <main data-home>
         {/* Hero - badge, headline, URL input, browser-frame dashboard mock */}
         <LandingHero />
+
+        {/* The New Year offer, 27 December to 5 January; nothing after. */}
+        <NewYearBanner placement="home" className="mx-5 mb-14 lg:mx-auto lg:max-w-6xl" />
 
         {/* Works with - what MyKavo connects to and the platforms it monitors,
             each logo labelled and linked to its proof. Never "trusted by". */}

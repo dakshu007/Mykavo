@@ -39,3 +39,11 @@ credit costs one cent; a keyword report or post about 6 cents.
 | Pro yearly | $348 | $21.28 | $108.96 | $217.76 a year |
 | Agency monthly | $129 | $8.14 | $34.20 | $86.66 a month |
 | Agency yearly | $1,188 | $71.68 | $410.40 | $705.92 a year |
+
+## A seasonal code that makes itself
+
+A campaign marked `creates: true` in `packages/shared/src/campaign.ts` (New Year today) creates its own discount code in
+Dodo the first time the site looks for it inside its window and finds none. The code covers only the monthly products of
+the plans it names, for the advertised percent and months, and expires when the window closes. It is made once per run:
+`app_setting` keeps `campaign.created.<campaign id>`, so a code someone deletes in Dodo stays deleted and the offer
+disappears from the site. If Dodo refuses, the site shows no offer and tries again at the next check.
