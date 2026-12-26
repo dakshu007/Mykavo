@@ -104,6 +104,7 @@ export const AUDIT_IMPACT: Record<string, AuditImpact> = {
   "sitemap-broken-url": { costs: "You are sending Google to pages that fail. It wastes Google's time on your site and makes it trust your sitemap less.", hurts: ["visitors"] },
   "sitemap-redirect-url": { costs: "Google takes a detour for these pages. Minor, but it slows how fast your real pages get picked up.", hurts: ["visitors"] },
   "sitemap-noindex-url": { costs: "Mixed signals: you ask Google to index a page and also tell it not to. Important pages can end up left out of search.", hurts: ["visitors"] },
+  "sitemap-robots-blocked": { costs: "You ask Google to read this page and block it at the door. It cannot see the content, so the page is unlikely to bring visitors.", hurts: ["visitors"] },
 
   // Robots.txt
   "robots-missing": { costs: "Mostly harmless, but you miss the easiest way to point search engines at your sitemap.", hurts: ["visitors"] },

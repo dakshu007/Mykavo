@@ -125,7 +125,7 @@ export const ALTERNATIVES: Alternative[] = [
       {
         capability: "Technical SEO audit",
         them: "Not the product's purpose.",
-        us: "Included: a full-site crawl scored against 98 checks across 23 categories, with CSV export.",
+        us: "Included: a full-site crawl scored against 99 checks across 23 categories, with CSV export.",
       },
       {
         capability: "Search Console data",
@@ -231,7 +231,7 @@ export const ALTERNATIVES: Alternative[] = [
       {
         capability: "Technical SEO audit",
         them: "SEO issue checks included.",
-        us: "Full-site crawl scored against 98 checks across 23 categories, each explaining what it is, why it matters and which URLs it affects, with CSV export.",
+        us: "Full-site crawl scored against 99 checks across 23 categories, each explaining what it is, why it matters and which URLs it affects, with CSV export.",
       },
       {
         capability: "Search Console integration",
@@ -337,7 +337,7 @@ export const ALTERNATIVES: Alternative[] = [
       {
         capability: "Technical SEO audit",
         them: "Not offered.",
-        us: "Full-site crawl scored against 98 checks across 23 categories.",
+        us: "Full-site crawl scored against 99 checks across 23 categories.",
       },
       {
         capability: "Mobile apps",
@@ -437,7 +437,7 @@ export const ALTERNATIVES: Alternative[] = [
       {
         capability: "Technical SEO audit",
         them: "Not the product's purpose.",
-        us: "Included: a full-site crawl scored against 98 checks across 23 categories, with CSV export.",
+        us: "Included: a full-site crawl scored against 99 checks across 23 categories, with CSV export.",
       },
       {
         capability: "Search Console data",

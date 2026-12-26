@@ -200,6 +200,7 @@ interface RobotsInfo {
   /** The robots.txt body (capped), for the AI crawler checks. */
   text: string;
   disallows: string[];
+  allows: string[];
   sitemaps: string[];
   blocksAssets: boolean;
 }
@@ -207,11 +208,12 @@ interface RobotsInfo {
 async function fetchRobots(origin: string): Promise<RobotsInfo> {
   try {
     const body = await fetchSmallText(`${origin}/robots.txt`, 10_000, MAX_ROBOTS_BYTES);
-    if (body === null) return { present: false, text: "", disallows: [], sitemaps: [], blocksAssets: false };
+    if (body === null) return { present: false, text: "", disallows: [], allows: [], sitemaps: [], blocksAssets: false };
     const text = body.slice(0, 100_000);
     const sitemaps = [...text.matchAll(/^sitemap:\s*(\S+)/gim)].map((m) => m[1]);
     // Only honor the generic (*) group - we crawl as a generic bot.
     const disallows: string[] = [];
+    const allows: string[] = [];
     if (GENERIC_DIRECTIVE_BLOCK.test(text)) {
       let inStar = false;
       for (const line of text.split(/\r?\n/)) {
@@ -220,13 +222,15 @@ async function fetchRobots(origin: string): Promise<RobotsInfo> {
         else if (inStar) {
           const dis = line.match(/^disallow:\s*(\S*)/i);
           if (dis && dis[1]) disallows.push(dis[1]);
+          const allow = line.match(/^allow:\s*(\S+)/i);
+          if (allow) allows.push(allow[1]);
         }
       }
     }
     const blocksAssets = disallows.some((d) => /\.(css|js)|\/(css|js|assets|static|wp-includes)\b/i.test(d));
-    return { present: true, text, disallows, sitemaps, blocksAssets };
+    return { present: true, text, disallows, allows, sitemaps, blocksAssets };
   } catch {
-    return { present: false, text: "", disallows: [], sitemaps: [], blocksAssets: false };
+    return { present: false, text: "", disallows: [], allows: [], sitemaps: [], blocksAssets: false };
   }
 }
 
@@ -388,6 +392,7 @@ export async function runSiteAudit(
   for (const u of sitemapUrls) enqueue(u, 1);
 
   const pages: PageFacts[] = [];
+  const seenPages = new Set<string>();
   const issues: PageIssue[] = [];
   const statusByUrl = new Map<string, number>();
   const inboundLinks = new Map<string, number>();
@@ -435,6 +440,11 @@ export async function runSiteAudit(
         fetchMs: fetched.fetchMs,
         headers: fetched.headers,
       });
+      // An address that redirects lands on a page the crawl may also reach
+      // directly. It is one page: counted twice, it looks like its own copy.
+      const pageKey = normalizeForQueue(facts.url) ?? facts.url;
+      if (seenPages.has(pageKey)) continue;
+      seenPages.add(pageKey);
       pages.push(facts);
       issues.push(...pageIssues(facts));
       for (const imageUrl of facts.imageUrls) {
@@ -528,6 +538,10 @@ export async function runSiteAudit(
   // Sitemap hygiene + orphans (limited to URLs we actually have data for).
   const crawledNoindex = new Set(pages.filter((p) => p.noindex).map((p) => p.url));
   for (const url of sitemapUrls) {
+    const path = new URL(url).pathname;
+    // A matching Allow can win over the Disallow, so those are left alone.
+    if (!robotsAllows(path, robots.disallows) && !robots.allows.some((rule) => path.startsWith(rule.replace(/[*$].*$/, ""))))
+      issues.push({ checkId: "sitemap-robots-blocked", url });
     const status = statusByUrl.get(url);
     if (status !== undefined) {
       if (status >= 400 || status === 0) issues.push({ checkId: "sitemap-broken-url", url, detail: `HTTP ${status}` });
