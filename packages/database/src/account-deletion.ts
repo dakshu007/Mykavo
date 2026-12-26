@@ -120,6 +120,7 @@ async function deleteLooseWorkspaceRows(db: PrismaClient, workspaceId: string): 
     clear(db.aiInsight.deleteMany({ where })),
     clear(db.aiQuotaUse.deleteMany({ where })),
     clear(db.askQuestionLog.deleteMany({ where })),
+    clear(db.askFeedback.deleteMany({ where })),
     clear(db.serviceRequest.deleteMany({ where })),
     // What AI cost us stays counted, without saying whose it was.
     clear(db.aiUsage.updateMany({ where, data: { workspaceId: "deleted", websiteId: null } })),
@@ -134,6 +135,7 @@ async function deleteLooseUserRows(db: PrismaClient, user: { id: string; email: 
     // Chats in workspaces that stay: the thread is this person's.
     clear(db.askConversation.deleteMany({ where: { userId } })),
     clear(db.askQuestionLog.deleteMany({ where: { userId } })),
+    clear(db.askFeedback.deleteMany({ where: { userId } })),
     clear(db.signupAttribution.deleteMany({ where: { userId } })),
     clear(db.supportQuestion.deleteMany({ where: { userId } })),
     clear(db.extensionInstall.deleteMany({ where: { userId } })),

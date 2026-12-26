@@ -167,7 +167,7 @@ export default async function SiteAuditReportPage({ params }: Params) {
                     : "Poor"}
               </p>
               <p className="mt-2 max-w-52 text-center text-[11.5px] leading-4 text-ink-faint">
-                Share of crawled URLs with no error-level issues
+                Share of crawled URLs without an error. Warnings and notices don&apos;t lower it.
               </p>
             </Card>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

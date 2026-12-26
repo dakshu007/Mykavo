@@ -28,6 +28,7 @@ import {
   Link2,
   LifeBuoy,
   ChevronsUpDown,
+  ThumbsUp,
 } from "lucide-react";
 import { ShopifyGlyph, WordPressGlyph } from "@/components/brand/integration-icons";
 import { AiWriterIcon } from "@/components/brand/ai-writer-icon";
@@ -75,6 +76,7 @@ const ICONS: Record<NavItemId, React.ComponentType<{ className?: string }>> = {
   keywords: AiWriterIcon,
   "app-requests": MailQuestion,
   "pro-requests": Gift,
+  "ask-report": ThumbsUp,
   automations: Workflow,
   "email-marketing": Megaphone,
   "support-questions": LifeBuoy,

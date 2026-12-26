@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { ArrowRight, Check, Globe, X } from "lucide-react";
+import { PLAN_WEBSITE_LIMITS } from "@mykavo/shared/plan-tier";
+import { PRO_PRICE } from "@/config/prices";
 import { stageClip, useStageClock } from "./use-stage-clock";
 
 /**
@@ -453,9 +455,9 @@ function Conversion({ t }: { t: number }) {
       <div style={{ padding: "20px 24px" }}>
         <div style={{ fontFamily: MONO, fontSize: 11, color: DIM, letterSpacing: "0.12em" }}>PRO PLAN · /pricing</div>
         <div style={{ fontSize: 34, fontWeight: 800, marginTop: 8 }}>
-          $29<span style={{ fontSize: 15, fontWeight: 500, color: DIM }}>/month</span>
+          {PRO_PRICE}<span style={{ fontSize: 15, fontWeight: 500, color: DIM }}>/month</span>
         </div>
-        {["25 websites · daily scans", "Conversion monitoring"].map((x) => (
+        {[`${PLAN_WEBSITE_LIMITS.pro} websites · daily scans`, "Conversion monitoring"].map((x) => (
           <div key={x} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, marginTop: 7 }}>
             <Check size={14} color={GREEN} strokeWidth={3} /> {x}
           </div>

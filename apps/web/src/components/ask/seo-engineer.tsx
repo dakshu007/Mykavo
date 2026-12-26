@@ -11,6 +11,7 @@ import {
   fixPrompt,
   planPrompt,
   reachLine,
+  SCORE_MEANING,
   scoreLine,
   sinceLine,
   type SeoArea,
@@ -363,6 +364,7 @@ function Plan({
               {count(audit.pagesCrawled)} {audit.pagesCrawled === 1 ? "page" : "pages"} checked{audit.completedAt ? `, ${when(audit.completedAt)}` : ""}.
               {audit.stoppedReason === "page-limit" ? " It stopped at your plan's page limit." : ""}
             </p>
+            {audit.score !== null ? <p className="mt-0.5 text-[13px] leading-5 text-kv-mut">{SCORE_MEANING}</p> : null}
           </div>
           <ScoreSteps scores={data.scores} />
         </div>

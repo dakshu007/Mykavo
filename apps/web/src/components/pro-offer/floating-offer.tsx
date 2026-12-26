@@ -69,12 +69,13 @@ export function FloatingProOffer({ person }: { person?: { name: string; email: s
   const [talking, setTalking] = useState(false);
   const [held, setHeld] = useState(false);
   const [hat, setHat] = useState<KavoHat>(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const messageId = useId();
+
+  const [formOpen, setFormOpen] = useState(false);
 
   const openForm = useCallback(() => {
     setTalking(false);
-    dialogRef.current?.showModal();
+    setFormOpen(true);
   }, []);
 
   // Fetched once the page has loaded, and never in a browser that applied.
@@ -196,16 +197,21 @@ export function FloatingProOffer({ person }: { person?: { name: string; email: s
           ) : null}
         </button>
       </div>
-      <ApplyDialog
-        ref={dialogRef}
-        offer={offer}
-        person={person}
-        page={pathname}
-        onDone={() => {
-          store("local", OFFER_APPLIED_KEY);
-          setOffer(null);
-        }}
-      />
+      {/* Only in the page while it is open, so search engines never read the
+          form as part of every page. */}
+      {formOpen ? (
+        <ApplyDialog
+          offer={offer}
+          person={person}
+          page={pathname}
+          onClose={(sent) => {
+            setFormOpen(false);
+            if (!sent) return;
+            store("local", OFFER_APPLIED_KEY);
+            setOffer(null);
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -214,22 +220,25 @@ const field =
   "h-11 w-full rounded-xl border border-black/20 bg-white px-3.5 text-[15px] text-[#151515] outline-none placeholder:text-[#77786D] focus:border-[#151515] focus:ring-2 focus:ring-[#FFD400] read-only:bg-[#F3F1E6]";
 
 function ApplyDialog({
-  ref,
   offer,
   person,
   page,
-  onDone,
+  onClose,
 }: {
-  ref: React.RefObject<HTMLDialogElement | null>;
   offer: Offer;
   person?: { name: string; email: string };
   page: string;
-  /** The dialog closed after an application was sent. */
-  onDone: () => void;
+  onClose: (sent: boolean) => void;
 }) {
   const id = useId();
+  const ref = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -272,9 +281,7 @@ function ApplyDialog({
       ref={ref}
       aria-labelledby={`${id}-title`}
       data-lenis-prevent
-      onClose={() => {
-        if (state === "sent") onDone();
-      }}
+      onClose={() => onClose(state === "sent")}
       onClick={(e) => {
         // The backdrop belongs to the dialog element itself.
         if (e.target === e.currentTarget && state !== "sending") close();

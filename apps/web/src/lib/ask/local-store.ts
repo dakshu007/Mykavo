@@ -23,7 +23,7 @@ export type LocalMessage =
       text: string;
       checks: string[];
       proposals?: ProposalView[];
-      /** The person's thumbs up or down, kept only on this device. */
+      /** The person's thumbs up or down. The server keeps it too, without the text (api/ask/feedback). */
       feedback?: AnswerFeedback;
       /** True when the person stopped the answer before it finished. */
       stopped?: boolean;
