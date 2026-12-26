@@ -4,10 +4,25 @@ vi.mock("./config", () => ({
   DODO_API_KEY: "test-key",
   DODO_PRODUCT_ID: "pdt_pro",
   dodoApiBase: () => "https://test.dodopayments.com",
+  productIdForPlan: (plan: string, interval: string) => products[`${plan}-${interval}`] ?? null,
+}));
+let products: Record<string, string> = {};
+/** app_setting: a second create of the same key throws, as the database does. */
+const settings = new Set<string>();
+vi.mock("@mykavo/database", () => ({
+  prisma: {
+    appSetting: {
+      create: vi.fn(async ({ data }: { data: { key: string } }) => {
+        if (settings.has(data.key)) throw new Error("P2002");
+        settings.add(data.key);
+      }),
+      delete: vi.fn(async ({ where }: { where: { key: string } }) => void settings.delete(where.key)),
+    },
+  },
 }));
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
-const { getLiveCampaign, isLastYearsCode, judgeDiscount, clearCampaignCache } = await import("./campaign-server");
+const { discountFor, getLiveCampaign, isLastYearsCode, judgeDiscount, clearCampaignCache } = await import("./campaign-server");
 const { campaignsForYear } = await import("@/config/campaign");
 
 const now = new Date("2026-10-25T12:00:00Z");
@@ -27,7 +42,11 @@ function dodoReturns(status: number, body: unknown = {}) {
   return f;
 }
 
-beforeEach(() => clearCampaignCache());
+beforeEach(() => {
+  clearCampaignCache();
+  settings.clear();
+  products = { "pro-month": "pdt_pro", "agency-month": "pdt_agency" };
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe("judgeDiscount", () => {
@@ -139,8 +158,69 @@ describe("Christmas comes back by itself", () => {
   it("never renews an offer that isn't marked for it", async () => {
     const newYear = campaignsForYear(2027).find((c) => c.theme === "new-year")!;
     expect(isLastYearsCode(newYear, { ...last, code: "NEWYEAR40", amount: 4000, expires_at: "2027-01-05T23:59:59Z" })).toBe(false);
+    products = {};
     const calls = dodo([]);
     expect(await getLiveCampaign(new Date("2027-12-29T00:00:00Z"))).toBeNull();
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe("a campaign that makes its own code", () => {
+  const during = new Date("2026-12-28T06:00:00Z");
+  const newYear = campaignsForYear(2026).find((c) => c.theme === "new-year")!;
+
+  /** Dodo without the code: GET is 404; POST answers `status`. */
+  function dodoWithout(status: number) {
+    const posts: unknown[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return new Response("{}", { status: 404 });
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      posts.push(body);
+      return new Response(JSON.stringify(status === 200 ? { discount_id: "dsc_ny", starts_at: null, ...body } : {}), { status });
+    }));
+    return posts;
+  }
+
+  it("creates NEWYEAR40 exactly as advertised, and the offer goes live", async () => {
+    const posts = dodoWithout(200);
+    expect(await getLiveCampaign(during)).toMatchObject({ id: newYear.id, code: "NEWYEAR40", percent: 40 });
+    expect(posts).toEqual([
+      {
+        type: "percentage",
+        amount: 4000,
+        code: "NEWYEAR40",
+        name: expect.stringContaining("New Year"),
+        subscription_cycles: 3,
+        restricted_to: ["pdt_pro", "pdt_agency"],
+        expires_at: newYear.endsAt.toISOString(),
+      },
+    ]);
+  });
+
+  it("never makes it twice: a code deleted in Dodo stays deleted", async () => {
+    const posts = dodoWithout(200);
+    await getLiveCampaign(during);
+    clearCampaignCache();
+    expect(await getLiveCampaign(during)).toBeNull();
+    expect(posts).toHaveLength(1);
+  });
+
+  it("hides the offer and tries again later when Dodo refuses", async () => {
+    const posts = dodoWithout(403);
+    expect(await getLiveCampaign(during)).toBeNull();
+    clearCampaignCache();
+    expect(await getLiveCampaign(during)).toBeNull();
+    expect(posts).toHaveLength(2);
+  });
+
+  it("never makes a code for every product because an id is missing", () => {
+    products = { "pro-month": "pdt_pro" };
+    expect(discountFor(newYear)).toBeNull();
+  });
+
+  it("leaves campaigns alone that are not marked for it", async () => {
+    const posts = dodoWithout(200);
+    expect(await getLiveCampaign(now)).toBeNull();
+    expect(posts).toHaveLength(0);
   });
 });

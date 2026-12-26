@@ -307,3 +307,10 @@ the `storage-audit` queue; a lease in app_setting keeps runs from overlapping.
 deleting, `STORAGE_CLEANUP_MAX_DELETES` lowers the cap, `STORAGE_AUDIT_MAX_MINUTES`
 bounds one walk. Daily totals are stored as usage_sample metrics
 `r2_bytes:<category>`, `r2_objects:<category>` and `r2_bytes:total`.
+
+## The year on January 1
+
+Blog titles, headings and evergreen sentences move to the new year by themselves (`apps/web/src/lib/fresh-year.ts`), at
+midnight in India. Stored posts do not change, heading anchors do not change, and dated facts ("prices checked in
+December 2026") stay as they are: they are only edited after someone has really checked them again. Pages built ahead of
+time get the new year from a scheduled rebuild at 00:07 India time on January 1 (`deploy-web.yml`, `schedule`).

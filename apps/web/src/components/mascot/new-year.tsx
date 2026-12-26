@@ -2,7 +2,7 @@ import { Pixels, Stage } from "./sprite";
 
 /** The New Year cast: the year in big gold pixels, a firework and the city at midnight. */
 
-const DIGITS: Record<string, readonly string[]> = {
+export const DigitRows: Record<string, readonly string[]> = {
   "0": ["YYY", "Y.Y", "Y.Y", "Y.Y", "YYY"],
   "1": [".Y.", "YY.", ".Y.", ".Y.", "YYY"],
   "2": ["YYY", "..Y", "YYY", "Y..", "YYY"],
@@ -17,7 +17,7 @@ const DIGITS: Record<string, readonly string[]> = {
 
 /** "2027", standing on the ground. */
 export function PixelYear({ year, scale = 2, outlined = false, className = "" }: { year: number; scale?: number; outlined?: boolean; className?: string }) {
-  const glyphs = String(year).split("").map((d) => DIGITS[d]!);
+  const glyphs = String(year).split("").map((d) => DigitRows[d]!);
   const rows = [0, 1, 2, 3, 4].map((y) => glyphs.map((g) => g[y]).join("."));
   return (
     <Stage w={rows[0]!.length} h={5} scale={scale} className={className}>

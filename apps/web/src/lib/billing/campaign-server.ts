@@ -1,5 +1,6 @@
 import { activeCampaign, type Campaign } from "@/config/campaign";
-import { DODO_API_KEY, DODO_PRODUCT_ID, dodoApiBase } from "./config";
+import { prisma } from "@mykavo/database";
+import { DODO_API_KEY, DODO_PRODUCT_ID, dodoApiBase, productIdForPlan } from "./config";
 import { logger } from "@/lib/logger";
 
 /**
@@ -25,6 +26,10 @@ import { logger } from "@/lib/logger";
  * earlier year gets this year's end date (renewLastYearsCode). A code that
  * was deleted, changed, or ended during this year's window is left alone, so
  * the Dodo dashboard always has the last word.
+ *
+ * A campaign marked `creates` (New Year) makes its own code when Dodo has
+ * never had one (createMissingCode): once per run, remembered in app_setting,
+ * so a code someone deletes in Dodo stays deleted.
  */
 
 interface DodoDiscount {
@@ -104,6 +109,61 @@ async function renewLastYearsCode(campaign: Campaign, now: Date): Promise<DodoDi
   return { ...old, expires_at: campaign.endsAt.toISOString() };
 }
 
+/** Pure: the discount to create for a campaign, or null when a product is missing. */
+export function discountFor(campaign: Campaign) {
+  const products = campaign.plans.map((p) => productIdForPlan(p, "month"));
+  // No list would mean "every product", so a missing id must stop this.
+  if (products.length === 0 || products.some((id) => !id)) return null;
+  return {
+    type: "percentage",
+    amount: campaign.percent * 100,
+    code: campaign.code,
+    name: `${campaign.name} offer (${campaign.id})`,
+    subscription_cycles: campaign.cycles,
+    restricted_to: products as string[],
+    expires_at: campaign.endsAt.toISOString(),
+  };
+}
+
+/** Create this run's code in Dodo, once ever per run. Null when it was not created. */
+async function createMissingCode(campaign: Campaign): Promise<DodoDiscount | null> {
+  const body = campaign.creates ? discountFor(campaign) : null;
+  if (!body) return null;
+  const key = `campaign.created.${campaign.id}`;
+  try {
+    // Claimed first: of many servers noticing at once, one creates the code.
+    await prisma.appSetting.create({ data: { key, value: { code: campaign.code } } });
+  } catch {
+    return null;
+  }
+  try {
+    const res = await fetch(`${dodoApiBase()}/discounts`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${DODO_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8_000),
+      cache: "no-store",
+    });
+    if (res.ok) {
+      logger.info("campaign: code created in Dodo", { campaign: campaign.id, code: campaign.code });
+      return (await res.json()) as DodoDiscount;
+    }
+    logger.error("campaign: Dodo refused to create the code", {
+      campaign: campaign.id,
+      status: res.status,
+      reason: (await res.text().catch(() => "")).slice(0, 300),
+    });
+  } catch (err) {
+    logger.error("campaign: could not create the code", {
+      campaign: campaign.id,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+  // Not created: give the claim back so the next check tries again.
+  await prisma.appSetting.delete({ where: { key } }).catch(() => undefined);
+  return null;
+}
+
 async function askDodo(campaign: Campaign, now: Date): Promise<Verdict> {
   if (!DODO_API_KEY) return { live: "unknown" };
   const hit = cache.get(campaign.code);
@@ -133,7 +193,8 @@ async function lookUp(campaign: Campaign, now: Date): Promise<Verdict> {
       cache: "no-store",
     });
     if (res.status === 404) {
-      verdict = { live: false };
+      const created = await createMissingCode(campaign);
+      verdict = created ? judgeDiscount(campaign, created, now) : { live: false };
     } else if (res.status === 422 && isInactiveCode(await res.text().catch(() => ""))) {
       // Dodo answers a code that exists but hasn't started (or has ended)
       // with a 422; checkout would refuse it, so no offer is shown, unless it

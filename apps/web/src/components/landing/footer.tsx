@@ -2,6 +2,7 @@ import Link from "next/link";
 import { LogoMark } from "@/components/brand/logo";
 import { CookieSettingsButton } from "@/components/analytics/cookie-banner";
 import { site, socials } from "@/config/site";
+import { currentYear } from "@/lib/fresh-year";
 import { popularTools, toolHref, TOOLS, TOOLS_HUB_PATH } from "@/config/tools";
 
 /**
@@ -37,27 +38,35 @@ const SOCIAL_GLYPHS: Record<string, SocialGlyph> = {
   YouTube: YouTubeGlyph,
 };
 
-const columns = [
+/**
+ * One subject per column and never more than nine links, so no list runs off
+ * on its own. Labels are short enough to stay on one line at every width.
+ */
+const columns: { title: string; links: { href: string; label: string; tag?: "soon" | "beta" }[] }[] = [
   {
     title: "Product",
     links: [
-      { href: "/whats-new-on-mykavo", label: "What's new" },
-      { href: "/ask-kavo", label: "Site Engineer (Ask Kavo)", tag: "beta" },
-      { href: "/ai-website-insights", label: "AI Insights" },
-      { href: "/ai-blog-writer", label: "AI Blog Writer" },
-      { href: "/ai-connector", label: "AI connector" },
-      { href: "/#how-it-works", label: "How it works" },
       { href: "/#categories", label: "What it watches" },
-      { href: "/preview", label: "Dashboard preview" },
+      { href: "/#how-it-works", label: "How it works" },
+      { href: "/ask-kavo", label: "Ask Kavo", tag: "beta" },
       { href: "/site-audit", label: "Site Audit" },
+      { href: "/ai-blog-writer", label: "AI Blog Writer" },
+      { href: "/ai-website-insights", label: "AI Insights" },
       { href: "/#client-reports", label: "Client reports" },
+      { href: "/preview", label: "Dashboard preview" },
+      { href: "/pricing", label: "Pricing" },
+    ],
+  },
+  {
+    title: "Get MyKavo",
+    links: [
       { href: "/platforms", label: "All platforms" },
       { href: "/wordpress-plugin", label: "WordPress plugin" },
       { href: "/chrome-extension", label: "Chrome extension" },
-      { href: "/shopify-app", label: "Shopify app", tag: "soon" },
       { href: "/android-app", label: "Android app" },
-      { href: "/pricing", label: "Pricing" },
-      { href: "/blog", label: "Blog" },
+      { href: "/shopify-app", label: "Shopify app", tag: "soon" },
+      { href: "/ai-connector", label: "AI connector" },
+      { href: "/whats-new-on-mykavo", label: "What's new" },
     ],
   },
   {
@@ -82,6 +91,7 @@ const columns = [
   {
     title: "Resources",
     links: [
+      { href: "/blog", label: "Blog" },
       { href: "/docs", label: "Documentation" },
       { href: "/docs/getting-started/quick-start", label: "Quick start" },
       { href: "/video-tutorials", label: "Video tutorials" },
@@ -115,11 +125,14 @@ const columns = [
       { href: "/write-for-us", label: "Write for us" },
       { href: "/support", label: "Support" },
       { href: "/contact", label: "Contact" },
-      { href: "/privacy", label: "Privacy Policy" },
-      { href: "/terms", label: "Terms of Service" },
-      { href: "/cookies", label: "Cookie Policy" },
     ],
   },
+];
+
+const legal = [
+  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/terms", label: "Terms of Service" },
+  { href: "/cookies", label: "Cookie Policy" },
 ];
 
 /**
@@ -130,21 +143,20 @@ export function LandingFooter() {
   return (
     <footer className="overflow-hidden border-t border-black/10 bg-[#F3F1E6]">
       <div className="mx-auto max-w-7xl px-5 pt-16 lg:px-8">
-        <div className="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[1.15fr_repeat(6,minmax(0,1fr))]">
+        <div className="flex flex-col gap-7 border-b border-black/10 pb-10 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Link prefetch={false} href="/" aria-label="MyKavo home" className="inline-flex items-center gap-2.5">
               <LogoMark size={28} />
               <span className="text-lg font-semibold tracking-tight text-[#151515]">MyKavo</span>
             </Link>
-            <p className="mt-4 max-w-60 text-sm leading-6 text-[#6B6B60]">{site.tagline}</p>
-            <p className="mt-2 max-w-60 text-[13px] leading-5 text-[#6B6B60]">
-              Website monitoring and an AI site engineer, in one place.
-            </p>
+            <p className="mt-3 text-[15px] leading-6 text-[#151515]">{site.tagline}</p>
+            <p className="text-[13px] leading-6 text-[#6B6B60]">Website monitoring and an AI site engineer, in one place.</p>
+          </div>
 
             {/* Socials in the v4 language: ink border + offset shadow, gold on
                 hover, shadow collapsing as the tile presses into the page. */}
             {socials.length > 0 && (
-              <ul className="mt-6 flex items-center gap-2.5">
+              <ul className="flex shrink-0 items-center gap-2.5">
                 {socials.map((social) => {
                   const Glyph = SOCIAL_GLYPHS[social.label];
                   return (
@@ -170,13 +182,18 @@ export function LandingFooter() {
                 })}
               </ul>
             )}
-          </div>
+        </div>
+
+        {/* Two, then four, then all seven side by side, each as wide as its
+            longest label, so the gaps between them stay even. In the grids the
+            last list takes two places, so no row ends in a gap. */}
+        <div className="grid grid-cols-2 gap-x-3 gap-y-10 pt-10 sm:gap-x-6 md:grid-cols-4 md:gap-x-4 lg:gap-x-6 xl:flex xl:justify-between">
           {columns.map((col) => (
-            <nav key={col.title} aria-label={col.title}>
+            <nav key={col.title} aria-label={col.title} className="group/col last:col-span-2">
               <h3 className="mb-4 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#6B6B60]">
                 {col.title}
               </h3>
-              <ul className="space-y-3">
+              <ul className="space-y-3 group-last/col:grid group-last/col:grid-flow-col group-last/col:grid-cols-2 group-last/col:grid-rows-5 group-last/col:gap-x-3 group-last/col:gap-y-3 group-last/col:space-y-0 sm:group-last/col:gap-x-6 md:group-last/col:gap-x-4 lg:group-last/col:gap-x-6 xl:group-last/col:block xl:group-last/col:space-y-3">
                 {col.links.map((l) => (
                   <li key={l.label}>
                     <Link
@@ -185,7 +202,7 @@ export function LandingFooter() {
                       // every page: prefetching them cost every visitor
                       // hundreds of KB for pages they rarely open.
                       prefetch={false}
-                      className="inline-flex items-center gap-2 text-sm leading-snug text-pretty text-[#151515]/75 transition-colors hover:text-[#151515]"
+                      className="inline-flex items-center gap-2 text-sm leading-5 text-[#151515]/75 transition-colors hover:text-[#151515] xl:whitespace-nowrap"
                     >
                       {l.label}
                       {l.tag === "soon" && (
@@ -206,11 +223,15 @@ export function LandingFooter() {
           ))}
         </div>
 
-        <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-black/10 pt-6 text-[13px] text-[#6B6B60] sm:flex-row">
-          <p>© {new Date().getFullYear()} MyKavo. All rights reserved.</p>
-          <div className="flex items-center gap-4">
+        <div className="mt-14 flex flex-col items-center justify-between gap-3 border-t border-black/10 pt-6 text-[13px] text-[#6B6B60] md:flex-row">
+          <p>© {currentYear()} MyKavo. All rights reserved.</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            {legal.map((l) => (
+              <Link key={l.href} prefetch={false} href={l.href} className="underline-offset-2 transition-colors hover:text-[#151515] hover:underline">
+                {l.label}
+              </Link>
+            ))}
             <CookieSettingsButton className="underline-offset-2 transition-colors hover:text-[#151515] hover:underline" />
-            <p>Built for people who keep websites working.</p>
           </div>
         </div>
 

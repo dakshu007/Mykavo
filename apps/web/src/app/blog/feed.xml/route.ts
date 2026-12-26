@@ -1,4 +1,5 @@
 import { livePostWhere } from "@/lib/blog-schedule";
+import { freshPost } from "@/lib/fresh-year";
 import { prisma } from "@mykavo/database";
 import { site } from "@/config/site";
 
@@ -31,7 +32,8 @@ export async function GET() {
   });
 
   const items = posts
-    .map((post) => {
+    .map((stored) => {
+      const post = freshPost(stored);
       const url = `${site.url}/blog/${post.slug}`;
       return [
         "    <item>",

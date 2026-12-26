@@ -21,7 +21,7 @@ import { prisma } from "@mykavo/database";
 import { LandingNav } from "@/components/landing/nav";
 import { LandingFooter } from "@/components/landing/footer";
 import { fontSans, fontDisplay, gold } from "@/components/landing/style";
-import { collectFaqItems, parsePost, readingTimeMinutes } from "@/components/blog/blocks";
+import { collectFaqItems, freshenPost, parsePost, readingTimeMinutes } from "@/components/blog/blocks";
 import { PostContent, PostTocMobile, PostTocRail } from "@/components/blog/post-content";
 import { AiOverview } from "@/components/blog/ai-overview";
 import { HolidayOffer } from "@/components/seasonal/holiday-offer";
@@ -32,6 +32,7 @@ import { WordpressPluginCta } from "@/components/cta/wordpress-plugin-cta";
 import { isContentTopic } from "@/lib/content-topic";
 import { AiWriterCta, AiWriterRailCta } from "@/components/cta/ai-writer-cta";
 import { isWordpressTopic } from "@/lib/wordpress-topic";
+import { freshPost } from "@/lib/fresh-year";
 import { site } from "@/config/site";
 import { ORGANIZATION_ID, breadcrumbList, jsonLdScript } from "@/lib/seo/structured-data";
 
@@ -71,14 +72,14 @@ async function getRelatedPosts(post: { id: string; tags: string[] }) {
           take: 3,
         })
       : [];
-  if (tagged.length >= 3) return tagged;
+  if (tagged.length >= 3) return tagged.map((p) => freshPost(p));
   const recent = await prisma.blogPost.findMany({
     where: { ...livePostWhere(), id: { notIn: [post.id, ...tagged.map((p) => p.id)] } },
     select,
     orderBy: { publishedAt: "desc" },
     take: 3 - tagged.length,
   });
-  return [...tagged, ...recent];
+  return [...tagged, ...recent].map((p) => freshPost(p));
 }
 
 /**
@@ -156,8 +157,9 @@ const getPublishedPost = cache(async (slug: string) => {
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
-  const post = await getPublishedPost(slug);
-  if (!post) return {};
+  const stored = await getPublishedPost(slug);
+  if (!stored) return {};
+  const post = freshPost(stored);
 
   const title = post.seoTitle ?? post.title;
   const description = post.seoDescription ?? post.excerpt ?? undefined;
@@ -183,14 +185,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default async function BlogPostPage({ params }: Params) {
   const { slug } = await params;
-  const post = await getPublishedPost(slug);
-  if (!post) notFound();
+  const stored = await getPublishedPost(slug);
+  if (!stored) notFound();
+  // Evergreen years move on for readers; the narration check below still
+  // compares the text as stored, which is what was read aloud.
+  const post = freshPost(stored);
 
   const related = await getRelatedPosts(post).catch(() => []);
-  const { segments, headings } = parsePost(post.content);
+  const parsed = parsePost(stored.content);
+  const { segments, headings } = freshenPost(parsed);
   const faqItems = collectFaqItems(segments);
   const readMinutes = readingTimeMinutes(post.content);
-  const audio = await getPostAudio(post, headings);
+  const audio = await getPostAudio(stored, parsed.headings);
   const showTocRail = headings.length >= 2;
   const author = await resolveAuthor(post.authorName);
   const authorName = author?.name ?? post.authorName;
@@ -458,6 +464,7 @@ export default async function BlogPostPage({ params }: Params) {
                     readers who never reach the end still meet it. */}
                 <PostContent
                   content={post.content}
+                  fresh
                   midpoint={
                     tool ? (
                       <PostTool tool={tool} />

@@ -94,7 +94,7 @@ export function PixelBar({
 
       <div className={`relative flex h-full items-center justify-center gap-3 pb-1.5 pl-12 text-[13.5px] @min-[560px]:gap-4 @min-[560px]:pl-16 @min-[760px]:pl-24 @min-[900px]:pl-28 ${closable ? "pr-11" : "pr-3 @min-[1000px]:pr-24"}`}>
         <p className="min-w-0 truncate">
-          <span className="hidden font-semibold text-[#FFD400] @min-[760px]:inline">{newYear ? `Start ${year} with Ask Kavo` : `${campaign.name} sale`}</span>
+          <span className="hidden font-semibold text-[#FFD400] @min-[760px]:inline">{newYear ? `Take care of your site in ${year}` : `${campaign.name} sale`}</span>
           <span className="font-semibold @min-[760px]:ml-2.5">
             {campaign.percent}% off<span className="hidden @min-[480px]:inline @min-[760px]:hidden @min-[860px]:inline"> {campaignPlansLabel(campaign)}</span>
           </span>
