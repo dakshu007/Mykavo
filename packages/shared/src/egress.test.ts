@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   billingCycleEnd,
   billingCycleStart,
+  countedEgress,
   counterIncrease,
   projectCycleUsage,
   projectRefFromDatabaseUrl,
@@ -38,6 +39,15 @@ describe("egress", () => {
     const r = (value: number, h: number) => ({ value, at: new Date(h * 3_600_000) });
     expect(counterIncrease([r(100, 0), r(150, 1), r(150, 2), r(30, 3), r(80, 4)])).toBe(50 + 0 + 30 + 50);
     expect(counterIncrease([r(100, 0)])).toBe(0);
+  });
+
+  it("leaves out the server's own steady traffic, hour by hour", () => {
+    const h = (value: number, hour: number) => ({ value, at: new Date(Date.UTC(2026, 11, 20, hour)) });
+    // 12 in the first hour, 30 in the second, 5 in the third, with 10 an hour internal.
+    expect(countedEgress([h(100, 0), h(112, 1), h(142, 2), h(147, 3)], 10)).toBe(22);
+    // A missed reading: two hours of internal traffic come off.
+    expect(countedEgress([h(100, 0), h(150, 2)], 10)).toBe(30);
+    expect(countedEgress([h(100, 0)], 10)).toBe(0);
   });
 
   it("finds the billing cycle around a renewal day", () => {

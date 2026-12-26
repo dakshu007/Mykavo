@@ -4,8 +4,8 @@
  *
  * AI spend is exact: every call's price is booked in the ai_usage ledger
  * (lib/ai/client.ts), which keeps it when a website is deleted. Egress is an estimate from the database server's own
- * bytes-sent counter, sampled hourly by the worker; Supabase meters egress its
- * own way, so the page says "estimated" and links nothing it cannot back up.
+ * bytes-sent counter, sampled hourly by the worker, less Supabase's own internal
+ * traffic (countedEgress); Supabase meters egress its own way, so the page says "estimated" and links nothing it cannot back up.
  */
 
 import { prisma } from "@mykavo/database";
@@ -13,7 +13,7 @@ import {
   EGRESS_METRIC,
   billingCycleEnd,
   billingCycleStart,
-  counterIncrease,
+  countedEgress,
   projectCycleUsage,
   type CounterReading,
 } from "@mykavo/shared";
@@ -147,7 +147,7 @@ export async function collectEgress(now: Date): Promise<Egress> {
     };
   }
 
-  const cycleBytes = counterIncrease(readings);
+  const cycleBytes = countedEgress(readings);
   const dayAgo = now.getTime() - DAY_MS;
   const lastDay = readings.filter((r) => r.at.getTime() >= dayAgo);
   const first = readings[0]!;
@@ -166,11 +166,11 @@ export async function collectEgress(now: Date): Promise<Egress> {
     cycleStart,
     cycleEnd,
     cycleBytes,
-    last24hBytes: lastDay.length >= 2 ? counterIncrease(lastDay) : null,
+    last24hBytes: lastDay.length >= 2 ? countedEgress(lastDay) : null,
     projectedBytes: projected === null ? null : projected + unmeasured,
     partial,
     lastReadingAt: readings[readings.length - 1]!.at,
-    dailyAverageBytes: weekSpan >= DAY_MS ? (counterIncrease(lastWeek) / weekSpan) * DAY_MS : null,
+    dailyAverageBytes: weekSpan >= DAY_MS ? (countedEgress(lastWeek) / weekSpan) * DAY_MS : null,
     estimatedCycleBytes: cycleBytes + unmeasured,
   };
 }

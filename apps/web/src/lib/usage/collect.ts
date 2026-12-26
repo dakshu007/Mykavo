@@ -436,7 +436,7 @@ export async function collectUsage(now: Date = new Date()): Promise<UsageReport>
           egressQuota,
           "bytes",
           e.partial ? "partial" : "measured",
-          `Estimated from the database server's bytes sent; Supabase's own figure can differ a little. ${cycle}${e.partial ? ", readings started mid-cycle, so this is a floor" : ""}.${projection}${stale ? " Last reading over 3 hours ago: is the worker running?" : ""}`,
+          `Estimated from the database server's bytes sent, less Supabase's own internal traffic. Supabase's usage page has the exact figure. ${cycle}${e.partial ? ", readings started mid-cycle, so this is a floor" : ""}.${projection}${stale ? " Last reading over 3 hours ago: is the worker running?" : ""}`,
         ),
       );
       stats.push({

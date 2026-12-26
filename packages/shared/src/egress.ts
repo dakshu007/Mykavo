@@ -64,6 +64,29 @@ export function counterIncrease(readings: CounterReading[]): number {
 }
 
 /**
+ * What the server sends every hour that Supabase does not count: its own
+ * backups, metrics and logs leave through the same network card. Set by
+ * comparing with Supabase's usage page on 26 Dec 2026: 3.74 GB on the counter
+ * against 1.11 GB counted over the same 11 days, a steady gap. 10 MB an hour
+ * reads about 1.2 GB there, so the meter warns a little early, never late.
+ */
+export const SUPABASE_INTERNAL_BYTES_PER_HOUR = 10_000_000;
+
+/**
+ * The part of a counter's increase that counts toward the plan: each gap
+ * between readings, less the server's own traffic for that time.
+ */
+export function countedEgress(readings: CounterReading[], internalPerHour = SUPABASE_INTERNAL_BYTES_PER_HOUR): number {
+  let total = 0;
+  for (let i = 1; i < readings.length; i++) {
+    const pair = [readings[i - 1]!, readings[i]!];
+    const hours = (pair[1]!.at.getTime() - pair[0]!.at.getTime()) / 3_600_000;
+    total += Math.max(0, counterIncrease(pair) - internalPerHour * hours);
+  }
+  return total;
+}
+
+/**
  * Start of the billing cycle containing `now`, in UTC. `day` is the day of
  * the month the cycle renews (1-28); Supabase shows it under Billing.
  */
