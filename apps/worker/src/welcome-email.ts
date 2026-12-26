@@ -23,7 +23,7 @@
 
 import { getActiveTrial, prisma, recordAutomationSend } from "@mykavo/database";
 import { renderAutomation, sendEmail } from "@mykavo/email";
-import { TRIAL_DAYS, TRIAL_MAX_WEBSITES, displayPersonName } from "@mykavo/shared";
+import { PILOT_DAYS, PLAN_WEBSITE_LIMITS, TRIAL_DAYS, TRIAL_MAX_WEBSITES, displayPersonName } from "@mykavo/shared";
 import { loadAutomations, sentBy } from "./automation-settings";
 import { logger } from "./logger";
 
@@ -34,14 +34,18 @@ const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "lo
 
 /**
  * The welcome email's trial block: the workspace's running Pro trial, or
- * null. Null for every new account (they start on Free); set only for a
- * trial that started before trials closed and has not ended.
+ * null. Null for a new account on Free; set for someone approved for the free
+ * Pro offer before they signed up, and for a trial still running.
  */
 export async function welcomeTrial(
   workspaceId: string,
 ): Promise<{ endsOn: string; days: number; maxWebsites: number } | null> {
   const trial = await getActiveTrial(prisma, workspaceId);
-  return trial ? { endsOn: dayFormat.format(trial.endsAt), days: TRIAL_DAYS, maxWebsites: TRIAL_MAX_WEBSITES } : null;
+  if (!trial) return null;
+  const endsOn = dayFormat.format(trial.endsAt);
+  return trial.pilot
+    ? { endsOn, days: PILOT_DAYS, maxWebsites: PLAN_WEBSITE_LIMITS.pro }
+    : { endsOn, days: TRIAL_DAYS, maxWebsites: TRIAL_MAX_WEBSITES };
 }
 
 export async function runWelcomeEmailJob(userId: string): Promise<void> {

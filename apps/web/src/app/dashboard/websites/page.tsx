@@ -41,7 +41,7 @@ export default async function WebsitesPage({
   const atLimit = websites.length >= websiteLimit;
   // A trial's website cap is smaller than the plan it trials, so the limit
   // label names the trial's cap and the paid plan's own number.
-  const trialPaidPlan = plan.trial ? getPlan(plan.id) : null;
+  const trialPaidPlan = plan.trial && !plan.trial.pilot ? getPlan(plan.id) : null;
   // Maintenance window chip - a past muteAlertsUntil simply means not muted.
   const now = new Date();
 

@@ -3,7 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { emailOTP, oneTimeToken, twoFactor } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
 import { createAuthMiddleware, APIError, getSessionFromCtx } from "better-auth/api";
-import { prisma, startTrial } from "@mykavo/database";
+import { grantApprovedPilot, prisma, startTrial } from "@mykavo/database";
 import { sendEmail, verificationCodeEmail, verifyEmailEmail } from "@mykavo/email";
 import { env } from "@/lib/env";
 import { logger } from "@/lib/logger";
@@ -54,9 +54,9 @@ function withDashboardCallback(url: string): string {
 /**
  * Used to start the workspace's 14-day Pro trial once its owner's email was
  * verified. New trials closed on 13 Nov 2026 (NEW_TRIALS_OPEN in
- * @mykavo/database), so startTrial now always returns null and this returns
- * false: new accounts start on Free. Kept so the call sites and the Brevo
- * "trial" flag stay correct if trials ever reopen. Never throws.
+ * @mykavo/database), so startTrial now always returns null and new accounts
+ * start on Free. The exception: someone the admin approved for the free Pro
+ * offer (docs/FREE_PRO_OFFER.md) before they signed up. Never throws.
  */
 async function startTrialForVerifiedUser(
   user: { id: string; email: string; name: string; createdAt: Date },
@@ -73,6 +73,12 @@ async function startTrialForVerifiedUser(
         })
       )?.id;
     if (!id) return false;
+    // Approved for the free Pro offer before they had a (verified) account:
+    // their 30 days start now.
+    if (await grantApprovedPilot(prisma, { email: user.email, workspaceId: id })) {
+      logger.info("free Pro month started", { userId: user.id, workspaceId: id });
+      return true;
+    }
     const trial = await startTrial(prisma, id, { source: "signup" });
     return trial !== null;
   } catch (err) {

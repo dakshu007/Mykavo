@@ -142,6 +142,7 @@ async function deleteLooseUserRows(db: PrismaClient, user: { id: string; email: 
     clear(db.auditLead.deleteMany({ where: { email } })),
     clear(db.waitlistEntry.deleteMany({ where: { email } })),
     clear(db.appAccessRequest.deleteMany({ where: { email } })),
+    clear(db.pilotApplication.deleteMany({ where: { email } })),
     clear(db.workspaceInvite.deleteMany({ where: { email } })),
     clear(db.emailOptOut.deleteMany({ where: { email } })),
     // One-time codes are filed under "<purpose>-<email>".

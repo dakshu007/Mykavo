@@ -6,6 +6,7 @@ import { AttributionCapture } from "@/components/analytics/attribution-capture";
 import { PageTracker } from "@/components/analytics/page-tracker";
 import { SeasonalSnow } from "@/components/seasonal/seasonal-snow";
 import { CookieBanner } from "@/components/analytics/cookie-banner";
+import { SiteProOffer } from "@/components/pro-offer/floating-offer";
 import { SmoothScroll } from "@/components/smooth-scroll";
 import { NavigationProgress } from "@/components/navigation-progress";
 import { DM_Sans, Geist_Mono, Poppins } from "next/font/google";
@@ -159,6 +160,9 @@ export default function RootLayout({
         {/* Christmas snow on the marketing pages, only while the calendar says
             so (html[data-season]); renders nothing the rest of the year. */}
         <SeasonalSnow />
+        {/* Kavo in the corner with the free Pro month, while spots are left
+            (docs/FREE_PRO_OFFER.md). Draws after load; nothing at zero spots. */}
+        <SiteProOffer />
         {/* Accept all / Only essential (lib/consent): decides whether GA,
             Clarity and the attribution cookies may store anything. */}
         <CookieBanner />

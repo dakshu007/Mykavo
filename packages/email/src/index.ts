@@ -99,6 +99,7 @@ export {
   type PerformanceDropData,
   type PerformanceDropSnapshot,
 } from "./templates";
+export { PILOT_ENDED_COPY, PILOT_ENDING_COPY, pilotAppliedEmail, pilotApprovedEmail, type PilotAppliedData, type PilotApprovedData } from "./pilot";
 export {
   AUTOMATIONS,
   AUTOMATION_KEYS,

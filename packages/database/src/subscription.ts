@@ -88,6 +88,8 @@ export interface Entitlement {
   shopifyShop?: string | null;
   /** When the free trial ends, when billedBy is "trial". */
   trialEndsAt?: Date | null;
+  /** The trial is the free Pro offer: full Pro, no smaller website cap (pilot.ts). */
+  pilot?: boolean;
   /** Pro bought before Agency existed - keeps the features it included then. */
   grandfathered: boolean;
   /**
@@ -164,6 +166,7 @@ export async function getWorkspaceEntitlement(
         billedBy: "trial",
         shopifyShop: null,
         trialEndsAt: trial.endsAt,
+        pilot: trial.pilot === true,
         grandfathered: false,
         unlimited: false,
         status: "trialing",

@@ -143,7 +143,7 @@ export async function PATCH(request: Request, { params }: Params) {
       const sites = `${formatLimit(n)} website${n === 1 ? "" : "s"}`;
       // A trial is capped below the plan it trials, so the way up is that
       // plan itself (Pro trial -> Pro), not the plan above it.
-      const paid = plan.trial ? getPlan(plan.id) : null;
+      const paid = plan.trial && !plan.trial.pilot ? getPlan(plan.id) : null;
       const next = nextPlanUp(plan.id);
       const error = paid
         ? `Your ${plan.name} covers up to ${sites}. Upgrade to ${paid.name} to monitor up to ${formatLimit(paid.limits.websites)} and resume this one.`

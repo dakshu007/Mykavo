@@ -1,3 +1,4 @@
+import { PILOT_DAYS, PILOT_SPOTS } from "@mykavo/shared/pilot";
 import { PLAN_PRICES_USD } from "@mykavo/shared/plan-tier";
 import type { SupportArticle } from "./types";
 import { AGENCY_PRICE, AGENCY_YEARLY_PRICE, PRO_PRICE, PRO_YEARLY_PRICE, YEARLY } from "@/config/prices";
@@ -111,13 +112,15 @@ export const ARTICLES: SupportArticle[] = [
       "test pro before paying",
       "try before i buy",
       "free pro for 14 days",
+      "free pro for 30 days",
+      "how do i apply for free pro",
       "can i try mykavo for free",
       "how do i try mykavo",
       "do i need a card",
     ],
     keywords: ["trial", "card", "days", "test"],
     answer:
-      "Not any more. Since November 13, 2026, new accounts start on the **Free plan** and free trials of Pro are no longer offered. Free has no time limit and needs no card. When you want daily scans and more websites, upgrade to Pro or Agency from [Billing](/dashboard/billing).\n\nAlready on a Pro trial that started before November 13, 2026? It keeps running until its end date, which [Billing](/dashboard/billing) shows. It has every Pro feature on **up to 3 websites** (paid Pro covers 8). When it ends, your workspace moves to Free unless you upgrade.",
+      `Not automatically. New accounts start on the **Free plan**, which has no time limit and needs no card. When you want daily scans and more websites, upgrade to Pro or Agency from [Billing](/dashboard/billing).\n\nThere is one limited offer: **${PILOT_SPOTS} people** can get Pro free for **${PILOT_DAYS} days**, with no card. While spots are left, Kavo sits in the corner of our pages: press it, then **Apply now**. We read every application and reply by email, so applying does not guarantee a spot. [Billing](/dashboard/billing) shows the end date, and your workspace moves back to Free by itself, with no charge.`,
     related: ["billing-trial-websites", "billing-trial-ends", "billing-start-trial"],
     evalQuestions: [
       "can i test the paid tier before buying it",

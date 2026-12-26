@@ -18,6 +18,7 @@ export function UpgradeCard({
   websitesUsed,
   websiteLimit,
   trialDaysLeft = null,
+  pilot = false,
   campaign = null,
   limit = null,
 }: {
@@ -28,6 +29,8 @@ export function UpgradeCard({
    * 2026) is still running: the card counts down instead of upselling.
    */
   trialDaysLeft?: number | null;
+  /** That trial is the free Pro month: full Pro, so there is no smaller cap to explain. */
+  pilot?: boolean;
   /** A running offer (config/campaign.ts): the price line shows it. */
   campaign?: Campaign | null;
   /** A plan limit already reached: the card says so and offers the plan that lifts it. */
@@ -44,15 +47,17 @@ export function UpgradeCard({
       <div className="rounded-xl bg-primary-soft p-3.5">
         <p className="flex items-center gap-1.5 pr-6 text-[13px] font-semibold text-ink">
           <Sparkles aria-hidden className="size-3.5 text-accent" />
-          {pro.name} trial: {trialDaysLeft} day{trialDaysLeft === 1 ? "" : "s"} left
+          {pilot ? `${pro.name} free month` : `${pro.name} trial`}: {trialDaysLeft} day{trialDaysLeft === 1 ? "" : "s"} left
         </p>
         {/* Same two-line budget as the Free card below. websiteLimit is the
             trial's cap (TRIAL_MAX_WEBSITES), so say it plainly next to Pro's. */}
         <p className="mt-1 text-[12px] leading-snug text-ink-secondary">
-          {websitesUsed >= websiteLimit
+          {pilot
+            ? "Everything in Pro, no charge."
+            : websitesUsed >= websiteLimit
             ? `All ${formatLimit(websiteLimit)} trial website${websiteLimit === 1 ? "" : "s"} in use.`
             : `The trial covers ${formatLimit(websiteLimit)} website${websiteLimit === 1 ? "" : "s"}.`}{" "}
-          {offer ?? `${pro.name} has ${formatLimit(pro.limits.websites)} for $${pro.priceMonthlyUsd}/mo.`}
+          {offer ?? (pilot ? `$${pro.priceMonthlyUsd}/mo to keep it after.` : `${pro.name} has ${formatLimit(pro.limits.websites)} for $${pro.priceMonthlyUsd}/mo.`)}
         </p>
         <Link
           href="/dashboard/billing?from=sidebar:trial"

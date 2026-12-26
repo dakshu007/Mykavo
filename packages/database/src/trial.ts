@@ -11,6 +11,7 @@
  */
 
 import type { PrismaClient, Prisma } from "@prisma/client";
+import { PILOT_SOURCE } from "@mykavo/shared";
 import { isMissingTableError } from "./automations";
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -26,12 +27,15 @@ export const NEW_TRIALS_OPEN = false;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The free Pro offer ("pilot") starts through grantApprovedPilot (pilot.ts), not startTrial. */
 export type TrialSource = "signup" | "reactivation" | "self_serve";
 
 export interface ActiveTrial {
   planId: "pro";
   startedAt: Date;
   endsAt: Date;
+  /** The free Pro offer: 30 days of full Pro (pilot.ts). */
+  pilot?: boolean;
 }
 
 /** The workspace's running trial, or null. A missing table means no trials yet. */
@@ -39,7 +43,7 @@ export async function getActiveTrial(db: Db, workspaceId: string, now: Date = ne
   try {
     const trial = await db.workspaceTrial.findUnique({ where: { workspaceId } });
     if (!trial || trial.endsAt <= now) return null;
-    return { planId: "pro", startedAt: trial.startedAt, endsAt: trial.endsAt };
+    return { planId: "pro", startedAt: trial.startedAt, endsAt: trial.endsAt, pilot: trial.source === PILOT_SOURCE };
   } catch (err) {
     if (isMissingTableError(err)) return null;
     throw err;

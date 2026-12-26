@@ -1,3 +1,4 @@
+import { DashboardProOffer } from "@/components/pro-offer/dashboard-offer";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { prisma, returningWorkspace, rolloutAllows } from "@mykavo/database";
@@ -175,6 +176,11 @@ export default async function DashboardLayout({
           <PageArea>{children}</PageArea>
         </div>
       </div>
+      {plan.id === "free" && role === "OWNER" && emailVerified ? (
+        <Suspense fallback={null}>
+          <DashboardProOffer name={session.user.name} email={session.user.email} />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

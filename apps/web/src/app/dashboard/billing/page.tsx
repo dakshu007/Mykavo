@@ -145,7 +145,7 @@ export default async function BillingPage({
             {plan.name}
           </p>
           <p className="text-sm text-ink-secondary">
-            {plan.unlimited ? "Admin workspace - no charge" : trialEndsAt ? `Trial ends ${trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}, no charge` : subscription?.billingInterval === "year" ? `$${plan.priceYearlyUsd}/year` : `$${plan.priceMonthlyUsd}/month`}
+            {plan.unlimited ? "Admin workspace - no charge" : trialEndsAt ? `${plan.trial?.pilot ? "Free until" : "Trial ends"} ${trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}, no charge` : subscription?.billingInterval === "year" ? `$${plan.priceYearlyUsd}/year` : `$${plan.priceMonthlyUsd}/month`}
           </p>
           {isPaid && (
             <span className="rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-semibold text-success-strong">
@@ -163,7 +163,7 @@ export default async function BillingPage({
           <div className="mt-4 flex items-start gap-2.5 rounded-field bg-primary-soft px-4 py-3">
             <CalendarClock className="mt-0.5 size-4.5 shrink-0 text-accent" aria-hidden />
             <p className="text-sm text-ink">
-              Your Pro trial ends on{" "}
+              Your {plan.trial?.pilot ? "free month of Pro" : "Pro trial"} ends on{" "}
               <span className="font-semibold">
                 {trialEndsAt.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
               </span>
@@ -295,7 +295,7 @@ export default async function BillingPage({
           </div>
           <p className="mt-1 text-[13px] text-ink-faint">
             {trialEndsAt
-              ? `Your ${plan.name} covers ${formatLimit(plan.limits.websites)} websites with ${formatLimit(plan.limits.pagesPerWebsite)} monitored pages each. Paid ${pro.name} covers ${formatLimit(pro.limits.websites)}.`
+              ? `Your ${plan.name} covers ${formatLimit(plan.limits.websites)} websites with ${formatLimit(plan.limits.pagesPerWebsite)} monitored pages each.${plan.trial?.pilot ? "" : ` Paid ${pro.name} covers ${formatLimit(pro.limits.websites)}.`}`
               : `${plan.name} includes ${formatLimit(plan.limits.websites)} websites with ${formatLimit(plan.limits.pagesPerWebsite)} monitored pages each.`}
           </p>
         </Card>

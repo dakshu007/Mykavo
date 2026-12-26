@@ -50,6 +50,7 @@ export async function PlanCard({
       websitesUsed={websitesUsed}
       websiteLimit={websiteLimit}
       trialDaysLeft={plan.trial ? trialDaysLeft(plan.trial.endsAt) : null}
+      pilot={plan.trial?.pilot === true}
       campaign={live}
       limit={showLimit ? limit : null}
     />

@@ -26,6 +26,8 @@ export interface WorkspaceSubscription {
   billedBy?: "dodo" | "shopify" | "trial" | null;
   /** When the free trial ends, when billedBy is "trial". */
   trialEndsAt?: Date | null;
+  /** That trial is the free Pro offer (full Pro). */
+  pilot?: boolean;
   /** The store paying through Shopify, when billedBy is "shopify". */
   shopifyShop?: string | null;
 }
@@ -45,6 +47,7 @@ export async function getWorkspacePlan(workspaceId: string): Promise<Plan> {
     ent?.unlimited ?? false,
     ent?.billedBy === "trial" ? (ent.trialEndsAt ?? null) : null,
     ent?.priceSet,
+    ent?.pilot === true,
   );
 }
 

@@ -236,7 +236,7 @@ export default async function ConnectChromePage({ searchParams }: { searchParams
   const atLimit = websites.length >= websiteLimit;
   // A trial is capped below the plan it trials, so the limit note names the
   // trial's own cap and what the paid plan covers.
-  const trialPaidPlan = plan.trial ? getPlan(plan.id) : null;
+  const trialPaidPlan = plan.trial && !plan.trial.pilot ? getPlan(plan.id) : null;
 
   return (
     <>
