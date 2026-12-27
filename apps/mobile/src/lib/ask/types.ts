@@ -144,7 +144,7 @@ export interface ProposalView {
   status: ProposalStatus;
   resultUrl: string | null;
   error: string | null;
-  files?: { path: string; reason: string; isNew: boolean; preview: { before: string; after: string }[] }[];
+  files?: { path: string; reason: string; isNew: boolean; inBuild?: boolean; preview: { before: string; after: string }[] }[];
   target?: string;
   host?: "github" | "gitlab";
   readiness?: ReadinessSummary;

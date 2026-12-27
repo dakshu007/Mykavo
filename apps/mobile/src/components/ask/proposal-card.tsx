@@ -517,6 +517,9 @@ export const ProposalCard = memo(function ProposalCard({
                       {f.isNew ? "  (new file)" : ""}
                     </Text>
                     <Text style={{ fontFamily: fonts.body, fontSize: 12.5, color: palette.inkSecondary }}>{f.reason}</Text>
+                    {f.inBuild ? (
+                      <Text style={{ fontFamily: fonts.bodySemiBold, fontSize: 12.5, color: palette.ink }}>Read this one closely: your build uses this file as soon as the {noun} opens.</Text>
+                    ) : null}
                   </View>
                   {f.preview.map((p, i) => (
                     <View key={i}>
