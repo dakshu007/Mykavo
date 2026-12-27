@@ -1,8 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { isAiPaused, prisma, type Prisma } from "@mykavo/database";
 import { env } from "@/lib/env";
-import { askCredits } from "@/lib/ask/credits";
 import { styleBlock, type AnswerStyle } from "@/lib/ask/answer-style";
+import { hostOf } from "@/lib/ask/briefing";
+import { NOT_OPENED, hasCalled, hostsNamed, mayOpen, type GuardRow } from "@/lib/ask/url-guard";
 import { siteBlock } from "@/lib/ask/chosen-site";
 import { imageNote, withImages, type ImageRef, type SentImage } from "@/lib/ask/images";
 import { logger } from "@/lib/logger";
@@ -20,21 +21,24 @@ import {
   type ProposalView,
 } from "@/lib/ask/proposals";
 import {
-  ASK_FEATURE,
+  MAX_CARRY_ONS,
+  askQuotaFor,
+  cutOutputTokens,
+  estimateRound,
   olderVersionOf,
   resolveAskModel,
   sendsNotes,
   MAX_TOOL_ROUNDS,
   SERVER_COPY_TTL_MS,
-  askCostMicroUsd,
-  dailyBudgetMicroUsd,
-  startOfUtcDay,
   startOfUtcMonth,
   toCredits,
   NO_FALLBACK_MODELS,
   THINKING,
   askBetas,
+  type AskUsage,
+  type SpendStop,
 } from "@/lib/ask/limits";
+import { holdSpend, readSpendStop, releaseSpend, settleSpend } from "@/lib/ask/spend";
 import { CARRY_ON, CUT_OFF, answerText, keptLength, openToolUseIds } from "@/lib/ask/turns";
 
 /**
@@ -42,8 +46,9 @@ import { CARRY_ON, CUT_OFF, answerText, keptLength, openToolUseIds } from "@/lib
  *
  * A manual tool loop on the Messages API (streaming), so every round can be
  * persisted, priced and booked before the next one starts:
- *   1. guards: API key, the admin kill switch, the daily dollar cap, and for
- *      a new question the workspace's AI credits (assertCanAsk);
+ *   1. guards: API key, the admin kill switch, the dollar caps and the
+ *      workspace's AI credits, checked for a new question (assertCanAsk) and
+ *      again before every round, whose cost is held first (spend.ts);
  *   2. the whole conversation is sent exactly as stored (thinking blocks
  *      must be replayed unchanged, so the history is append-only), with the
  *      pictures the browser brought put back in place (images.ts);
@@ -183,67 +188,50 @@ export function askModelFor(planId: string, requested: string | null | undefined
   return forced ? forced : resolveAskModel(planId, requested);
 }
 
-/** What Ask Kavo has spent today (UTC), across everyone. */
-export async function askSpendTodayMicroUsd(now: Date = new Date()): Promise<number> {
-  const agg = await prisma.aiUsage.aggregate({
-    where: { feature: ASK_FEATURE, createdAt: { gte: startOfUtcDay(now) } },
-    _sum: { costMicroUsd: true },
-  });
-  return agg._sum.costMicroUsd ?? 0;
-}
-
-/** Throws an AskError when a new question may not be answered right now. */
-export async function assertCanAsk(workspaceId: string, planId: string): Promise<void> {
+/** Throws when Kavo is not set up or an admin has paused it. */
+async function assertSwitchedOn(): Promise<void> {
   if (!env.ANTHROPIC_API_KEY) throw new AskError("not_configured", "Ask Kavo is not switched on yet.");
   if (await isAiPaused(prisma)) {
     throw new AskError("paused", "Kavo is taking a short break. Please try again in a little while.");
   }
-  if ((await askSpendTodayMicroUsd()) >= dailyBudgetMicroUsd(env.ASK_KAVO_DAILY_BUDGET_USD)) {
-    throw new AskError("budget", "Kavo has answered all the questions it can for today. Please come back tomorrow.");
-  }
-  const credits = await askCredits(workspaceId, planId);
-  if (credits.left <= 0) {
-    throw new AskError(
-      "quota",
-      credits.kind === "lifetime"
-        ? "You've used your free AI credits. Upgrade to keep asking Kavo."
-        : `You've used this month's AI credits. They reset on ${startOfUtcMonth(new Date(), 1).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.`,
-    );
+}
+
+function stopError(stop: SpendStop, plan: string): AskError {
+  switch (stop) {
+    case "credits":
+      return new AskError(
+        "quota",
+        askQuotaFor(plan).kind === "lifetime"
+          ? "You've used your free AI credits. Upgrade to keep asking Kavo."
+          : `You've used this month's AI credits. They reset on ${startOfUtcMonth(new Date(), 1).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" })}.`,
+      );
+    case "running":
+      return new AskError("budget", "Kavo is already working on a few answers for you. Please try again when one finishes.");
+    case "monthly":
+      logger.error("ask: the monthly spending cap is reached", {});
+      return new AskError("budget", "Kavo has answered all the questions it can for now. Please contact support@mykavo.app.");
+    default:
+      logger.warn("ask: a daily spending cap is reached", { stop });
+      return new AskError("budget", "Kavo has answered all the questions it can for today. Please come back tomorrow.");
   }
 }
 
-/** Books one model call and returns what it cost. */
-async function bookUsage(params: {
-  workspaceId: string;
-  plan: string;
-  message: Anthropic.Beta.Messages.BetaMessage;
-  outcome: "ok" | "unusable";
-}): Promise<number> {
-  const u = params.message.usage;
-  const cost = askCostMicroUsd(params.message.model, {
+/** Throws an AskError when a new question may not be answered right now. */
+export async function assertCanAsk(workspaceId: string, planId: string): Promise<void> {
+  await assertSwitchedOn();
+  const stop = await readSpendStop(prisma, workspaceId, planId, false);
+  if (stop) throw stopError(stop, planId);
+}
+
+/** A response's token counts, as the ledger wants them. */
+function usageOf(message: Anthropic.Beta.Messages.BetaMessage): AskUsage {
+  const u = message.usage;
+  return {
     inputTokens: u.input_tokens,
     outputTokens: u.output_tokens,
     cacheCreationTokens: u.cache_creation_input_tokens,
     cacheReadTokens: u.cache_read_input_tokens,
-  });
-  try {
-    await prisma.aiUsage.create({
-      data: {
-        feature: ASK_FEATURE,
-        outcome: params.outcome,
-        workspaceId: params.workspaceId,
-        model: params.message.model,
-        inputTokens: u.input_tokens + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
-        outputTokens: u.output_tokens,
-        costMicroUsd: cost,
-        plan: params.plan,
-      },
-    });
-  } catch (err) {
-    // A lost ledger row under-counts the budget slightly; never fail the answer for it.
-    logger.error("ask: could not book usage", { error: err instanceof Error ? err.message : String(err) });
-  }
-  return cost;
+  };
 }
 
 async function appendMessage(
@@ -340,17 +328,6 @@ function mayRunAgain(name: string): boolean {
 const SLOW_LOWER_EFFORT_AFTER = 1;
 const SLOW_GIVE_UP_AFTER = 5;
 
-/** Throws when Kavo may not run more model rounds right now (switch, key, daily cap). */
-async function assertCanRun(): Promise<void> {
-  if (!env.ANTHROPIC_API_KEY) throw new AskError("not_configured", "Ask Kavo is not switched on yet.");
-  if (await isAiPaused(prisma)) {
-    throw new AskError("paused", "Kavo is taking a short break. Please try again in a little while.");
-  }
-  if ((await askSpendTodayMicroUsd()) >= dailyBudgetMicroUsd(env.ASK_KAVO_DAILY_BUDGET_USD)) {
-    throw new AskError("budget", "Kavo has answered all the questions it can for today. Please come back tomorrow.");
-  }
-}
-
 /**
  * Store a new question (and log that one was asked). When the browser sent the
  * earlier part of a conversation the server no longer holds, it goes first,
@@ -399,6 +376,13 @@ function roundsSinceQuestion(rows: { role: string; content: unknown; fromPerson:
     if (rows[i]!.fromPerson) break;
     if (rows[i]!.role === "assistant" && openToolUseIds(rows[i]!.content).length > 0) n++;
   }
+  return n;
+}
+
+/** How many times the latest answer was already carried on after being cut mid-sentence. */
+function carryOnsSinceQuestion(rows: { content: unknown; fromPerson: boolean }[]): number {
+  let n = 0;
+  for (let i = rows.length - 1; i >= 0 && !rows[i]!.fromPerson; i--) if (isCarryOn(rows[i]!.content)) n++;
   return n;
 }
 
@@ -453,15 +437,26 @@ export async function runRounds(params: {
   let anthropic: Anthropic;
   try {
     anthropic = getClient();
-    await assertCanRun();
+    await assertSwitchedOn();
   } catch (err) {
     if (err instanceof AskError) emit({ type: "error", code: err.code, message: err.message });
     else emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
     return "error";
   }
 
+  /** The conversation as it grows, for the address check below. */
+  const log: GuardRow[] = [];
+  /** Whether a check may open its address: after reading a connected service, only ones that cannot carry data out (url-guard.ts). */
+  const opens = async (call: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<boolean> => {
+    const url = (call.input as { url?: unknown } | null)?.url;
+    if (typeof url !== "string" || !hasCalled(log, PROVIDER_TOOL_NAMES)) return true;
+    const sites = await prisma.website.findMany({ where: { workspaceId }, select: { url: true }, take: 500 });
+    return mayOpen(url, [...hostsNamed(log), ...sites.map((s) => hostOf(s.url))], log);
+  };
+
   /** One check, never allowed to outlive the request. */
   const runCall = async (call: Anthropic.Beta.Messages.BetaToolUseBlock): Promise<{ content: string; isError: boolean }> => {
+    if (!(await opens(call))) return { content: NOT_OPENED, isError: true };
     if (PROVIDER_TOOL_NAMES.has(call.name)) return runProviderTool(call.name, call.input, { workspaceId });
     if (PROPOSAL_TOOL_NAMES.has(call.name) || call.name === BLOG_POST_TOOL_NAME) {
       const proposed =
@@ -510,6 +505,7 @@ export async function runRounds(params: {
     emit({ type: "done" });
     return "done";
   }
+  log.push(...rows);
   let lastId = newest.id;
   if (newest.role === "assistant") {
     const open = openToolUseIds(newest.content);
@@ -530,6 +526,7 @@ export async function runRounds(params: {
     if (!id) return "continue";
     lastId = id;
     rows.push({ id, role: "user", content: results as unknown as Prisma.JsonValue, fromPerson: false });
+    log.push({ role: "user", content: results, fromPerson: false });
     emit({ type: "text", text: "\n\n" });
   }
   const history: { role: string; content: unknown }[] = rows.map((r) => ({ role: r.role, content: r.content }));
@@ -540,6 +537,13 @@ export async function runRounds(params: {
   const carryingOn = isCarryOn(rows[rows.length - 1]?.content);
   emit({ type: "status", text: carryingOn ? "Writing the answer" : round === 0 ? "Thinking" : "Still working on it" });
 
+  // Counted here, not by the browser: a tampered client cannot keep one answer going for ever.
+  if (carryOnsSinceQuestion(rows) > MAX_CARRY_ONS) {
+    emit({ type: "error", code: "failed", message: "That answer ran too long. Try asking about one page at a time." });
+    return "error";
+  }
+  const fixedChars = SYSTEM_PROMPT.length + JSON.stringify(toolsFor(plan)).length;
+
   for (; round < MAX_TOOL_ROUNDS; round++) {
     if (params.signal?.aborted) return "error";
     if (Date.now() - startedAt > ROUND_START_DEADLINE_MS) {
@@ -547,6 +551,25 @@ export async function runRounds(params: {
       return "continue";
     }
     const lastRound = round === MAX_TOOL_ROUNDS - 1;
+
+    // Paid for before it runs (spend.ts), so requests at the same time count each other.
+    const estimate = estimateRound({ fixedChars, historyChars: JSON.stringify(history).length, images: pictures.size });
+    let held: Awaited<ReturnType<typeof holdSpend>>;
+    try {
+      held = await holdSpend({ workspaceId, plan, model, estimate });
+    } catch (err) {
+      // No ledger, no call: spending that cannot be counted is not allowed.
+      logger.error("ask: could not hold the cost of a round", { conversationId, error: err instanceof Error ? err.message : String(err) });
+      emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
+      return "error";
+    }
+    if (!held.ok) {
+      const stop = stopError(held.stop, plan);
+      emit({ type: "error", code: stop.code, message: stop.message });
+      return "error";
+    }
+    const holdId = held.id;
+    const roundStartedAt = Date.now();
 
     let message: Anthropic.Beta.Messages.BetaMessage;
     // Stops this round cleanly before the function limit (see ROUND_HARD_DEADLINE_MS).
@@ -591,9 +614,15 @@ export async function runRounds(params: {
       });
       message = await stream.finalMessage();
     } catch (err) {
-      // Cut short: the tokens used so far are still billed, so book them.
-      const partial = roundSignal.aborted ? stream?.currentMessage : undefined;
-      if (partial) emit({ type: "usage", credits: toCredits(await bookUsage({ workspaceId, plan, message: partial, outcome: "unusable" })) });
+      // Cut short: what it wrote and thought so far is still billed, so book it.
+      const partial = stream?.currentMessage;
+      if (partial || roundSignal.aborted) {
+        const used = partial ? usageOf(partial) : { ...estimate, outputTokens: 0 };
+        used.outputTokens = cutOutputTokens(used.outputTokens, roundText.length, partial ? Date.now() - roundStartedAt : 0);
+        emit({ type: "usage", credits: toCredits(await settleSpend(holdId, partial?.model ?? model, used, "unusable")) });
+      } else {
+        await releaseSpend(holdId);
+      }
       if (params.signal?.aborted) return "error";
       if (deadline.signal.aborted) {
         const kept = keptLength(roundText);
@@ -655,12 +684,13 @@ export async function runRounds(params: {
     }
 
     const refused = message.stop_reason === "refusal";
-    emit({ type: "usage", credits: toCredits(await bookUsage({ workspaceId, plan, message, outcome: refused ? "unusable" : "ok" })) });
+    emit({ type: "usage", credits: toCredits(await settleSpend(holdId, message.model, usageOf(message), refused ? "unusable" : "ok")) });
     // Stored exactly as received, so the next turn replays it unchanged.
     const answerId = await appendStep(conversationId, lastId, "assistant", message.content);
     if (!answerId) return "superseded";
     lastId = answerId;
     history.push({ role: "assistant", content: message.content });
+    log.push({ role: "assistant", content: message.content, fromPerson: false });
 
     if (refused) {
       emit({
@@ -695,6 +725,7 @@ export async function runRounds(params: {
     if (!resultsId) return "superseded";
     lastId = resultsId;
     history.push({ role: "user", content: results });
+    log.push({ role: "user", content: results, fromPerson: false });
     emit({ type: "text", text: "\n\n" });
     emit({ type: "status", text: "Writing the answer" });
   }

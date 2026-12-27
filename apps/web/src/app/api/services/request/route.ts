@@ -4,6 +4,7 @@ import { sendEmail } from "@mykavo/email";
 import { site } from "@/config/site";
 import { getApiContext, type ApiContext } from "@/lib/api-auth";
 import { logger } from "@/lib/logger";
+import { DAILY_CAPS, overDailyCap } from "@/lib/security/daily-cap";
 import { clientKey, rateLimit } from "@/lib/security/rate-limit";
 import {
   SERVICES_INBOX,
@@ -152,6 +153,11 @@ export async function POST(request: Request) {
 
   let requestId: string;
   try {
+    // Each request also sends an email from our daily allowance.
+    if (await overDailyCap(DAILY_CAPS.serviceRequests, (since) => prisma.serviceRequest.count({ where: { createdAt: { gte: since } } }))) {
+      logger.warn("services: daily cap reached");
+      return NextResponse.json({ error: "We have a lot of requests today. Please email support@mykavo.app instead." }, { status: 429 });
+    }
     const row = await prisma.serviceRequest.create({
       data: {
         name: data.name,

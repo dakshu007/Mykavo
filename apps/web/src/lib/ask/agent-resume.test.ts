@@ -9,7 +9,19 @@ interface Row {
   fromPerson: boolean;
 }
 
+interface LedgerRow {
+  id: string;
+  outcome: string;
+  model: string;
+  outputTokens: number;
+  costMicroUsd: number;
+}
+
 const h = vi.hoisted(() => ({
+  ledger: [] as { id: string; outcome: string; model: string; outputTokens: number; costMicroUsd: number }[],
+  /** What the workspace had already spent, and calls it already has running. */
+  spent: 0,
+  running: 0,
   rows: [] as { id: string; role: string; content: unknown; fromPerson: boolean }[],
   calls: [] as Record<string, unknown>[],
   reply: (() => undefined) as () => unknown,
@@ -31,8 +43,26 @@ vi.mock("@mykavo/database", () => {
       },
     },
     askConversation: { update: async () => ({}) },
-    aiUsage: { aggregate: async () => ({ _sum: { costMicroUsd: 0 } }), create: async () => ({}) },
+    aiUsage: {
+      aggregate: async ({ where }: { where: { workspaceId?: string } }) => ({
+        _sum: { costMicroUsd: (where.workspaceId ? h.spent : 0) + h.ledger.reduce((n, r) => n + r.costMicroUsd, 0) },
+      }),
+      count: async () => h.ledger.filter((r) => r.outcome === "running").length + h.running,
+      create: async ({ data }: { data: LedgerRow }) => {
+        h.ledger.push({ ...data, id: `u${h.ledger.length + 1}` });
+        return h.ledger[h.ledger.length - 1];
+      },
+      updateMany: async ({ where, data }: { where: { id: string }; data: Partial<LedgerRow> }) => {
+        Object.assign(h.ledger.find((r) => r.id === where.id)!, data);
+        return { count: 1 };
+      },
+      deleteMany: async ({ where }: { where: { id: string } }) => {
+        h.ledger = h.ledger.filter((r) => r.id !== where.id);
+        return { count: 1 };
+      },
+    },
     $queryRaw: async () => [],
+    $executeRaw: async () => 1,
     $transaction: async (work: unknown) => (typeof work === "function" ? work(prisma) : Promise.all(work as Promise<unknown>[])),
   };
   return { prisma, isAiPaused: async () => false };
@@ -99,6 +129,9 @@ async function run(more: { startedAt?: number; images?: { id: string; name: stri
 }
 
 beforeEach(() => {
+  h.ledger = [];
+  h.spent = 0;
+  h.running = 0;
   h.rows = [];
   h.calls = [];
   h.reply = () => answer("Because.");
@@ -301,5 +334,64 @@ describe("keptLength", () => {
   it("keeps nothing when there is too little", () => {
     expect(keptLength("Short.\nAnd a h")).toBe(0);
     expect(keptLength("")).toBe(0);
+  });
+});
+
+describe("the cost of an answer", () => {
+  it("is held before the call and settled at what it really used", async () => {
+    h.rows = [question];
+    let whileRunning: string | undefined;
+    h.reply = () => {
+      whileRunning = h.ledger[0]?.outcome;
+      return answer("Because.");
+    };
+    await run();
+    expect(whileRunning).toBe("running");
+    expect(h.ledger).toHaveLength(1);
+    expect(h.ledger[0]).toMatchObject({ outcome: "ok", outputTokens: 1 });
+  });
+
+  it("stops an answer whose workspace is out of credits, without calling the model", async () => {
+    h.rows = [question, asking];
+    h.spent = 851 * 10_000; // Pro's 800 credits and the 50 a started answer may go over
+    const { outcome, events } = await run();
+    expect(outcome).toBe("error");
+    expect(events.find((e) => e.type === "error")).toMatchObject({ code: "quota" });
+    expect(h.calls).toHaveLength(0);
+  });
+
+  it("refuses a pile of calls at once", async () => {
+    h.rows = [question];
+    h.running = 6;
+    expect((await run()).outcome).toBe("error");
+    expect(h.calls).toHaveLength(0);
+  });
+
+  it("counts what a cut-off round wrote, and never as free", async () => {
+    vi.useFakeTimers();
+    h.rows = [question];
+    h.writes = "A sentence. ".repeat(100);
+    const running = run({ startedAt: Date.now() });
+    await vi.advanceTimersByTimeAsync(27_000);
+    await running;
+    expect(h.ledger[0]).toMatchObject({ outcome: "unusable" });
+    expect(h.ledger[0]!.outputTokens).toBeGreaterThanOrEqual(342);
+  });
+
+  it("gives nothing back to a request the API refused to run", async () => {
+    h.rows = [question];
+    h.reply = () => {
+      throw new Error("bad request");
+    };
+    await run();
+    expect(h.ledger).toHaveLength(0);
+  });
+
+  it("stops an answer that has been carried on too many times", async () => {
+    const part: Row = { id: "p", role: "assistant", content: [{ type: "text", text: "More." }], fromPerson: false };
+    const on: Row = { id: "o", role: "user", content: [{ type: "text", text: CARRY_ON }], fromPerson: false };
+    h.rows = [question, ...Array.from({ length: 9 }, () => [part, on]).flat()];
+    expect((await run()).outcome).toBe("error");
+    expect(h.calls).toHaveLength(0);
   });
 });

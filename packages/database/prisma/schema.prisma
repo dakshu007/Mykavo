@@ -2083,6 +2083,7 @@ model AiUsage {
   /// "change_explanation" | "weekly_summary" | "unknown" (backfilled failed calls)
   feature      String
   /// "ok" (answer used) | "unusable" (refusal or unparseable) | "duplicate" (a racing request stored first)
+  /// | "running" (Ask Kavo: the most a call can cost, held before it starts)
   outcome      String
   workspaceId  String
   websiteId    String?

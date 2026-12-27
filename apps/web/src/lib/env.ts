@@ -178,6 +178,10 @@ function buildSchema(ctxRef: { allowMasked: boolean; deferred: string[] }) {
   // of the day once the cap is reached.
   ASK_KAVO_MODEL: z.string().optional(),
   ASK_KAVO_DAILY_BUDGET_USD: z.string().optional(),
+  // The same per UTC month (default $60), and the share of a day that all
+  // free workspaces together may use (default $1.50).
+  ASK_KAVO_MONTHLY_BUDGET_USD: z.string().optional(),
+  ASK_KAVO_FREE_DAILY_BUDGET_USD: z.string().optional(),
   // Day of the month the Supabase billing cycle renews (1-28, Supabase >
   // Billing), for the admin egress meter. Defaults to the 1st. The readings
   // themselves come from the worker (SUPABASE_METRICS_KEY, worker env).

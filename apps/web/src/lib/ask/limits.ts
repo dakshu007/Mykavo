@@ -2,12 +2,14 @@
  * Ask Kavo's limits and prices: pure, so they can be tested without a
  * database or the API.
  *
- * Two independent guards keep the AI credit safe:
+ * Independent guards keep the AI credit safe:
  *  - per workspace, AI credits by plan (free: once; paid: every month),
  *    counted from what its answers really cost in the ai_usage ledger, so an
  *    answer stopped early only uses what ran up to then;
- *  - across everyone, a hard dollar cap per UTC day, summed from the
- *    ai_usage ledger, so no single day can drain the credit.
+ *  - across everyone, hard dollar caps per UTC day and per UTC month, plus a
+ *    small daily pool of its own for free workspaces (so a crowd of throwaway
+ *    accounts can never use up what paying customers need).
+ * Every call is held against these before it starts (lib/ask/spend.ts).
  */
 
 import { CUSTOMER_CHECK_FEATURE } from "@mykavo/shared/customer-check";
@@ -103,6 +105,25 @@ export function resolveAskModel(planId: string, requested: string | null | undef
 /** USD per day across every user when ASK_KAVO_DAILY_BUDGET_USD is unset. */
 export const DEFAULT_DAILY_BUDGET_USD = 12;
 
+/** USD per UTC month across every user when ASK_KAVO_MONTHLY_BUDGET_USD is unset. Raise it as paying customers grow. */
+export const DEFAULT_MONTHLY_BUDGET_USD = 60;
+
+/** USD per day that all free workspaces share when ASK_KAVO_FREE_DAILY_BUDGET_USD is unset: a few hundred quick answers. */
+export const DEFAULT_FREE_DAILY_BUDGET_USD = 1.5;
+
+/** Model calls one workspace may have running at once. */
+export function maxRunning(planId: string): number {
+  return planId === "free" ? 2 : 6;
+}
+
+/** Credits an answer that has already started may go past the allowance to finish. */
+export function overdraftCredits(planId: string): number {
+  return planId === "free" ? 5 : 50;
+}
+
+/** Most times one answer is carried on in a new request after being cut mid-sentence. */
+export const MAX_CARRY_ONS = 8;
+
 /** Most tool rounds in one answer before Kavo is asked to wrap up. */
 export const MAX_TOOL_ROUNDS = 8;
 
@@ -183,11 +204,52 @@ export function startOfUtcDay(now: Date): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
-/** The daily cap in micro-USD; a bad or negative value falls back to the default. */
+/** A dollar setting in micro-USD; a missing, bad or negative value falls back to the default, never to "no cap". */
+function budgetMicroUsd(raw: string | undefined, fallbackUsd: number): number {
+  const usd = raw === undefined || raw.trim() === "" ? fallbackUsd : Number(raw);
+  return Math.floor((Number.isFinite(usd) && usd >= 0 ? usd : fallbackUsd) * 1_000_000);
+}
+
 export function dailyBudgetMicroUsd(raw: string | undefined): number {
-  const usd = raw === undefined || raw.trim() === "" ? DEFAULT_DAILY_BUDGET_USD : Number(raw);
-  if (!Number.isFinite(usd) || usd < 0) return DEFAULT_DAILY_BUDGET_USD * 1_000_000;
-  return Math.floor(usd * 1_000_000);
+  return budgetMicroUsd(raw, DEFAULT_DAILY_BUDGET_USD);
+}
+
+export function monthlyBudgetMicroUsd(raw: string | undefined): number {
+  return budgetMicroUsd(raw, DEFAULT_MONTHLY_BUDGET_USD);
+}
+
+export function freeDailyBudgetMicroUsd(raw: string | undefined): number {
+  return budgetMicroUsd(raw, DEFAULT_FREE_DAILY_BUDGET_USD);
+}
+
+/** Why a model call may not start. */
+export type SpendStop = "daily" | "monthly" | "free_daily" | "credits" | "running";
+
+/** All amounts in micro-USD. */
+export interface SpendState {
+  plan: string;
+  /** A round of an answer already under way, rather than a new question. */
+  answering: boolean;
+  spentToday: number;
+  spentThisMonth: number;
+  freeSpentToday: number;
+  workspaceSpent: number;
+  /** This workspace's model calls running now. */
+  running: number;
+  dailyBudget: number;
+  monthlyBudget: number;
+  freeDailyBudget: number;
+}
+
+/** The first limit that is used up, or null when the call may start. */
+export function spendStop(s: SpendState): SpendStop | null {
+  if (s.spentThisMonth >= s.monthlyBudget) return "monthly";
+  if (s.spentToday >= s.dailyBudget) return "daily";
+  if (s.plan === "free" && s.freeSpentToday >= s.freeDailyBudget) return "free_daily";
+  const credits = askQuotaFor(s.plan).credits + (s.answering ? overdraftCredits(s.plan) : 0);
+  if (s.workspaceSpent >= credits * CREDIT_MICRO_USD) return "credits";
+  if (s.running >= maxRunning(s.plan)) return "running";
+  return null;
 }
 
 interface ModelPrice {
@@ -231,6 +293,32 @@ export function askCostMicroUsd(model: string, usage: AskUsage): number {
       (usage.cacheCreationTokens ?? 0) * price.input * 1.25 +
       (usage.cacheReadTokens ?? 0) * price.cacheRead,
   );
+}
+
+const CHARS_PER_TOKEN = 3.5;
+/** Output held for a round before it starts; most use less. */
+const HELD_OUTPUT_TOKENS = 3_000;
+/** What the models write in a second, thinking included. */
+const OUTPUT_TOKENS_PER_SECOND = 60;
+const TOKENS_PER_IMAGE = 1_600;
+
+/** What a round is likely to use, held before it starts: `fixedChars` is the prompt and tools, which are normally cached. */
+export function estimateRound(chars: { fixedChars: number; historyChars: number; images: number }): AskUsage {
+  return {
+    inputTokens: 0,
+    cacheReadTokens: Math.ceil(chars.fixedChars / CHARS_PER_TOKEN),
+    cacheCreationTokens: Math.ceil(chars.historyChars / CHARS_PER_TOKEN) + chars.images * TOKENS_PER_IMAGE,
+    outputTokens: HELD_OUTPUT_TOKENS,
+  };
+}
+
+/**
+ * Output tokens of a round that was cut off. The API only reports them at the
+ * end, so a cut round would look nearly free although everything written (and
+ * thought) up to then is billed.
+ */
+export function cutOutputTokens(reported: number, writtenChars: number, runMs: number): number {
+  return Math.max(reported, Math.ceil(writtenChars / CHARS_PER_TOKEN), Math.ceil((Math.max(0, runMs) / 1000) * OUTPUT_TOKENS_PER_SECOND));
 }
 
 /** A sidebar title from the first question: one line, at most 60 characters. */

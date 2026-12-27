@@ -15,6 +15,7 @@ interface EmailArgs {
 }
 
 const create = vi.fn<(args: CreateArgs) => Promise<{ id: string }>>(async () => ({ id: "req_123" }));
+const countToday = vi.fn<() => Promise<number>>(async () => 0);
 const findFirst = vi.fn<(args: FindArgs) => Promise<unknown>>(async () => null);
 const sendEmail = vi.fn<(args: EmailArgs) => Promise<{ ok: boolean; provider: string }>>(
   async () => ({ ok: true, provider: "console" }),
@@ -23,7 +24,7 @@ const getApiContext = vi.fn<() => Promise<unknown>>(async () => null);
 
 vi.mock("@mykavo/database", () => ({
   prisma: {
-    serviceRequest: { create: (args: CreateArgs) => create(args) },
+    serviceRequest: { create: (args: CreateArgs) => create(args), count: () => countToday() },
     changeEvent: { findFirst: (args: FindArgs) => findFirst(args) },
   },
 }));
@@ -167,6 +168,14 @@ describe("POST /api/services/request", () => {
     const blocked = await post(VALID, ip);
     expect(blocked.status).toBe(429);
     expect(blocked.headers.get("retry-after")).not.toBeNull();
+  });
+
+  it("stops storing and emailing past the daily ceiling for everyone", async () => {
+    countToday.mockResolvedValueOnce(50);
+    const res = await post(VALID);
+    expect(res.status).toBe(429);
+    expect(create).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("links the change, user and workspace when the change belongs to the signed-in workspace", async () => {

@@ -261,16 +261,25 @@ export function ProposalCard({
                     {f.isNew ? <span className="rounded bg-kv-green-bg px-1.5 text-[11px] font-semibold text-kv-green">new file</span> : null}
                     <span className="text-[12.5px] text-kv-mut">{f.reason}</span>
                   </div>
+                  {f.inBuild ? (
+                    <p className="border-b border-kv-ink/10 px-3 py-2 text-[12.5px] leading-5 text-kv-body">
+                      <strong className="font-semibold text-kv-ink">Read this one closely.</strong> Your build uses this file as soon as the {noun} opens.
+                    </p>
+                  ) : null}
                   {f.preview.map((p, i) => (
                     <div key={i} className="grid gap-px bg-kv-ink/10 sm:grid-cols-2" data-lenis-prevent>
                       {p.before ? (
-                        <pre className="overflow-x-auto bg-kv-red-bg p-2 font-mono text-[11.5px] leading-5 text-kv-red">{p.before}</pre>
+                        <pre tabIndex={0} className="max-h-96 overflow-auto bg-kv-red-bg p-2 font-mono text-[11.5px] leading-5 text-kv-red">{p.before}</pre>
                       ) : null}
                       <pre
-                        className={`overflow-x-auto bg-kv-green-bg p-2 font-mono text-[11.5px] leading-5 text-kv-green ${p.before ? "" : "sm:col-span-2"}`}
+                        tabIndex={0}
+                        className={`max-h-96 overflow-auto bg-kv-green-bg p-2 font-mono text-[11.5px] leading-5 text-kv-green ${p.before ? "" : "sm:col-span-2"}`}
                       >
                         {p.after}
                       </pre>
+                      {p.after.split("\n").length > 20 ? (
+                        <p className="bg-kv-side px-3 py-1.5 text-[12px] text-kv-mut sm:col-span-2">{p.after.split("\n").length} lines: scroll to read them all.</p>
+                      ) : null}
                     </div>
                   ))}
                 </li>

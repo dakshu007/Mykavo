@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { SECRET_FILE, isSecretFile } from "@/lib/ask/url-guard";
 import { z } from "zod";
 import {
   ProviderError,
@@ -335,6 +336,7 @@ async function gitlabReadFile(ctx: ToolCtx, repo: string, path: string, ref?: st
   if (!cred) return notConnected("gitlab");
   const safe = safePath(path);
   if (!safe) return fail("That is not a valid path in the repository.");
+  if (isSecretFile(safe)) return fail(SECRET_FILE);
   const p = await visibleProject(cred, repo, ctx.fetchImpl);
   if (typeof p === "string") return fail(p);
   const at = ref ?? p.default_branch ?? "main";

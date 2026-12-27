@@ -52,6 +52,9 @@ describe("pgDumpArgs", () => {
     const full = pgDumpArgs({ kind: "full", file: "/x.dump", dbUrl: "postgresql://h/db" });
     const fullExcluded = full.filter((a) => a.startsWith("--exclude-table-data"));
     expect(fullExcluded).toEqual([
+      "--exclude-table-data=public.session",
+      "--exclude-table-data=public.verification",
+      "--exclude-table-data=public.oauth_token",
       "--exclude-table-data=public.page_link",
       "--exclude-table-data=public.page_script",
     ]);

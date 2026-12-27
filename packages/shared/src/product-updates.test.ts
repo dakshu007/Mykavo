@@ -50,13 +50,13 @@ describe("recipients", () => {
 
   it("groups a person's outdated sites and skips up-to-date ones", () => {
     const r = pluginUpdateRecipients(
-      [install("bas", "https://modyn.com/", "1.0.0"), install("bas", "https://shop.modyn.com", "1.1.0"), install("ana", "https://ana.dev", "1.2.0")],
+      [install("bas", "https://acme.com/", "1.0.0"), install("bas", "https://shop.acme.com", "1.1.0"), install("ana", "https://ana.dev", "1.2.0")],
       "1.2.0",
     );
     expect(r).toHaveLength(1);
     expect(r[0].sites).toEqual([
-      { label: "modyn.com", currentVersion: "1.0.0", pluginsUrl: "https://modyn.com/wp-admin/plugins.php" },
-      { label: "shop.modyn.com", currentVersion: "1.1.0", pluginsUrl: "https://shop.modyn.com/wp-admin/plugins.php" },
+      { label: "acme.com", currentVersion: "1.0.0", pluginsUrl: "https://acme.com/wp-admin/plugins.php" },
+      { label: "shop.acme.com", currentVersion: "1.1.0", pluginsUrl: "https://shop.acme.com/wp-admin/plugins.php" },
     ]);
   });
 

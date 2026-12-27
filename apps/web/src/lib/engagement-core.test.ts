@@ -21,15 +21,15 @@ const person = (over: Partial<PersonEngagement>): PersonEngagement => ({
 
 describe("indexEvents", () => {
   const index = indexEvents([
-    { email: "Bas@modyn.com", event: "delivered", subject: "Your first days", date: "d" },
-    { email: "bas@modyn.com", event: "opened", subject: "Your first days", date: "d" },
+    { email: "customer@example.com", event: "delivered", subject: "Your first days", date: "d" },
+    { email: "customer@example.com", event: "opened", subject: "Your first days", date: "d" },
     { email: "kris@x.com", event: "delivered", subject: "Your first days", date: "d" },
     { email: "kris@x.com", event: "loadedByProxy", subject: "Your first days", date: "d" },
     { email: "ann@x.com", event: "clicks", subject: "Pro offer", date: "d" },
   ]);
 
   it("records opens per address and subject, case-insensitively on the address", () => {
-    expect(openStateFor(index, "bas@modyn.com", "Your first days")?.opened).toBe(true);
+    expect(openStateFor(index, "customer@example.com", "Your first days")?.opened).toBe(true);
   });
 
   it("does not count Apple's privacy proxy loads as opens", () => {
@@ -43,7 +43,7 @@ describe("indexEvents", () => {
   });
 
   it("returns null when the provider logged nothing - unknown, not unopened", () => {
-    expect(openStateFor(index, "bas@modyn.com", "Welcome to MyKavo")).toBeNull();
+    expect(openStateFor(index, "customer@example.com", "Welcome to MyKavo")).toBeNull();
   });
 });
 

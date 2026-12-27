@@ -33,6 +33,13 @@
 export const NEVER_DUMPED_DATA_TABLES = ["page_link", "page_script"] as const;
 
 /**
+ * Rows that would let whoever holds a dump sign in as someone: live sessions,
+ * one-time codes and links, connector tokens. A restore only means signing in
+ * again. Schema is still dumped.
+ */
+export const SIGN_IN_DATA_TABLES = ["session", "verification", "oauth_token"] as const;
+
+/**
  * Rows dumped on Sundays only. None is referenced by a foreign key, so a
  * core dump without their rows still restores cleanly.
  *
@@ -127,7 +134,7 @@ export function pgDumpArgs(options: { kind: BackupKind; file: string; dbUrl: str
     `--file=${options.file}`,
   ];
   const excluded = options.kind === "core" ? CORE_EXCLUDED_DATA_TABLES : NEVER_DUMPED_DATA_TABLES;
-  for (const table of excluded) {
+  for (const table of [...SIGN_IN_DATA_TABLES, ...excluded]) {
     args.push(`--exclude-table-data=public.${table}`);
   }
   args.push(`--dbname=${options.dbUrl}`);

@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { endsInApp, googleSignInState } from "@/lib/app-sign-in";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { emailOTP, oneTimeToken, twoFactor } from "better-auth/plugins";
 import { expo } from "@better-auth/expo";
@@ -195,6 +196,9 @@ export const auth = betterAuth({
     "/one-time-token/generate",
     "/one-time-token/verify",
   ],
+  // Google's sign-in tokens are never used after sign-in; what is kept is
+  // unreadable without the secret.
+  account: { encryptOAuthTokens: true },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
@@ -350,6 +354,17 @@ export const auth = betterAuth({
       // calls, which skip the HTTP router's path check.
       if (ctx.path === "/update-user") {
         throw new APIError("NOT_FOUND", { message: "Update your profile from Settings." });
+      }
+
+      // The app's Google sign-in only: to Google, and only for a sign-in the
+      // app itself started (lib/app-sign-in.ts).
+      if (ctx.path === "/expo-authorization-proxy") {
+        const state = googleSignInState(ctx.query?.authorizationURL);
+        const stored = state && !ctx.query?.oauthState ? await prisma.verification.findFirst({ where: { identifier: state }, orderBy: { createdAt: "desc" }, select: { value: true } }) : null;
+        if (!endsInApp(stored?.value)) {
+          throw new APIError("BAD_REQUEST", { message: "This sign-in link is not valid. Start again from the app." });
+        }
+        return;
       }
 
       // Resends come from the dashboard banner, signed in. Without a session

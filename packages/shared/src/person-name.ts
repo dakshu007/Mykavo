@@ -104,7 +104,7 @@ export function displayPersonName(
 
   // Deliberately a LOOSER test than isPlausibleName. That one guards what
   // people may store; this one only decides what to print for a row already
-  // stored. "ksb040816" fails the letters-carry-their-weight rule - three
+  // stored. "abc040816" fails the letters-carry-their-weight rule - three
   // letters in nine characters - but it is what that person calls themselves,
   // and digits in an address handle are ordinary rather than suspicious.
   // Printing their handle beats printing "Unnamed".
