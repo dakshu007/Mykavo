@@ -132,7 +132,7 @@ const trust = [
   {
     icon: Smartphone,
     title: "Android 7.0+",
-    desc: "Installs in under a minute. Swipe between tabs, pull to refresh, dark mode included.",
+    desc: "Access by request, approved in batches. Swipe between tabs, pull to refresh, dark mode included.",
   },
 ];
 

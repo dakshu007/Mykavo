@@ -8,8 +8,9 @@ import { WpPluginInstall } from "./wp-plugin-download";
 import { WpUpdateAnimation } from "./wp-update-animation";
 
 const points = [
-  "A check after every plugin, theme and WordPress update - automatic ones too",
-  "The update that broke something, named on every change",
+  "Every plugin, theme and WordPress update listed - automatic ones too",
+  "Free on every plan: a quick crash check and one-click rollback",
+  "Pro and Agency: a page check after every update that names the one that broke something",
   "Before-and-after screenshots and one-click decisions in wp-admin",
   "Nothing added to the pages your visitors load",
 ];
@@ -29,9 +30,10 @@ export function WordPressPluginSection() {
               <span className="text-[#6B6B60]">without fear.</span>
             </h2>
             <p className="mt-5 max-w-md text-[15px] leading-7 text-[#6B6B60]">
-              Updates are the number one way WordPress sites break. The free MyKavo plugin checks
-              your pages the moment an update finishes and tells you whether it broke anything -
-              and which update it was.
+              Updates are the number one way WordPress sites break. The free MyKavo plugin lists every
+              update, does a quick crash check and gives you one-click rollback. On Pro and Agency,
+              MyKavo also compares your key pages after each update and names the one that broke
+              something.
             </p>
             <ul className="mt-8 space-y-3.5">
               {points.map((t) => (

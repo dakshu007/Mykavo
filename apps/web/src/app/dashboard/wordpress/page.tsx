@@ -104,8 +104,8 @@ export default async function WordPressPage() {
             )}
           </h1>
           <p className="mt-2 max-w-2xl text-[14px] text-ink-secondary">
-            See MyKavo monitoring inside wp-admin, and know which plugin, theme or core update caused a
-            change.
+            See MyKavo monitoring and every plugin, theme and core update inside wp-admin. On Pro and
+            Agency, MyKavo also names the update behind a change.
             {behind.length > 0
               ? ` ${behind.length === 1 ? "One site runs" : `${behind.length} sites run`} an older plugin: update it from Plugins in wp-admin.`
               : ""}

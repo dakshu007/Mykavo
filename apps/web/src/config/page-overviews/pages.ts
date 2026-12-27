@@ -270,7 +270,7 @@ export const PAGE_OVERVIEWS: Record<string, PageOverview> = {
 
   "/wordpress-plugin": {
     answer:
-      "The MyKavo WordPress plugin is a free plugin on WordPress.org that connects your site to MyKavo monitoring. With Safe Updates, it checks your key pages against their approved baseline right after every plugin, theme, WordPress or translation update, then shows in wp-admin whether anything changed and which update caused it.",
+      "The MyKavo WordPress plugin is a free plugin on WordPress.org that connects your site to MyKavo monitoring. It lists every update, runs a quick crash check after each one and rolls a bad one back. With Safe Updates, on the Pro and Agency plans, MyKavo also checks your key pages against their approved baseline right after each update and names the one that changed something.",
     takeaways: [
       "It adds nothing to the pages visitors load: no scripts, styles, database queries, autoloaded options or cron jobs.",
       "Safe Updates comes with the Pro and Agency plans.",

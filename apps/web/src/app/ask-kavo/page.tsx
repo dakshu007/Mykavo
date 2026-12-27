@@ -435,9 +435,9 @@ export default function AskKavoLandingPage() {
             <p className="mt-5 text-[15px] leading-7 text-[#5B5B52]">
               Want alerts on your phone too?{" "}
               <Link href="/android-app" prefetch={false} className={inlineLink}>
-                Get the Android app
-              </Link>{" "}
-              for Android {ANDROID_MIN_VERSION} and up.
+                Request the Android app
+              </Link>
+              , for Android {ANDROID_MIN_VERSION} and up.
             </p>
           </div>
           <div className="divide-y divide-[#151515]/15 border-y border-[#151515]/15">

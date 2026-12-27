@@ -71,13 +71,13 @@ export default function WordPressThemeDetectorPage() {
             Popular plugins that announce themselves in the page, such as Yoast SEO, Rank Math, WooCommerce and Elementor, are recognised too. What no outside tool can see is a plugin that never loads anything on the public page: most security, backup and admin tools work only inside wp-admin. Results show what this page reveals, nothing invented.
           </p>
           <p>
-            Running WordPress yourself? Themes and plugins update constantly, and an update that breaks a layout or a checkout button still returns 200 OK, so uptime monitors stay green. The free <Link href="/wordpress-plugin" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">MyKavo WordPress plugin</Link> checks your key pages after every update and names the update behind any change.
+            Running WordPress yourself? Themes and plugins update constantly, and an update that breaks a layout or a checkout button still returns 200 OK, so uptime monitors stay green. The free <Link href="/wordpress-plugin" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">MyKavo WordPress plugin</Link> lists every update and can roll one back. On Pro and Agency, MyKavo also checks your key pages after each update and names the one behind a change.
           </p>
         </section>
 
         <ToolConversionCta
           heading="Plugin updates break pages quietly. Find out which one did it."
-          body="MyKavo checks your WordPress site's key pages after every plugin, theme and core update, and shows you exactly what changed, with screenshots, before customers notice."
+          body="On Pro and Agency, MyKavo checks your WordPress site's key pages after every plugin, theme and core update, and shows you what changed, with screenshots."
         />
 
         <ToolFaqSection faqs={WORDPRESS_DETECTOR_FAQS} toolName="WordPress Theme & Plugin Detector" toolPath="/tools/wordpress-theme-detector" />
