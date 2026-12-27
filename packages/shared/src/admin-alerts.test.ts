@@ -32,7 +32,7 @@ describe("maskEmail", () => {
   });
 
   it("trims surrounding whitespace", () => {
-    expect(maskEmail("  dana@gmail.com  ")).toBe("d******@gmail.com");
+    expect(maskEmail("  dana@example.com  ")).toBe("d***@example.com");
   });
 });
 
