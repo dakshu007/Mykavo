@@ -79,7 +79,7 @@ export const TOOL_OVERVIEWS: Record<string, PageOverview> = {
       "Plugins are found from /wp-content/plugins/ paths and from plugins that identify themselves, such as Yoast SEO, Rank Math, WooCommerce and Elementor.",
       "Plugins that only work inside wp-admin, like most security and backup tools, leave nothing on the public page to detect.",
       "If a site hides wp-content or removes the generator tag, the detector reports no WordPress signals rather than guessing.",
-      "The free MyKavo WordPress plugin checks your key pages after every plugin, theme and core update and names the update behind any change.",
+      "The free MyKavo WordPress plugin lists every update and can roll one back. On Pro and Agency, MyKavo also checks your key pages after each update and names the one behind a change.",
     ],
   },
   "/tools/robots-txt-tester": {

@@ -33,7 +33,7 @@ export const ENGINES: readonly Engine[] = [
       "Visual, SEO, content, link and script changes",
       "Uptime and SSL certificate checks",
       "One alert per scan, ranked by severity",
-      "A check after every WordPress update",
+      "On Pro and Agency, a check after every WordPress update",
     ],
     href: "/#categories",
     link: "What it watches",

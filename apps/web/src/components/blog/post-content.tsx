@@ -132,8 +132,9 @@ function CtaBlock() {
 }
 
 const WP_CTA_POINTS = [
-  "A check after every plugin, theme and WordPress update",
-  "The update named when something broke",
+  "Free: every update listed, a quick crash check and one-click rollback",
+  "Pro and Agency: your key pages compared after every update",
+  "Pro and Agency: the update named when something changed",
   "Nothing added to the pages your visitors load",
 ];
 
@@ -153,8 +154,8 @@ function WordpressCtaBlock() {
           Update WordPress without fear.
         </p>
         <p className="mt-2 max-w-xl text-sm leading-6 text-ink-secondary">
-          Try the MyKavo WordPress plugin: it checks your pages after every update and shows
-          exactly what changed, with before-and-after screenshots, right inside wp-admin.
+          Try the free MyKavo plugin. It lists every update and lets you roll one back. On Pro and
+          Agency it also compares your pages after each update, with before-and-after screenshots.
         </p>
         <ul className="mt-4 space-y-2">
           {WP_CTA_POINTS.map((point) => (
@@ -174,7 +175,7 @@ function WordpressCtaBlock() {
           </Link>
         </div>
         <p className="mt-4 text-[12px] text-ink-faint">
-          WordPress {WP_PLUGIN_REQUIRES.wordpress}+ · PHP {WP_PLUGIN_REQUIRES.php}+ · GPL · Free on every MyKavo plan
+          WordPress {WP_PLUGIN_REQUIRES.wordpress}+ · PHP {WP_PLUGIN_REQUIRES.php}+ · GPL · The plugin is free on every plan
         </p>
       </div>
     </aside>

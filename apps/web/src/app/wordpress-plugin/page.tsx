@@ -47,7 +47,7 @@ import { AGENCY_PRICE, PRO_PRICE } from "@/config/prices";
 export const metadata: Metadata = withSocial({
   title: "WordPress Plugin - Check Your Site After Every Update",
   description:
-    "The free MyKavo WordPress plugin checks your pages after every plugin, theme and WordPress update, names the update that broke something, and shows before-and-after screenshots in wp-admin. Nothing added to your public pages.",
+    "The free MyKavo plugin lists every WordPress update and rolls back a bad one. On Pro and Agency it also checks your pages after each update and shows what broke.",
   keywords: [
     "WordPress update broke my site",
     "WordPress plugin update checker",
@@ -61,7 +61,7 @@ export const metadata: Metadata = withSocial({
   openGraph: {
     title: "MyKavo for WordPress - update without fear",
     description:
-      "A check after every plugin, theme and WordPress update, with the update named if something broke. Free plugin, zero front-end impact.",
+      "Every update listed, with a crash check and one-click rollback, free. On Pro and Agency, a page check after each one names the update that broke something.",
     url: WP_PLUGIN_PAGE_PATH,
     images: [{ url: "/wordpress/safe-updates.webp", width: 1440, height: 1100 }],
   },
@@ -241,7 +241,7 @@ const EXPLAINER = {
   id: "clkVeS1SHEc",
   title: "Your Add to Cart Button Just Disappeared. Here's How to Know",
   description:
-    "Websites rarely break with a bang. A plugin updates overnight, your Add to cart button quietly disappears, and nobody notices until sales drop. MyKavo watches your key pages, checks them right after every plugin, theme or WordPress update, and tells you which update caused a change. On WordPress you can roll a bad update back in one click.",
+    "Websites rarely break with a bang. A plugin updates overnight, your Add to cart button quietly disappears, and nobody notices until sales drop. MyKavo watches your key pages. On Pro and Agency it also checks them right after every plugin, theme or WordPress update, and tells you which update caused a change. On WordPress you can roll a bad update back in one click.",
   uploadDate: "2026-11-05T06:18:04-08:00",
   duration: "PT53S",
 } as const;
@@ -342,10 +342,10 @@ export default function WordPressPluginPage() {
               </span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-[16px] leading-7 text-[#6B6B60]">
-              The MyKavo plugin checks your pages after every plugin, theme and WordPress update -
-              and whenever a plugin is switched on or off - then tells you whether anything broke,
-              and exactly which change did it. All inside wp-admin, with nothing added to the pages
-              your visitors load.
+              The free MyKavo plugin lists every plugin, theme and WordPress update, runs a quick crash
+              check and lets you roll one back. On Pro and Agency, MyKavo also checks your key pages
+              after each update and names the one that broke something. All inside wp-admin, with
+              nothing added to the pages your visitors load.
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <WpPluginInstall placement="hero" />

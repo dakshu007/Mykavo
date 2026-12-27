@@ -54,7 +54,7 @@ const picks: Array<{ who: string; use: string; why: string; href: string; icon: 
   {
     who: "I look after client WordPress sites",
     use: "WordPress plugin",
-    why: "A check after every plugin, theme and core update, naming the one that broke something.",
+    why: "Every update listed, with one-click rollback. On Pro and Agency, a page check after each one names the update that broke something.",
     href: "/wordpress-plugin",
     icon: "wordpress",
   },
@@ -120,7 +120,7 @@ const faqs = [
   },
   {
     q: "Do I need to install anything to use MyKavo?",
-    a: "No. Everything starts at mykavo.app, and any website can be monitored from there. The WordPress plugin and Chrome extension are optional shortcuts that add things a website alone cannot, such as a check after each WordPress update or an instant SEO check on the page you are viewing.",
+    a: "No. Everything starts at mykavo.app, and any website can be monitored from there. The WordPress plugin and Chrome extension are optional shortcuts that add things a website alone cannot, such as one-click rollback of a WordPress update or an instant SEO check on the page you are viewing.",
   },
   {
     q: "Do the platforms share one account?",

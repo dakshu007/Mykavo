@@ -13,8 +13,8 @@ import { HeroWpReviews } from "./wp-reviews";
  * sites that connected it (Sept 28 and Oct 11) were still using it daily a
  * month later, while the emailed audit that held this spot was never used
  * by a visitor. WordPress breaks in one predictable way, an update, and the
- * plugin answers exactly that: a check after every plugin, theme and core
- * update, naming the update when something broke.
+ * plugin answers exactly that: a crash check and rollback for everyone, and
+ * on Pro and Agency a page check that names the update that broke something.
  *
  * The update timeline is a labelled illustration, not customer data.
  */
@@ -50,8 +50,9 @@ export function HeroWordPress({ variant = "wide" }: { variant?: "wide" | "card" 
           <div className="min-w-0">
             <p className="text-[17px] font-semibold leading-snug text-[#151515]">Running WordPress? Install the free plugin.</p>
             <p className="mt-1 text-[14px] leading-6 text-[#6B6B60]">
-              MyKavo checks your site after every plugin, theme and WordPress update, and tells you which update broke
-              it. Nothing is added to the pages your visitors load.
+              It lists every update, runs a quick crash check and gives you one-click rollback. On Pro and Agency, MyKavo
+              also compares your key pages after each update and names the one that broke something. Nothing is added to
+              the pages your visitors load.
             </p>
           </div>
         </div>
@@ -67,7 +68,7 @@ export function HeroWordPress({ variant = "wide" }: { variant?: "wide" | "card" 
               <span className={s.tone === "alert" ? "font-semibold text-[#151515]" : "text-[#3d3d38]"}>{s.text}</span>
             </li>
           ))}
-          <li className="pl-[3.4rem] font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#6B6B60]">Example alert</li>
+          <li className="pl-[3.4rem] font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#6B6B60]">Example alert on Pro and Agency</li>
         </ol>
 
         <div className={wide ? "lg:col-start-1 lg:row-start-2" : "mt-auto"}>

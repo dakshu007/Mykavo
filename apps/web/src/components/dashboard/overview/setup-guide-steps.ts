@@ -123,7 +123,7 @@ export function deriveSetupGuide(input: SetupGuideInput): SetupGuide {
       id: "install-wordpress-plugin",
       title: "Install the WordPress plugin",
       description:
-        "Your site runs WordPress. The free plugin reports plugin, theme and core updates, so you can see which update caused a change.",
+        "Your site runs WordPress. The free plugin lists plugin, theme and core updates, so you can see what was updated and when, and roll one back.",
       href: "/dashboard/wordpress",
       actionLabel: "Connect WordPress",
       done: input.wordpressConnected,

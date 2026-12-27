@@ -55,7 +55,7 @@ export const ORBIT_NODES: OrbitNode[] = [
     id: "wordpress",
     label: "WordPress",
     live: true,
-    caption: "A plugin update finishes. MyKavo checks the site and names the update that broke it.",
+    caption: "A plugin update finishes. On Pro and Agency, MyKavo checks the site and names it if it broke something.",
   },
   {
     id: "chrome",

@@ -135,7 +135,7 @@ export const DOC_SECTIONS: DocSection[] = [
           },
           {
             q: "Do I need to install anything on my website?",
-            a: "No. MyKavo visits your pages the way a browser does. There is no script to embed and no DNS change. On WordPress there is an optional free plugin that checks the site after every update - see the WordPress plugin guide.",
+            a: "No. MyKavo visits your pages the way a browser does. There is no script to embed and no DNS change. On WordPress there is an optional free plugin that lists every update and, on Pro and Agency, checks the site after each one - see the WordPress plugin guide.",
           },
           {
             q: "Will MyKavo slow my site down?",

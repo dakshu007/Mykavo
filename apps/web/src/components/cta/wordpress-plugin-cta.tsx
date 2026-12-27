@@ -22,7 +22,7 @@ import { WP_PLUGIN_PAGE_PATH, WP_PLUGIN_REQUIRES } from "@/config/wordpress-plug
  */
 const POINTS = [
   "Records every plugin, theme and WordPress update",
-  "Checks your key pages right after each update and names the one that broke something",
+  "On Pro and Agency: checks your key pages after each update and names the one that broke something",
   "One-click rollback when an update goes wrong, free",
   "Changes, alerts and before-and-after proof inside wp-admin",
 ];
@@ -30,7 +30,7 @@ const POINTS = [
 export function WordpressPluginCta({
   placement,
   heading = "Know which plugin update broke your site.",
-  body = "The free MyKavo plugin watches your site through every plugin, theme and core update, and tells you which one caused a change, before your visitors find it.",
+  body = "The free MyKavo plugin lists every plugin, theme and core update, runs a quick crash check, and lets you roll one back. On paid plans it also names the update behind a change.",
   className = "",
 }: {
   /** Where it is shown, for click counts (e.g. "blog:overview"). */

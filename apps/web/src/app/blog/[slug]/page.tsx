@@ -180,6 +180,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       publishedTime: post.publishedAt?.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
     },
+    // Without this, X shows the site's general title. The picture comes from twitter-image.tsx.
+    twitter: { card: "summary_large_image", title, description },
   };
 }
 

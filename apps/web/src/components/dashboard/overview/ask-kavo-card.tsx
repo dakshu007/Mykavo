@@ -65,10 +65,11 @@ export function AskKavoRow({ site, appApproved }: { site: string | null; appAppr
           </span>
           <div className="min-w-0">
             <h2 id="android-app-card-heading" className="text-[15px] font-semibold text-ink">
-              Get the Android app
+              {appApproved ? "Get the Android app" : "The Android app"}
             </h2>
             <p className="mt-1 text-[13px] leading-5 text-ink-secondary">
-              Push alerts and one-tap triage on your phone. Installs as an APK file on Android {ANDROID_MIN_VERSION}+.
+              Push alerts and one-tap triage on your phone, for Android {ANDROID_MIN_VERSION}+.{" "}
+              {appApproved ? "It installs as an APK file." : "Request access and we approve people in batches."}
             </p>
           </div>
         </div>

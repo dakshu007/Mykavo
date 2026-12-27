@@ -171,7 +171,7 @@ export const WORDPRESS_DETECTOR_FAQS: readonly ToolFaq[] = [
   },
   {
     q: "What happens when a WordPress plugin update breaks a page?",
-    a: "Usually nothing visible to uptime monitors: the page still returns 200 OK while a button, form or layout is broken. MyKavo's WordPress plugin checks your important pages after every plugin, theme and core update and names the update that changed them.",
+    a: "Usually nothing visible to uptime monitors: the page still returns 200 OK while a button, form or layout is broken. The free MyKavo WordPress plugin lists every update and runs a quick crash check. On Pro and Agency, MyKavo also compares your important pages after each update and names the one that changed them.",
   },
 ];
 

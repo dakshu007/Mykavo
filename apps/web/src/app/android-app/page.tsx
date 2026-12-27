@@ -177,7 +177,7 @@ const trust = [
   {
     icon: Smartphone,
     title: `Android ${ANDROID_MIN_VERSION}+`,
-    desc: "Installs in under a minute on nearly every Android phone in use today.",
+    desc: "Works on nearly every Android phone in use today. Request access and we approve people in batches.",
   },
 ];
 

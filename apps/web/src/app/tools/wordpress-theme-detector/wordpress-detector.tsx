@@ -143,7 +143,7 @@ export function WordPressDetector() {
 
           <ToolCta
             heading="Know which update broke your WordPress site."
-            body="MyKavo's free WordPress plugin checks your key pages after every plugin, theme and core update, and names the update behind any change it finds."
+            body="MyKavo's free WordPress plugin lists every update and can roll one back. On Pro and Agency, MyKavo also checks your key pages after each update and names the one behind a change."
             tool="wordpress-theme-detector"
             url={report.finalUrl}
             wordpress={report.isWordPress}
