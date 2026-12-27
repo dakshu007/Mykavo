@@ -86,6 +86,8 @@ describe("what is worth reporting", () => {
     expect(isOurFault("page scan failed", { code: "SCAN_FAILED" })).toBe(true);
     expect(isOurFault("audit failed", { code: "AUDIT_FAILED" })).toBe(true);
     expect(isOurFault("audit failed", { code: "NO_FCP" })).toBe(false);
+    expect(isOurFault("site audit failed", { code: "UNSAFE_URL" })).toBe(false);
+    expect(isOurFault("site audit failed", { siteAuditId: "a1" })).toBe(true);
     expect(isOurFault("comparison failed")).toBe(true);
   });
   it("leaves out browser noise", () => {

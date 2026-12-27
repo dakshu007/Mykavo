@@ -149,8 +149,8 @@ const SITE_MESSAGES = new Set(["page scan failed", "audit failed", "site audit f
 
 export function isOurFault(message: string, context: ReportContext = {}): boolean {
   if (!SITE_MESSAGES.has(message)) return true;
-  if (message === "page scan failed") return !SITE_CODES.has(String(context.code ?? ""));
-  return context.code === "AUDIT_FAILED";
+  if (message === "audit failed") return context.code === "AUDIT_FAILED";
+  return !SITE_CODES.has(String(context.code ?? ""));
 }
 
 /** Browser errors that say nothing about MyKavo: extensions, lost connections, stopped requests. */
