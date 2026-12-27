@@ -9,7 +9,7 @@ describe("maskEmail", () => {
    * without printing someone else's address in full on a lock screen.
    */
   it("keeps the domain and one character of the local part", () => {
-    expect(maskEmail("daksheshbabu@gmail.com")).toBe("d******@gmail.com");
+    expect(maskEmail("doe.person@gmail.com")).toBe("d******@gmail.com");
     expect(maskEmail("jo@example.org")).toBe("j*@example.org");
   });
 
@@ -32,7 +32,7 @@ describe("maskEmail", () => {
   });
 
   it("trims surrounding whitespace", () => {
-    expect(maskEmail("  dakshesh@gmail.com  ")).toBe("d******@gmail.com");
+    expect(maskEmail("  dana@gmail.com  ")).toBe("d******@gmail.com");
   });
 });
 
@@ -51,8 +51,8 @@ describe("signupPushAlert", () => {
 
   it("never carries a full address, named or not", () => {
     for (const name of ["Dakshesh Babu", null, "", "   "]) {
-      const alert = signupPushAlert({ name, email: "daksheshbabu@gmail.com" });
-      expect(alert.body).not.toContain("daksheshbabu@gmail.com");
+      const alert = signupPushAlert({ name, email: "doe.person@gmail.com" });
+      expect(alert.body).not.toContain("doe.person@gmail.com");
     }
   });
 
@@ -99,9 +99,9 @@ describe("signupEmailLines", () => {
   // Email is read on a screen the operator already unlocked, and is the copy
   // they would act on - so here the full address is the useful thing.
   it("uses the full address, unlike the push", () => {
-    const mail = signupEmailLines({ name: "Dakshesh", email: "daksheshbabu@gmail.com" });
+    const mail = signupEmailLines({ name: "Dakshesh", email: "doe.person@gmail.com" });
     expect(mail.subject).toBe("New MyKavo signup: Dakshesh");
-    expect(mail.line).toContain("<daksheshbabu@gmail.com>");
+    expect(mail.line).toContain("<doe.person@gmail.com>");
   });
 
   it("falls back to the address when there is no name", () => {

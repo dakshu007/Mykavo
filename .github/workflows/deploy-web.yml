@@ -120,14 +120,14 @@ jobs:
           echo "::error::Confirmation failed - type 'deploy' to run a production deploy."
           exit 1
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Reads the pnpm version from the root package.json "packageManager".
       # Before setup-node so its pnpm cache works.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
       # Node 20 matches netlify.toml's build.environment NODE_VERSION.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: pnpm
@@ -170,12 +170,31 @@ jobs:
           NEXT_TELEMETRY_DISABLED: "1"
         run: pnpm --filter web build
 
+  # The repository is public. Fails the run when a commit carries something
+  # that looks like a real key, so it is noticed the same minute.
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Look for keys in every commit
+        env:
+          VERSION: 8.30.1
+          SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  ${RUNNER_TEMP}/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner --verbose
+
   # Points worker-release at this commit now that every check passed; the
   # worker server picks it up within five minutes (infra/worker/update.sh).
   # A normal (non-force) push: runs are serialised by the concurrency group,
   # so it only ever moves forward.
   release-worker:
-    needs: test
+    needs: [test, secrets]
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -183,23 +202,23 @@ jobs:
     steps:
       # Full history: from a shallow clone git cannot tell that moving the
       # branch is a fast-forward and rejects the push.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Move worker-release to the tested commit
         run: git push origin "HEAD:refs/heads/worker-release"
 
   deploy:
-    needs: test
+    needs: [test, secrets]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 20
           cache: pnpm
@@ -228,7 +247,9 @@ jobs:
             echo "::error::NETLIFY_AUTH_TOKEN and NETLIFY_SITE_ID repository secrets are required."
             exit 1
           fi
-          npx --yes netlify-cli@latest deploy \
+          # An exact version: this step holds the deploy token, so it must not
+          # run whatever was published to npm a minute ago.
+          npx --yes netlify-cli@27.33.0 deploy \
             --build \
             --prod \
             --filter web \

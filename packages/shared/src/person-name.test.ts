@@ -125,10 +125,10 @@ describe("displayPersonName", () => {
   });
 
   it("falls back to the address for an existing junk row", () => {
-    expect(displayPersonName("------------------", "rajeshaithala4153@gmail.com")).toBe(
-      "rajeshaithala4153",
+    expect(displayPersonName("------------------", "sampleperson4153@example.com")).toBe(
+      "sampleperson4153",
     );
-    expect(displayPersonName("k", "ksb040816@gmail.com")).toBe("ksb040816");
+    expect(displayPersonName("k", "abc040816@example.com")).toBe("abc040816");
   });
 
   it("humanises a dotted or underscored local part", () => {

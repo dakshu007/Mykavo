@@ -81,7 +81,7 @@ describe("redesign pixel floor", () => {
     expect(
       isPageRedesign({ contentPercentage: 93, pixelPercentage: 5.7, textChanged: true, domChanged: true }),
     ).toBe(false);
-    // harshdesignerboutique.com: a real redesign at 35% of pixels.
+    // a customer shop: a real redesign at 35% of pixels.
     expect(
       isPageRedesign({ contentPercentage: 98, pixelPercentage: 35, textChanged: true, domChanged: true }),
     ).toBe(true);

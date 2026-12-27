@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { enqueueGscSync } from "@/lib/queue";
 import { prisma } from "@mykavo/database";
 import { encryptToken, exchangeAuthCode, listProperties, verifyOauthState } from "@mykavo/shared";
-import { getApiContext } from "@/lib/api-auth";
+import { getApiContext, requireRole } from "@/lib/api-auth";
 import { GSC_RETURN_COOKIE, gscConfigured, gscKey } from "@/lib/gsc";
 import { matchProperty } from "@/lib/gsc-property";
 import { appBaseUrl } from "@/lib/app-url";
@@ -31,10 +31,11 @@ export async function GET(request: Request) {
     go(fromAsk && reason !== "auth" ? `/ask?keywords=1&gsc=${reason}` : `/dashboard/search-console?error=${reason}`);
 
   if (!ctx || !gscConfigured()) return fail("auth");
+  if (requireRole(ctx, "OWNER", "ADMIN")) return fail("auth");
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
   if (!code || !state) return fail("denied");
-  const websiteId = verifyOauthState(state, gscKey());
+  const websiteId = verifyOauthState(state, ctx.userId, gscKey());
   if (!websiteId) return fail("state");
   const website = await prisma.website.findFirst({
     where: { id: websiteId, workspaceId: ctx.workspace.id },

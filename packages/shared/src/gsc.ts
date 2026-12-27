@@ -12,7 +12,7 @@
  *    with Site Audit issues (the reason this feature exists).
  */
 
-import { createCipheriv, createDecipheriv, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 // ---------- Dead-grant detection ----------
 
@@ -83,26 +83,35 @@ export function decryptToken(stored: string, hexKey: string): string {
   return Buffer.concat([decipher.update(data), decipher.final()]).toString("utf8");
 }
 
-/** HMAC-signed OAuth state: `<websiteId>.<ts>.<sig>` - CSRF protection. */
-export function signOauthState(websiteId: string, hexKey: string, now = Date.now()): string {
-  const payload = `${websiteId}.${now}`;
+/**
+ * HMAC-signed OAuth state: `<websiteId>~<userId>.<ts>.<sig>` - CSRF
+ * protection. Tied to who started it, so a link made by one person cannot
+ * be finished in another person's session.
+ */
+export function signOauthState(websiteId: string, userId: string, hexKey: string, now = Date.now()): string {
+  const payload = `${websiteId}~${userId}.${now}`;
   const sig = createHmac("sha256", keyBytes(hexKey)).update(payload).digest("base64url");
   return `${payload}.${sig}`;
 }
 
+/** The website the state was signed for, when this user started it and it is recent. */
 export function verifyOauthState(
   state: string,
+  userId: string,
   hexKey: string,
   maxAgeMs = 15 * 60 * 1000,
   now = Date.now(),
 ): string | null {
   const parts = state.split(".");
   if (parts.length !== 3) return null;
-  const [websiteId, ts, sig] = parts;
-  const expected = createHmac("sha256", keyBytes(hexKey)).update(`${websiteId}.${ts}`).digest("base64url");
-  if (sig !== expected) return null;
-  if (now - Number(ts) > maxAgeMs) return null;
-  return websiteId;
+  const [subject, ts, sig] = parts;
+  const expected = createHmac("sha256", keyBytes(hexKey)).update(`${subject}.${ts}`).digest();
+  const given = Buffer.from(sig, "base64url");
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  const age = now - Number(ts);
+  if (!(age >= 0 && age <= maxAgeMs)) return null;
+  const [websiteId, startedBy] = subject.split("~");
+  return startedBy === userId ? websiteId : null;
 }
 
 // ---------- Google API ----------

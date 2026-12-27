@@ -37,13 +37,15 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 
 ### 1.2 Host firewall (worker server)
 
-`infra/worker/harden.sh` installs `/usr/local/sbin/mykavo-egress-firewall` and a systemd unit that runs it after `docker.service` (and again whenever Docker restarts). It adds a `MYKAVO-EGRESS` chain, hooked into `DOCKER-USER` for traffic arriving from `docker0` and `br-*`, that **drops** container traffic to `169.254.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and `100.64.0.0/10` (and `fc00::/7`, `fe80::/10` when Docker IPv6 is enabled). It keeps replies to established connections, container-to-container traffic on Docker bridges, and DNS (port 53 only) to the host's upstream resolvers, which on Oracle Cloud is `169.254.169.254`. Public internet destinations (Supabase, R2, Resend, scanned sites) are unaffected. The rules are re-applied at boot by the unit, not saved with `netfilter-persistent`.
+`infra/worker/harden.sh` installs `/usr/local/sbin/mykavo-egress-firewall` and a systemd unit that runs it after `docker.service` (and again whenever Docker restarts). It adds a `MYKAVO-EGRESS` chain, hooked into `DOCKER-USER` for traffic arriving from `docker0` and `br-*`, that **drops** container traffic to `169.254.0.0/16`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `192.0.0.0/24` and `100.64.0.0/10` (and `fc00::/7`, `fe80::/10` when Docker IPv6 is enabled). It keeps replies to established connections, container-to-container traffic on Docker bridges, and DNS (port 53 only) to the host's upstream resolvers, which on Oracle Cloud is `169.254.169.254`. Public internet destinations (Supabase, R2, Resend, scanned sites) are unaffected. The rules are re-applied at boot by the unit, not saved with `netfilter-persistent`.
 
 ### 1.3 Known gaps
 
 - **Container to host.** `DOCKER-USER` filters forwarded traffic only. Traffic from the container to the host's own addresses (for example the bridge gateway) goes through `INPUT` and is not covered by these rules; the host exposes only `sshd` (keys only, fail2ban).
 - **Lighthouse routing.** Lighthouse drives Chrome directly over CDP, so there is no per-request routing or request budget for audits; egress is enforced by the proxy and the final URL check only.
 - **Out-of-process iframes.** Page weight from CDP covers the main page process; bytes loaded by cross-site iframes that Chromium isolates into other processes are not counted toward page weight or the byte budget (the request budget and egress checks still apply).
+- **Google sign-in on Android** returns to the app through its own address (`mykavo://`). A harmful app already installed on the same phone could register that address too. Closing it needs a verified web link or a one-time code in the app.
+- **Slack and Discord alert addresses** are stored readable in the private database, unlike connection tokens, which are encrypted.
 - **Direct `fetch` callers (fixed November 2026).** Status probes and webhook posts that used to validate with `assertSafeUrl` and then call the global `fetch` (and so resolve DNS twice) now connect through `pinnedFetch`, which vets the URL and connects to exactly the vetted addresses: `channels.ts`, `link-check.ts`, and the free tools `status-check.ts` (bulk status, broken links) and `redirect-chain.ts`. New code must not pair `assertSafeUrl` with `fetch`.
 
 ## 2. Scanned Content Handling
@@ -56,6 +58,7 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 ## 3. Authentication & Authorization (Phase 1+)
 
 - Better Auth; no custom auth.
+- Google sign-in tokens are encrypted at rest. The phone app's sign-in hand-off forwards only to Google and only for a sign-in the app started (`lib/app-sign-in.ts`), and does not leave the borrowed browser signed in.
 - Every API route resolves session → workspace membership → role server-side. Frontend checks are UX only.
 - Workspace-scoped queries always filter by `workspaceId` derived from the session, never from client input alone.
 
@@ -77,6 +80,9 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 - Secrets only via environment variables; `.env.example` documents required keys; `.env*` gitignored.
 - Structured logs include `requestId / jobId / scanId / websiteId / workspaceId` and **never** passwords, tokens, Stripe secrets, session cookies, or sensitive headers.
 - TLS verification is never disabled.
+- **The repository is public.** Nothing in it may be a secret. Every push is scanned for keys in all commits (job `secrets` in `deploy-web.yml`; checked false alarms are listed in `.gitleaksignore`), and GitHub's own secret scanning and push protection are on. Never use customer names, addresses or websites in tests.
+- **Release pipeline.** Third-party actions are pinned to a commit and the deploy tool to an exact version, because those steps hold the deploy token.
+- **Database backups** leave out sessions, sign-in codes and connector tokens.
 
 ## 6. Abuse & Resource Protection
 
@@ -84,6 +90,25 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 - Scanner: max pages per website, per-page request (300) and byte (25 MB) budgets, max screenshot dimensions, navigation timeout, max concurrent pages per worker, plan-based quotas.
 - robots.txt protections are respected, not bypassed.
 - No unlimited crawling; discovery caps on URL count and depth.
+
+- Public endpoints that store a row (service requests, crash reports, connector registration) also have a daily ceiling counted in the database (`lib/security/daily-cap.ts`).
+
+### AI spending (Ask Kavo)
+
+The Anthropic key exists only on the server. The browser and the phone app call our own API, signed in, and never see it. Money is limited in four places, each checked before a call and shared by every server copy (`lib/ask/spend.ts`, limits in `lib/ask/limits.ts`):
+
+- **Per person:** plan credits, also for "continue" and "try again", and a limit on answers running at the same time.
+- **Per day:** `ASK_KAVO_DAILY_BUDGET_USD` for everyone, and `ASK_KAVO_FREE_DAILY_BUDGET_USD` for all free accounts together.
+- **Per month:** `ASK_KAVO_MONTHLY_BUDGET_USD`.
+- **Held in advance:** the most a call can cost is booked under a database lock before it starts, so many questions at once cannot slip past a limit together. The real cost replaces it afterwards.
+- **Outside our code:** a monthly spend limit on the key itself in the Anthropic Console is the last stop, because no bug here can pass it.
+
+### Text that tries to steer Ask Kavo
+
+- **Pictures in answers are never loaded.** An address written by a page or file Kavo read would otherwise be fetched the moment it shows.
+- **After reading a connected service**, Kavo opens only websites the workspace monitors, websites the person named, or an address that already stood in the conversation exactly as written (`lib/ask/url-guard.ts`).
+- **Files made for secrets** (`.env`, private keys, credentials) are refused for reading and writing. Build pipeline files are refused for writing, because they run as soon as a pull request opens.
+- **Approval shows everything.** A waiting change is shown whole, with a warning on files the build obeys.
 
 ### Check what customers see (Ask Kavo)
 

@@ -25,10 +25,12 @@ describe("gsc token crypto", () => {
 
 describe("oauth state", () => {
   it("signs and verifies, rejects tampering and expiry", () => {
-    const state = signOauthState("web_1", KEY, 1000);
-    expect(verifyOauthState(state, KEY, 60_000, 2000)).toBe("web_1");
-    expect(verifyOauthState(state.replace("web_1", "web_2"), KEY, 60_000, 2000)).toBeNull();
-    expect(verifyOauthState(state, KEY, 60_000, 100_000)).toBeNull();
+    const state = signOauthState("web_1", "u1", KEY, 1000);
+    expect(verifyOauthState(state, "u1", KEY, 60_000, 2000)).toBe("web_1");
+    // Started by somebody else.
+    expect(verifyOauthState(state, "u2", KEY, 60_000, 2000)).toBeNull();
+    expect(verifyOauthState(state.replace("web_1", "web_2"), "u1", KEY, 60_000, 2000)).toBeNull();
+    expect(verifyOauthState(state, "u1", KEY, 60_000, 100_000)).toBeNull();
   });
 });
 

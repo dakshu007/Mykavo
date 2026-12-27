@@ -1,9 +1,7 @@
 # Rotating MyKavo's secrets
 
-Several production secrets were exposed - pasted into a chat transcript, and
-some stored in Netlify as non-secret values, meaning they display in plain
-text in the UI and API and can surface in build logs. They all need
-replacing.
+How to replace each production secret, and what breaks when you do. Use it on
+a schedule, or at once if a value may have been seen by anyone else.
 
 **The order matters.** Two of these break something the moment they change,
 and one of them is not an API key at all.
@@ -100,7 +98,7 @@ COMMIT;
 ```
 
 Then re-enrol. Do not try to rescue the old enrolments by restoring the
-previous secret: the secret you are rotating is the exposed one, and putting
+previous secret: putting
 it back to save a re-enrolment trades account-takeover risk for a two-minute
 inconvenience.
 
@@ -209,9 +207,8 @@ Google OAuth tokens (`packages/shared/src/gsc.ts`). Change it and every
 stored token becomes undecryptable - Search Console silently stops syncing
 and every connected property must be reconnected by hand.
 
-It was exposed, so it does need replacing. Do it now, while the number of
-connected properties is small. The same reasoning as re-approving baselines:
-this cost only grows.
+Do it only when there is a reason to, and early rather than late: the cost
+grows with every connected property.
 
 1. `openssl rand -hex 32` (must be 64 hex characters)
 2. Update in Netlify **and** the worker env - they must match exactly, or
@@ -230,30 +227,18 @@ The deploy workflow uses it; nothing else does.
 
 ---
 
-## 7. Firebase service account key (FCM) - added 2026-09-14
+## 7. Firebase service account key (FCM)
 
-The `mykavo-e0f9c` service account JSON was pasted into a chat transcript.
+**What it grants:** Firebase Admin on the project: sending push notifications
+to every registered MyKavo device. Not the database, not sign-in, not billing.
 
-**What it grants:** Firebase Admin on that project - sending push notifications
-to every registered MyKavo device, and read/write on the
-`mykavo-e0f9c.firebasestorage.app` bucket. Not the database, not auth, not
-Stripe.
-
-**Consequence of rotating:** none right now. The key has not been uploaded to
-Expo yet, so nothing is using it. Rotate before wiring it up, not after.
-
-1. Firebase Console → gear → **Project settings → Service accounts**
-2. **Manage service account permissions** (opens Google Cloud IAM) →
-   **Service Accounts** → `firebase-adminsdk-fbsvc@mykavo-e0f9c.iam.gserviceaccount.com`
-   → **Keys** tab
-3. Delete the key ending **`...222a0e629`** (created 2026-09-14)
-4. **Add key → Create new key → JSON**
-5. Upload that new file straight to Expo (see `apps/mobile/RELEASING.md` §3a).
-   It must not pass through a chat, a commit, or an issue on the way.
-6. Delete the download once Expo has it
-
-Do not skip step 3 because the key "was never used". A key that exists can be
-used; deleting it is the only thing that makes that false.
+1. Firebase Console, gear, **Project settings, Service accounts**, then
+   **Manage service account permissions** (opens Google Cloud IAM)
+2. **Service Accounts**, the `firebase-adminsdk` account, **Keys** tab
+3. **Add key, Create new key, JSON**, and upload that file straight to Expo
+   (see `apps/mobile/RELEASING.md` §3a). It must not pass through a chat, a
+   commit, or an issue on the way
+4. Delete the old key, then delete the download
 
 ---
 

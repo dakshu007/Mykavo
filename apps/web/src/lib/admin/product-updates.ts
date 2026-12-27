@@ -28,7 +28,7 @@ import { logger } from "@/lib/logger";
 export interface UpdatePerson {
   email: string;
   name: string;
-  /** e.g. "modyn.com (1.0.0)" or "1.0.1" / "unknown". */
+  /** e.g. "acme.com (1.0.0)" or "1.0.1" / "unknown". */
   detail: string;
   status: "notified" | "waiting" | "spaced" | "unsubscribed";
 }

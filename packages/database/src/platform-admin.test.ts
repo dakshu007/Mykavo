@@ -24,16 +24,16 @@ describe("platform admin allowlist", () => {
 });
 
 describe("isInternalEmail", () => {
-  const env = { ADMIN_EMAILS: "daksheshbabu@gmail.com" };
+  const env = { ADMIN_EMAILS: "doe.person@gmail.com" };
 
   it("counts the admins and the company domain as the team", () => {
-    expect(isInternalEmail("DakSheshBabu@gmail.com", env)).toBe(true);
+    expect(isInternalEmail("Doe.Person@gmail.com", env)).toBe(true);
     expect(isInternalEmail("dakshesh@mykavo.app", env)).toBe(true);
     expect(isInternalEmail("test@mykavo.app", env)).toBe(true);
   });
 
   it("never counts a customer as internal", () => {
-    expect(isInternalEmail("bas@modyn.com", env)).toBe(false);
+    expect(isInternalEmail("customer@example.com", env)).toBe(false);
     expect(isInternalEmail("someone@notmykavo.app", env)).toBe(false);
   });
 

@@ -1,7 +1,8 @@
-import { isMissingTableError } from "@mykavo/database";
+import { isMissingTableError, prisma } from "@mykavo/database";
 import { clientIp, json, oauthError, preflight } from "@/lib/mcp/http";
 import { parseRegistration } from "@/lib/mcp/oauth-core";
 import { registerClient } from "@/lib/mcp/oauth";
+import { DAILY_CAPS, overDailyCap } from "@/lib/security/daily-cap";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { logger } from "@/lib/logger";
 
@@ -26,6 +27,10 @@ export async function POST(request: Request) {
   if (!parsed.ok) return oauthError(parsed.error, parsed.description);
 
   try {
+    if (await overDailyCap(DAILY_CAPS.oauthClients, (since) => prisma.oAuthClient.count({ where: { createdAt: { gte: since } } }))) {
+      logger.warn("oauth: daily registration cap reached");
+      return oauthError("slow_down", "Too many registrations. Try again later.", 429);
+    }
     const { clientId, clientSecret, issuedAt } = await registerClient(parsed.value);
     logger.info("oauth client registered", { clientId, name: parsed.value.name });
     return json(

@@ -33,6 +33,8 @@ import { MAX_FILE_CHARS, credentialOf, fail, hostOf, notConnected, ok, type Prov
  * only ever proposed (see proposals.ts) and run after the person approves them.
  */
 
+import { SECRET_FILE, isSecretFile } from "@/lib/ask/url-guard";
+
 export type { ProviderToolResult } from "@/lib/ask/tool-kit";
 
 /** owner/name, the only repository form accepted. */
@@ -388,6 +390,7 @@ async function githubReadFile(ctx: Ctx, repo: string, path: string, ref?: string
   if (!gh) return notConnected("github");
   const safe = safeRepoPath(path);
   if (!safe) return fail("That is not a valid path in the repository.");
+  if (isSecretFile(safe)) return fail(SECRET_FILE);
   const q = ref ? `?ref=${encodeURIComponent(ref)}` : "";
   const data = await inRepo(gh, repo, ctx.fetchImpl, () =>
     providerFetch<

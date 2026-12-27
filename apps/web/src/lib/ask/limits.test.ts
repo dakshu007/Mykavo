@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  cutOutputTokens,
+  freeDailyBudgetMicroUsd,
+  monthlyBudgetMicroUsd,
+  spendStop,
+  type SpendState,
   ASK_MODELS,
   allowedModels,
   canChooseModel,
@@ -173,5 +178,52 @@ describe("earlierTranscript", () => {
     expect(t.length).toBeLessThan(MAX_HISTORY_CHARS + 300);
     expect(t).toContain("User: 39 ");
     expect(t).not.toContain("User: 0 ");
+  });
+});
+
+describe("spending limits", () => {
+  const ok: SpendState = {
+    plan: "free",
+    answering: false,
+    spentToday: 0,
+    spentThisMonth: 0,
+    freeSpentToday: 0,
+    workspaceSpent: 0,
+    running: 0,
+    dailyBudget: 12_000_000,
+    monthlyBudget: 60_000_000,
+    freeDailyBudget: 1_500_000,
+  };
+
+  it("stops at each limit", () => {
+    expect(spendStop(ok)).toBeNull();
+    expect(spendStop({ ...ok, spentToday: 12_000_000 })).toBe("daily");
+    expect(spendStop({ ...ok, spentThisMonth: 60_000_000 })).toBe("monthly");
+    expect(spendStop({ ...ok, freeSpentToday: 1_500_000 })).toBe("free_daily");
+    expect(spendStop({ ...ok, workspaceSpent: 200_000 })).toBe("credits");
+    expect(spendStop({ ...ok, running: 2 })).toBe("running");
+  });
+
+  it("keeps the free pool away from paying customers", () => {
+    expect(spendStop({ ...ok, plan: "pro", freeSpentToday: 9_000_000 })).toBeNull();
+  });
+
+  it("lets a started answer finish a little past the credits, never far", () => {
+    expect(spendStop({ ...ok, answering: true, workspaceSpent: 200_000 })).toBeNull();
+    expect(spendStop({ ...ok, answering: true, workspaceSpent: 250_000 })).toBe("credits");
+  });
+
+  it("never reads a bad setting as no cap", () => {
+    for (const bad of [undefined, "", "abc", "-1", "Infinity"]) {
+      expect(monthlyBudgetMicroUsd(bad)).toBe(60_000_000);
+      expect(freeDailyBudgetMicroUsd(bad)).toBe(1_500_000);
+    }
+    expect(monthlyBudgetMicroUsd("0")).toBe(0);
+  });
+
+  it("estimates a cut round from its text and its time", () => {
+    expect(cutOutputTokens(1, 3_500, 1_000)).toBe(1_000);
+    expect(cutOutputTokens(1, 0, 20_000)).toBe(1_200);
+    expect(cutOutputTokens(5_000, 10, 10)).toBe(5_000);
   });
 });

@@ -17,7 +17,7 @@ describe("registrableDomain", () => {
 
   it("keeps three labels for known multi-part suffixes", () => {
     expect(registrableDomain("www.example.co.uk")).toBe("example.co.uk");
-    expect(registrableDomain("jpfitness.co.in")).toBe("jpfitness.co.in");
+    expect(registrableDomain("example.co.in")).toBe("example.co.in");
     expect(registrableDomain("shop.example.com.au")).toBe("example.com.au");
   });
 

@@ -160,7 +160,7 @@ describe("fingerprintPlatform", () => {
     ]);
   });
 
-  // Straight from jpfitness.co.in: Elementor Pro reported two versions,
+  // Straight from example.co.in: Elementor Pro reported two versions,
   // 1.2.1 and 4.1.2, tied on asset count. Both are bundled libraries; the
   // plugin itself is 3.x. A tie like that flips whenever one asset drops out
   // of a scan, announcing a plugin update that never happened.

@@ -1,0 +1,11 @@
+# Made-up values in tests and docs, each checked by hand. Anything not listed fails the run.
+20beea7ce6420f65cefda8ba281737a213bc2539:apps/web/src/lib/ask/platforms.test.ts:generic-api-key:57
+4a67972e08127bee968f29ca9417f52e97d86cd5:apps/web/src/lib/env.test.ts:generic-api-key:15
+5876125f79cec72e38922df5cf18710d56334a33:apps/web/src/lib/ask/cloud-services.test.ts:generic-api-key:255
+60bf779a8e1b4124093ef78f4e0053dd943eb73b:apps/mobile/e2e/mock-server.mjs:generic-api-key:893
+6d007fa15caa5fe5fdf8c3a19e17aac68233ec2c:docs/MYKAVO_MASTER_CASE_STUDY.md:generic-api-key:390
+8d1ebb38e6794963fb696a4648e3bde77c54140c:apps/web/src/lib/ask/platforms.test.ts:generic-api-key:57
+9d61cb69d46025032a3d458baef1be9d4f283ef2:apps/mobile/e2e/mock-server.mjs:generic-api-key:893
+ac4e0ed29276bdd09aef2033154be987ab08f837:apps/web/src/lib/ask/more-services.test.ts:generic-api-key:271
+c3ee765a05cff824a9d30014f8017d2a0b0771e4:apps/web/src/lib/env.test.ts:generic-api-key:16
+c3ee765a05cff824a9d30014f8017d2a0b0771e4:docs/MYKAVO_MASTER_CASE_STUDY.md:generic-api-key:390

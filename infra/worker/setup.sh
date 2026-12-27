@@ -21,11 +21,12 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 
 say "Fetching MyKavo"
+# worker-release holds only commits whose tests passed (see update.sh).
 if [ -d "$APP_DIR/.git" ]; then
-  git -C "$APP_DIR" fetch origin main --quiet
-  git -C "$APP_DIR" reset --hard origin/main --quiet
+  git -C "$APP_DIR" fetch origin worker-release --quiet
+  git -C "$APP_DIR" reset --hard FETCH_HEAD --quiet
 else
-  git clone --depth 1 "$REPO_URL" "$APP_DIR"
+  git clone --depth 1 --branch worker-release "$REPO_URL" "$APP_DIR"
 fi
 
 if [ ! -f "$ENV_FILE" ]; then

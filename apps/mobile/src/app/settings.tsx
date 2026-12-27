@@ -283,6 +283,9 @@ export default function SettingsScreen() {
   async function handleSignOut() {
     setSigningOut(true);
     try {
+      // While still signed in: this phone must not keep getting the account's
+      // alerts. Without a connection it gives up quickly and signs out anyway.
+      await Promise.race([unregisterFromPush().catch(() => false), new Promise((done) => setTimeout(done, 4000))]);
       await authClient.signOut();
       await clearLiveCache();
       router.replace("/login");

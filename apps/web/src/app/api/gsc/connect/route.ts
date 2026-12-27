@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   authorize.searchParams.set("scope", GSC_SCOPE);
   authorize.searchParams.set("access_type", "offline");
   authorize.searchParams.set("prompt", "consent");
-  authorize.searchParams.set("state", signOauthState(website.id, gscKey()));
+  authorize.searchParams.set("state", signOauthState(website.id, ctx.userId, gscKey()));
   const response = NextResponse.redirect(authorize);
   // Started in Ask Kavo: remember to come back there. Only a flag, so nothing
   // in the URL can choose where the callback goes.

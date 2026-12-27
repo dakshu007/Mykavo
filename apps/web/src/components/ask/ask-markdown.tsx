@@ -411,6 +411,9 @@ const components: Components = {
     return <blockquote className="my-4 rounded-2xl bg-kv-ink/4 px-4 py-1 text-kv-body">{children}</blockquote>;
   },
   hr: () => <hr className="my-7 border-kv-ink/10" />,
+  // Answers never load pictures: an address written by a page or a file Kavo
+  // read would be fetched the moment it shows, and could carry data away.
+  img: ({ alt }) => (alt ? <span className="text-kv-mut">[{alt}]</span> : null),
 };
 
 const remarkPlugins = [remarkGfm, remarkCallouts];

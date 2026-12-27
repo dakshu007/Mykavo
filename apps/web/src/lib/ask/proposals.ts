@@ -1,4 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { PIPELINE_FILE, SECRET_FILE, isPipelineFile, isSecretFile, runsInBuild } from "@/lib/ask/url-guard";
 import { z } from "zod";
 import { prisma, type Prisma } from "@mykavo/database";
 import {
@@ -263,8 +264,8 @@ export interface ProposalView {
   status: ProposalStatus;
   resultUrl: string | null;
   error: string | null;
-  /** For pull requests: each file with a short before/after preview. */
-  files?: { path: string; reason: string; isNew: boolean; preview: { before: string; after: string }[] }[];
+  /** For pull requests: each file, before and after. Whole while it waits for approval, short afterwards. */
+  files?: { path: string; reason: string; isNew: boolean; /** A file the build runs or obeys. */ inBuild?: boolean; preview: { before: string; after: string }[] }[];
   target?: string;
   /** For code changes: where they go. */
   host?: "github" | "gitlab";
@@ -329,11 +330,14 @@ export function toView(row: {
     if (p.rollback) view.rollback = { provider: p.rollback.provider, commit: p.rollback.commit, at: p.rollback.at };
     view.target = p.repo;
     view.host = row.kind === "gitlab_merge_request" ? "gitlab" : "github";
+    // Nobody can approve what they cannot see, so a waiting change is shown whole.
+    const show = row.status === "pending" ? (s: string) => s : clip;
     view.files = p.changes.map((c) => ({
       path: c.path,
       reason: c.reason,
       isNew: c.newContent !== undefined,
-      preview: c.newContent !== undefined ? [{ before: "", after: clip(c.newContent) }] : (c.edits ?? []).map((e) => ({ before: clip(e.find), after: clip(e.replace) })),
+      ...(runsInBuild(c.path) ? { inBuild: true } : {}),
+      preview: c.newContent !== undefined ? [{ before: "", after: show(c.newContent) }] : (c.edits ?? []).map((e) => ({ before: show(e.find), after: show(e.replace) })),
     }));
   } else if (row.kind === "blog_post") {
     const p = parseBlogPayload(row.payload);
@@ -533,6 +537,8 @@ async function proposePullRequest(ctx: Ctx, input: z.infer<typeof prSchema>): Pr
   for (const c of input.changes) {
     const path = safeRepoPath(c.path);
     if (!path) return failed(`"${c.path}" is not a valid path in the repository.`);
+    if (isSecretFile(path)) return failed(SECRET_FILE);
+    if (isPipelineFile(path)) return failed(PIPELINE_FILE);
     if (seen.has(path)) return failed(`${path} appears twice; put all its edits in one change.`);
     seen.add(path);
     const file = await readGhFile(gh, input.repo, path, base, ctx.fetchImpl);
@@ -591,6 +597,8 @@ async function proposeMergeRequest(ctx: Ctx, input: z.infer<typeof prSchema>): P
   for (const c of input.changes) {
     const path = safeRepoPath(c.path);
     if (!path) return failed(`"${c.path}" is not a valid path in the repository.`);
+    if (isSecretFile(path)) return failed(SECRET_FILE);
+    if (isPipelineFile(path)) return failed(PIPELINE_FILE);
     if (seen.has(path)) return failed(`${path} appears twice; put all its edits in one change.`);
     seen.add(path);
     const file = await readGitlabFile(gl, project.id, path, base, ctx.fetchImpl);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, type Prisma } from "@mykavo/database";
 import { logger } from "@/lib/logger";
+import { DAILY_CAPS, overDailyCap } from "@/lib/security/daily-cap";
 import { clientKey, rateLimit } from "@/lib/security/rate-limit";
 
 /**
@@ -41,6 +42,9 @@ export async function POST(request: Request) {
 
   const occurred = input.at ? new Date(input.at) : null;
   try {
+    if (await overDailyCap(DAILY_CAPS.crashReports, (since) => prisma.mobileCrashReport.count({ where: { createdAt: { gte: since } } }))) {
+      return new NextResponse(null, { status: 204 });
+    }
     await prisma.mobileCrashReport.create({
       data: {
         kind: input.kind,
