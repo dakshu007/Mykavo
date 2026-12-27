@@ -56,6 +56,7 @@ import { SitePicker, type AskSite } from "@/components/ask/site-picker";
 import { dropLastTurn, lastUserIndex, questionFor, siteFor } from "@/lib/ask/ui-thread";
 import { applyTheme, preferredTheme, saveTheme } from "@/lib/ask/ui-theme";
 import { track } from "@/lib/analytics";
+import { reportClientError } from "@/lib/client-error";
 import { readConsent } from "@/lib/consent";
 
 // Opened on demand, so they are downloaded on demand.
@@ -653,10 +654,12 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         trimTail(end.tail);
         drops += 1;
         if (drops > MAX_DROPS) {
+          reportClientError("kavo", new Error("The connection dropped too many times in one answer"));
           giveUp("The connection dropped. Everything Kavo checked is saved, so it can carry on from there.");
           return;
         }
       }
+      reportClientError("kavo", new Error("The answer took too many steps"));
       giveUp("This answer took too many steps. Try asking about one page or one fix at a time.");
     },
     [patchLast, readStream, trimTail, findImages],

@@ -83,6 +83,9 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 - **The repository is public.** Nothing in it may be a secret. Every push is scanned for keys in all commits (job `secrets` in `deploy-web.yml`; checked false alarms are listed in `.gitleaksignore`), and GitHub's own secret scanning and push protection are on. Never use customer names, addresses or websites in tests.
 - **Release pipeline.** Third-party actions are pinned to a commit and the deploy tool to an exact version, because those steps hold the deploy token.
 - **Database backups** leave out sessions, sign-in codes and connector tokens.
+- Error reports to Sentry are built from an allow list and cleaned first; no
+  headers, cookies, bodies, messages or page content are read. See "The error
+  alarm" in `docs/OPERATIONS.md`.
 
 ## 6. Abuse & Resource Protection
 

@@ -440,7 +440,10 @@ export async function runRounds(params: {
     await assertSwitchedOn();
   } catch (err) {
     if (err instanceof AskError) emit({ type: "error", code: err.code, message: err.message });
-    else emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
+    else {
+      logger.error("ask: could not start an answer", { conversationId }, err);
+      emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
+    }
     return "error";
   }
 

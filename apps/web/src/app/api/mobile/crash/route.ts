@@ -61,16 +61,18 @@ export async function POST(request: Request) {
     logger.warn("mobile crash: could not store", { error: err instanceof Error ? err.message : String(err) });
   }
 
+  const crash = new Error(input.message || "No message");
+  crash.name = input.kind;
+  crash.stack = input.stack;
   logger.error("mobile crash", {
+    app: "android",
     kind: input.kind,
-    message: input.message,
-    stack: input.stack,
     at: input.at,
     screen: input.screen,
     appVersion: input.appVersion,
     os: input.os,
     trail: input.trail?.join(" > "),
     client: request.headers.get("x-mykavo-client")?.slice(0, 40),
-  });
+  }, crash);
   return new NextResponse(null, { status: 204 });
 }

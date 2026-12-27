@@ -314,3 +314,38 @@ Blog titles, headings and evergreen sentences move to the new year by themselves
 midnight in India. Stored posts do not change, heading anchors do not change, and dated facts ("prices checked in
 December 2026") stay as they are: they are only edited after someone has really checked them again. Pages built ahead of
 time get the new year from a scheduled rebuild at 00:07 India time on January 1 (`deploy-web.yml`, `schedule`).
+
+## The error alarm (Sentry)
+
+When something of ours breaks, it appears in Sentry (organization `mykavo`,
+projects `mykavo-web` and `mykavo-worker`) and new high priority problems are
+emailed. It covers the website, Ask Kavo, the scan server and Android crashes.
+
+**What reaches it**
+
+- Everything logged with `logger.error` on the website and in the worker.
+- Pages, routes and actions that throw (`apps/web/src/instrumentation.ts`).
+- Browser errors on the dashboard and in Ask Kavo. The browser sends them to
+  our own `/api/client-error`; no Sentry code is loaded in the browser and
+  public pages are untouched.
+- Android crashes, through `/api/mobile/crash`.
+- The worker crashing or failing to start.
+
+A customer's website that is down or blocks us is not our error and is left
+out (`isOurFault` in `packages/shared/src/error-report.ts`).
+
+**What never leaves**: email addresses, other websites' addresses, secrets, ip
+addresses, chat messages, page content, query values, request headers, cookies
+and bodies. Only our own message, the cleaned reason, code locations, internal
+ids, counts and codes are sent. The rules and their tests are in
+`packages/shared/src/error-report.ts`. A new text detail is dropped unless its
+name is in `SAFE_TEXT_KEYS`.
+
+**Limits**: five reports of one problem and sixty in all per ten minutes, per
+server copy.
+
+**Switches**: on only when `NODE_ENV=production` and `APP_URL` is
+`https://mykavo.app`. `SENTRY_DSN=off` turns it off; another DSN in
+`SENTRY_DSN` replaces the built-in one (`packages/shared/src/error-reporter.ts`).
+A DSN can only receive reports, so it is not a secret. A Sentry auth token is
+one: never put it in the repository.
