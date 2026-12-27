@@ -10,6 +10,8 @@ const nextConfig: NextConfig = {
   // Prisma query engine are bundled into the serverless functions. During
   // `next build` the cwd is apps/web, so ../.. is the repo root.
   outputFileTracingRoot: path.resolve(process.cwd(), "../.."),
+  // Which release is running, for the error alarm (lib/error-alarm.ts).
+  env: { APP_RELEASE: (process.env.GITHUB_SHA ?? process.env.COMMIT_REF ?? "").slice(0, 12) },
   // Keep Prisma out of the bundle (its `export *` is CommonJS and breaks the
   // server bundle) - load it from node_modules at runtime; the engine binary is
   // included via output-file tracing above. Required for Prisma on Netlify/Lambda.

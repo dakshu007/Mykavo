@@ -25,7 +25,9 @@
     "./storage-cost": "./src/storage-cost.ts",
     "./customer-check": "./src/customer-check.ts",
     "./money": "./src/money.ts",
-    "./robots-txt": "./src/robots-txt.ts"
+    "./robots-txt": "./src/robots-txt.ts",
+    "./error-report": "./src/error-report.ts",
+    "./error-reporter": "./src/error-reporter.ts"
   },
   "scripts": {
     "test": "vitest run"
@@ -34,6 +36,7 @@
     "vitest": "^4.1.10"
   },
   "dependencies": {
+    "@sentry/core": "11.29.0",
     "zod": "^4.6.6"
   }
 }

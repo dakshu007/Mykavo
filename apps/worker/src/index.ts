@@ -52,6 +52,7 @@ import {
   type GscSyncJob,
 } from "@mykavo/shared";
 import { logger } from "./logger";
+import { flushErrorAlarm, startErrorAlarm } from "./error-alarm";
 import { BACKGROUND_POLL, BOSS_TUNING, ON_DEMAND_POLL, SWEEP_POLL, ensureQueue } from "./queue-tuning";
 import { runCustomerCheckJob } from "./customer-check";
 import { sendTestPush } from "./push";
@@ -91,6 +92,8 @@ import { startKeepWarm } from "./keep-warm";
 import { startEgressSampler } from "./egress-sample";
 import { seedRepoPosts } from "./blog-seed";
 import { runBlogAudioSweep } from "./blog-audio";
+
+startErrorAlarm();
 
 const SWEEP_CRON = process.env.SCHEDULER_CRON ?? "*/5 * * * *"; // every 5 minutes
 const RETENTION_CRON = process.env.RETENTION_CRON ?? "0 3 * * *"; // daily 03:00 UTC
@@ -502,6 +505,7 @@ async function main() {
       // gives the container stop_grace_period to match.
       await boss.stop({ graceful: true, timeout: 240_000 });
       await pool.close();
+      await flushErrorAlarm();
     } finally {
       process.exit(0);
     }
@@ -512,5 +516,5 @@ async function main() {
 
 main().catch((err) => {
   logger.error("worker crashed on startup", {}, err);
-  process.exit(1);
+  void flushErrorAlarm().finally(() => process.exit(1));
 });

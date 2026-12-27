@@ -10,6 +10,18 @@ type Level = "debug" | "info" | "warn" | "error";
 
 export type LogContext = Record<string, string | number | boolean | null | undefined>;
 
+/**
+ * Every logged error is also handed to the error alarm, when one is set up
+ * (instrumentation.ts). On globalThis because the bundler may load this file more
+ * than once.
+ */
+type ErrorSink = (message: string, context: LogContext | undefined, error: unknown) => void;
+const sinkHolder = globalThis as typeof globalThis & { __mykavoErrorSink?: ErrorSink };
+
+export function setErrorSink(sink: ErrorSink): void {
+  sinkHolder.__mykavoErrorSink = sink;
+}
+
 const LEVEL_ORDER: Record<Level, number> = { debug: 10, info: 20, warn: 30, error: 40 };
 
 const minLevel: Level = process.env.NODE_ENV === "production" ? "info" : "debug";
@@ -31,7 +43,10 @@ function emit(level: Level, message: string, context?: LogContext, error?: unkno
   }
 
   const line = JSON.stringify(entry);
-  if (level === "error") console.error(line);
+  if (level === "error") {
+    console.error(line);
+    sinkHolder.__mykavoErrorSink?.(message, context, error);
+  }
   else if (level === "warn") console.warn(line);
   else console.log(line);
 }

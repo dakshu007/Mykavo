@@ -6,6 +6,7 @@ import { ASK_ORIGIN, askAddress, guestSignup, isAskHost, isMainHost, SIGNED_IN_P
 import { THEME_SCRIPT } from "@/lib/ask/ui-theme";
 import { withSocial } from "@/lib/social-metadata";
 import { WORKSPACE_COOKIE } from "@/lib/team";
+import { ErrorListener } from "@/components/errors/error-listener";
 import { AskApp } from "@/components/ask/ask-app";
 import { AskAddress, AskHandoff } from "@/components/ask/ask-gate";
 import { fontSans } from "@/components/landing/style";
@@ -48,6 +49,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const app = <AskApp signedIn={Boolean(session)} initialQuestion={q} />;
   return (
     <div className={fontSans}>
+      <ErrorListener />
       <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       {carryOver ? <AskHandoff /> : onAskHost ? <AskAddress signedIn={Boolean(session)}>{app}</AskAddress> : app}
     </div>

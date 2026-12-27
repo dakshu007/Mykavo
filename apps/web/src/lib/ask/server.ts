@@ -1,3 +1,4 @@
+import { logger } from "@/lib/logger";
 import { NextResponse } from "next/server";
 import { prisma } from "@mykavo/database";
 import { appClientFrom } from "@/lib/activity/core";
@@ -95,7 +96,8 @@ export function ndjsonStream(
         const outcome = await work(emit, request.signal);
         if (outcome === "continue") emit({ type: "continue" });
         else if (outcome === "slow") emit({ type: "continue", slow: true });
-      } catch {
+      } catch (err) {
+        if (!request.signal.aborted) logger.error("ask: answer failed", {}, err);
         emit({ type: "error", code: "failed", message: "Something went wrong. Please try again." });
       } finally {
         clearInterval(ping);

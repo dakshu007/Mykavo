@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
       eyebrowText="legal"
       title="Privacy Policy"
       intro="This policy explains, in plain English, what data MyKavo collects, why we collect it, where it lives, and the choices you have. MyKavo is operated by Dakshesh Babu, an independent developer. If anything here is unclear, email support@mykavo.app and you will get a straight answer."
-      updated="December 26, 2026"
+      updated="December 27, 2026"
     >
       <h2>1. What data we collect</h2>
       <h3>Account data</h3>
@@ -273,6 +273,11 @@ export default function PrivacyPolicyPage() {
             <td>Resend</td>
             <td>Transactional email</td>
             <td>Your email address, alert content</td>
+          </tr>
+          <tr>
+            <td>Sentry (US)</td>
+            <td>Error alerts, so we can find and fix faults in MyKavo</td>
+            <td>Technical error details (what failed, where in our code, internal ids and page path). Email addresses, website addresses, messages and page content are removed or never read before anything is sent</td>
           </tr>
           <tr>
             <td>Anthropic (US)</td>

@@ -68,6 +68,7 @@ export async function POST(request: Request) {
     await assertCanAsk(viewer.workspaceId, viewer.planId);
   } catch (err) {
     if (err instanceof AskError) return jsonError(err.message, err.code === "quota" ? 402 : 503, err.code);
+    logger.error("ask: could not check the allowance", { workspaceId: viewer.workspaceId }, err);
     return jsonError("Something went wrong. Please try again.", 500, "failed");
   }
 

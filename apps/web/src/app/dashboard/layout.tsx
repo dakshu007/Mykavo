@@ -1,3 +1,4 @@
+import { ErrorListener } from "@/components/errors/error-listener";
 import { DashboardProOffer } from "@/components/pro-offer/dashboard-offer";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -111,6 +112,7 @@ export default async function DashboardLayout({
       className="group/shell flex min-h-[calc(100vh/var(--dash-zoom,1))] w-full bg-surface"
     >
       <ActivityBeacon />
+      <ErrorListener />
       {keywordAgent ? <AiJobWatcher /> : null}
       {newSignup ? <SignupTracker userId={session.user.id} {...newSignup} /> : null}
       <CommandPalette

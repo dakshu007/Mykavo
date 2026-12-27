@@ -2,6 +2,18 @@
 
 type LogContext = Record<string, string | number | boolean | null | undefined>;
 
+/**
+ * Every logged error is also handed to the error alarm, when one is set up
+ * (error-alarm.ts). On globalThis because the bundler may load this file more
+ * than once.
+ */
+type ErrorSink = (message: string, context: LogContext | undefined, error: unknown) => void;
+const sinkHolder = globalThis as typeof globalThis & { __mykavoErrorSink?: ErrorSink };
+
+export function setErrorSink(sink: ErrorSink): void {
+  sinkHolder.__mykavoErrorSink = sink;
+}
+
 /** Errors from libraries (pg-boss, pg) are not always Error instances; a bare
  *  String() on those prints "[object Object]", which once hid 19 hours of
  *  identical pool failures. Preserve whatever detail the value carries. */
@@ -35,7 +47,10 @@ function emit(level: "info" | "warn" | "error", message: string, context?: LogCo
   };
   if (error !== undefined) entry.error = serializeError(error);
   const line = JSON.stringify(entry);
-  if (level === "error") console.error(line);
+  if (level === "error") {
+    console.error(line);
+    sinkHolder.__mykavoErrorSink?.(message, context, error);
+  }
   else if (level === "warn") console.warn(line);
   else console.log(line);
 }
