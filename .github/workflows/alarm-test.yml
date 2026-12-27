@@ -1,0 +1,15 @@
+name: Error alarm test
+on:
+  push:
+    branches: ["claude/amazing-meitner-8y082t"]
+    paths: [".github/workflows/alarm-test.yml"]
+permissions: {}
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: |
+          curl -sS -o /dev/null -w "%{http_code}\n" -X POST https://mykavo.app/api/client-error \
+            -H 'content-type: application/json' \
+            -d '{"kind":"error","name":"TestError","message":"alarm test for someone@example.com on https://shop.example.com/cart","stack":"TestError: x\n    at alarmTest (https://mykavo.app/test.js:1:2)","path":"/dashboard"}'
