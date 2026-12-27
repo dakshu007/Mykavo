@@ -7,7 +7,7 @@
 
 import { prisma, Prisma } from "@mykavo/database";
 import { runSiteAudit, DEFAULT_LIMITS } from "@mykavo/seo-audit";
-import { assertSafeUrl } from "@mykavo/shared/ssrf";
+import { assertSafeUrl, UnsafeUrlError } from "@mykavo/shared/ssrf";
 import type { SiteAuditJob } from "@mykavo/shared";
 import { logger } from "./logger";
 
@@ -97,6 +97,10 @@ export async function runSiteAuditJob(job: SiteAuditJob): Promise<void> {
         errorMessage: err instanceof Error ? err.message.slice(0, 500) : String(err),
       },
     });
-    logger.error("site audit failed", { siteAuditId: audit.id, websiteId: audit.website.id }, err);
+    logger.error(
+      "site audit failed",
+      { siteAuditId: audit.id, websiteId: audit.website.id, ...(err instanceof UnsafeUrlError ? { code: "UNSAFE_URL" } : {}) },
+      err,
+    );
   }
 }
