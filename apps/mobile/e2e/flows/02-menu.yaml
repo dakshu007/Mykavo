@@ -92,7 +92,9 @@ appId: app.mykavo.mobile
 - tapOn: "Open the menu"
 - waitForAnimationToEnd:
     timeout: 3000
-- tapOn: "Admin.*"
+# The menu's own item, with or without its count: Home behind it also has
+# "Admin needs you" and "Admin, needs attention".
+- tapOn: "Admin(, [0-9]+)?"
 - extendedWaitUntil:
     visible: "Command Center"
     timeout: 20000
