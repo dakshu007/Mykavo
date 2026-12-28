@@ -39,6 +39,8 @@ describe("askQuotaFor", () => {
   it("turns real cost into credits and never goes below zero", () => {
     expect(toCredits(3_891)).toBe(0.39);
     expect(creditsLeft(askQuotaFor("free"), 0)).toBe(20);
+    // A review's reward is a negative amount in the ledger.
+    expect(creditsLeft(askQuotaFor("free"), 200_000 - 250_000)).toBe(25);
     expect(creditsLeft(askQuotaFor("free"), 143_390)).toBe(5.6);
     expect(creditsLeft(askQuotaFor("free"), 900_000)).toBe(0);
   });

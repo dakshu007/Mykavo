@@ -136,6 +136,8 @@ async function deleteLooseUserRows(db: PrismaClient, user: { id: string; email: 
     clear(db.askConversation.deleteMany({ where: { userId } })),
     clear(db.askQuestionLog.deleteMany({ where: { userId } })),
     clear(db.askFeedback.deleteMany({ where: { userId } })),
+    clear(db.productReview.deleteMany({ where: { userId } })),
+    clear(db.reviewAsk.deleteMany({ where: { userId } })),
     clear(db.signupAttribution.deleteMany({ where: { userId } })),
     clear(db.supportQuestion.deleteMany({ where: { userId } })),
     clear(db.extensionInstall.deleteMany({ where: { userId } })),

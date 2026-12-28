@@ -39,6 +39,7 @@ export type AnalyticsEvent =
   // Free Pro offer (floating Kavo). props: page
   | "pilot_offer_opened"
   | "pilot_applied"
+  | "review_sent"
   // Homepage "Email me a free site audit" accepted. props: placement
   | "audit_requested"
   // WordPress plugin page
