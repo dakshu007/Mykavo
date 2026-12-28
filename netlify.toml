@@ -76,3 +76,11 @@
   to = "/not-here.txt"
   status = 404
   force = true
+
+# Bots and old browsers ask for /favicon.ico, which does not exist here. The
+# real icon answers them, without running the app for a 404 page.
+[[redirects]]
+  from = "/favicon.ico"
+  to = "/icon.png"
+  status = 301
+  force = true
