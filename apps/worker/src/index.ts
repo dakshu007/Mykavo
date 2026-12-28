@@ -90,6 +90,7 @@ import { pruneSnapshotText } from "./text-store";
 import { startWatchdog } from "./watchdog";
 import { startKeepWarm } from "./keep-warm";
 import { startEgressSampler } from "./egress-sample";
+import { startServerHealth } from "./server-health";
 import { seedRepoPosts } from "./blog-seed";
 import { runBlogAudioSweep } from "./blog-audio";
 
@@ -494,12 +495,17 @@ async function main() {
   // usage page's egress meter (see egress-sample.ts).
   const stopEgressSampler = startEgressSampler();
 
+  // Hourly disk, memory and processor reading of this server, for the same
+  // page (see server-health.ts).
+  const stopServerHealth = startServerHealth();
+
   async function shutdown(signal: string) {
     logger.info("shutting down", { signal });
     try {
       stopDatabaseWatch();
       stopKeepWarm();
       stopEgressSampler();
+      stopServerHealth();
       // Let jobs in flight finish (an AI report takes about 90 seconds, a
       // scan a few minutes) instead of cutting them off mid-run. compose.yml
       // gives the container stop_grace_period to match.

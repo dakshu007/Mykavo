@@ -27,6 +27,7 @@
     "./customer-check": "./src/customer-check.ts",
     "./money": "./src/money.ts",
     "./robots-txt": "./src/robots-txt.ts",
+    "./server-health": "./src/server-health.ts",
     "./error-report": "./src/error-report.ts",
     "./error-reporter": "./src/error-reporter.ts"
   },
