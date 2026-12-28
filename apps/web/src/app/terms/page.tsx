@@ -122,7 +122,7 @@ export default function TermsPage() {
         </li>
         <li>
           Paid plans are billed monthly and renew automatically each month until you cancel.
-          Current pricing is always shown on the <Link href="/pricing">pricing page</Link>.
+          Current pricing is always shown on the <Link prefetch={false} href="/pricing">pricing page</Link>.
         </li>
         <li>
           Upgrading from Pro to Agency takes effect immediately and is charged pro rata for the
@@ -182,7 +182,7 @@ export default function TermsPage() {
           Scan history is retained per plan (30 days on Free, 1 year on Pro). You can request
           deletion of your account and all associated data at any time via{" "}
           <a href="mailto:support@mykavo.app">support@mykavo.app</a>. How we handle personal data
-          is described in our <Link href="/privacy">Privacy Policy</Link>.
+          is described in our <Link prefetch={false} href="/privacy">Privacy Policy</Link>.
         </li>
       </ul>
 

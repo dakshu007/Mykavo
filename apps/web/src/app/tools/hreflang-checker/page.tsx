@@ -79,8 +79,8 @@ export default function HreflangCheckerPage() {
           </p>
           <p>
             An alternate that redirects, is noindex or names a different canonical breaks the set too. If one shows up
-            here, check it with the <Link href="/tools/canonical-tag-checker" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">Canonical Tag Checker</Link> and the 
-            <Link href="/tools/noindex-checker" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">Noindex Checker</Link>.
+            here, check it with the <Link prefetch={false} href="/tools/canonical-tag-checker" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">Canonical Tag Checker</Link> and the 
+            <Link prefetch={false} href="/tools/noindex-checker" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">Noindex Checker</Link>.
           </p>
         </section>
 

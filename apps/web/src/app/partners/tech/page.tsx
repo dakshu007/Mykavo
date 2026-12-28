@@ -152,7 +152,7 @@ export default function TechPartnerPage() {
 
       <p>
         Managing client websites rather than building an integration?{" "}
-        <Link href="/partners/agency">See the Agency Partner track</Link>.
+        <Link prefetch={false} href="/partners/agency">See the Agency Partner track</Link>.
       </p>
     </MarketingPageShell>
   );

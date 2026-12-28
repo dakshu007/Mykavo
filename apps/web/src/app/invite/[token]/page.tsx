@@ -141,7 +141,7 @@ export default async function InvitePage({
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-5 py-12">
-      <Link href="/" aria-label="MyKavo home" className="mb-8 inline-flex">
+      <Link prefetch={false} href="/" aria-label="MyKavo home" className="mb-8 inline-flex">
         <Logo markSize={30} className="gap-2.5" wordmarkClassName="text-xl" />
       </Link>
       <div className="w-full max-w-100 rounded-card bg-card p-8 shadow-card">{body}</div>

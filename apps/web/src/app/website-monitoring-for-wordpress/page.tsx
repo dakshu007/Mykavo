@@ -129,7 +129,7 @@ export default function WordPressMonitoringPage() {
         <h2>The free WordPress plugin: Safe Updates</h2>
         <p>
           MyKavo works without touching the site. If you can install plugins,{" "}
-          <Link href="/wordpress-plugin">the MyKavo plugin</Link> goes further:
+          <Link prefetch={false} href="/wordpress-plugin">the MyKavo plugin</Link> goes further:
         </p>
         <ul>
           <li>
@@ -173,7 +173,7 @@ export default function WordPressMonitoringPage() {
         </ol>
         <p>
           One dashboard covers every client install - see{" "}
-          <Link href="/pricing">pricing for agencies and freelancers</Link>.
+          <Link prefetch={false} href="/pricing">pricing for agencies and freelancers</Link>.
         </p>
 
         <FaqSection faqs={faqs} />

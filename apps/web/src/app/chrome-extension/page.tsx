@@ -256,7 +256,7 @@ export default function ChromeExtensionPage() {
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <ChromeStoreButton placement="hero" />
-              <Link
+              <Link prefetch={false}
                 href="/signup"
                 className="inline-flex items-center gap-2 rounded-full border border-[#151515] bg-white px-6 py-3.5 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#F3F1E6]"
               >
@@ -469,7 +469,7 @@ export default function ChromeExtensionPage() {
               <p className="mt-5 max-w-md text-[15px] leading-7 text-[#A3A397]">
                 No access to every site you visit, no browsing history, no page content sent anywhere.
                 Read exactly what it handles in the{" "}
-                <Link href="/privacy#chrome-extension" className="font-semibold text-[#E9EBDF] underline decoration-[#FFD400] decoration-2 underline-offset-4">
+                <Link prefetch={false} href="/privacy#chrome-extension" className="font-semibold text-[#E9EBDF] underline decoration-[#FFD400] decoration-2 underline-offset-4">
                   privacy policy
                 </Link>
                 .
@@ -528,7 +528,7 @@ export default function ChromeExtensionPage() {
                 . Free, and made by the same team.
               </p>
             </div>
-            <Link
+            <Link prefetch={false}
               href={OUR_PRODUCTS_PAGE_PATH}
               className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#151515] bg-white px-5 py-2.5 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#FFD400] sm:self-auto"
             >
@@ -574,7 +574,7 @@ export default function ChromeExtensionPage() {
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <ChromeStoreButton placement="footer" variant="ink" />
-              <Link
+              <Link prefetch={false}
                 href="/signup"
                 className="inline-flex items-center gap-2 rounded-full border border-[#151515] bg-[#151515] px-6 py-3.5 text-sm font-semibold text-[#F5F5F0] transition-colors hover:bg-[#2a2a2a]"
               >

@@ -130,7 +130,7 @@ export function AnalyticsChecker() {
               <p className="text-[13px] leading-6 text-[#3d3d38]">
                 This reads the HTML the server delivers. Tags added at runtime, by GTM or a consent banner, won&apos;t
                 show here. Data still not arriving in GA4? See{" "}
-                <Link href="/blog/google-analytics-not-tracking" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">
+                <Link prefetch={false} href="/blog/google-analytics-not-tracking" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">
                   why Google Analytics stops tracking
                 </Link>
                 .

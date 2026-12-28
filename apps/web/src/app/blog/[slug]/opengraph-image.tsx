@@ -16,9 +16,16 @@ import { BRAND_GOLD, MARK_IN_TILE_PATH, TILE_PATH, TILE_VIEWBOX } from "@/compon
 export const alt = "MyKavo blog post";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
-/** Cached for a day: the card changes only when the title does, and every
- *  regeneration is a function run (Netlify Functions are metered). */
-export const revalidate = 86400;
+/**
+ * The card changes only when the title does, so Netlify's shared (durable)
+ * cache keeps it for a week. A `revalidate` export did nothing here: this
+ * route takes its slug at request time, so every bot that read a post drew
+ * the picture again, a metered function run each time.
+ */
+const CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=604800",
+  "Netlify-CDN-Cache-Control": "public, durable, s-maxage=604800, stale-while-revalidate=604800",
+};
 
 const PAPER = "#FBFAF3";
 const INK = "#151515";
@@ -133,6 +140,7 @@ export default async function Image({ params }: Params) {
         </div>
       </div>
     ),
-    { ...size, fonts },
+    // A database hiccup draws the general card; that one must not stick.
+    { ...size, fonts, headers: post ? CACHE_HEADERS : { "Cache-Control": "public, max-age=60" } },
   );
 }

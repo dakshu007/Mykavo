@@ -77,7 +77,7 @@ export default function PartnersPage() {
 
       <div className="not-prose my-8 grid gap-4">
         {tracks.map((track) => (
-          <Link
+          <Link prefetch={false}
             key={track.href}
             href={track.href}
             className="group rounded-2xl border border-black/15 bg-white px-6 py-6 no-underline transition-shadow hover:shadow-[4px_4px_0_#151515]"

@@ -79,7 +79,7 @@ function Problem({ message }: { message: string }) {
       <Eyebrow />
       <h1 className="mb-1 text-xl font-semibold tracking-tight text-ink">Can&apos;t connect this page</h1>
       <p className="text-sm text-ink-secondary">{message}</p>
-      <Link
+      <Link prefetch={false}
         href="/dashboard"
         className="mt-6 inline-flex h-10 items-center rounded-full border border-line px-5 text-[13px] font-medium text-ink-secondary hover:text-ink"
       >
@@ -172,18 +172,18 @@ export default async function ConnectChromePage({ searchParams }: { searchParams
         <SiteChip req={req} />
         <div className="mt-6 space-y-2.5">
           {googleEnabled && (
-            <Link href={`/signup?provider=google&next=${signupNext}`} className={secondaryButton}>
+            <Link prefetch={false} href={`/signup?provider=google&next=${signupNext}`} className={secondaryButton}>
               <GoogleIcon className="size-4" /> Continue with Google
             </Link>
           )}
-          <Link href={`/signup?next=${signupNext}`} className={primaryButton}>
+          <Link prefetch={false} href={`/signup?next=${signupNext}`} className={primaryButton}>
             Sign up with email <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
         <p className="mt-3 text-center text-[12px] text-ink-faint">Free plan · no credit card</p>
         <p className="mt-5 border-t border-line pt-4 text-center text-[13px] text-ink-secondary">
           Already have an account?{" "}
-          <Link href={`/login?next=${loginNext}`} className="font-semibold text-ink underline-offset-2 hover:underline">
+          <Link prefetch={false} href={`/login?next=${loginNext}`} className="font-semibold text-ink underline-offset-2 hover:underline">
             Sign in
           </Link>
         </p>
@@ -298,7 +298,7 @@ export default async function ConnectChromePage({ searchParams }: { searchParams
                 : ""}
               Upgrade to add {req.siteHost}, or connect the extension to one of your existing websites.
             </p>
-            <Link href="/dashboard/billing" className={`${primaryButton} mt-3`}>
+            <Link prefetch={false} href="/dashboard/billing" className={`${primaryButton} mt-3`}>
               See plans
             </Link>
           </div>
@@ -348,7 +348,7 @@ export default async function ConnectChromePage({ searchParams }: { searchParams
 
       <p className="mt-4 text-center text-[13px] text-ink-faint">
         Signed in to <span className="font-medium text-ink-secondary">{workspace.name}</span> ·{" "}
-        <Link href="/dashboard" className="font-medium text-ink-secondary hover:text-ink">
+        <Link prefetch={false} href="/dashboard" className="font-medium text-ink-secondary hover:text-ink">
           Cancel
         </Link>
       </p>

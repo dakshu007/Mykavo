@@ -262,7 +262,7 @@ export default function PricingPage() {
                     </div>
                   ))}
                 </dl>
-                <Link href={e.href} className="mt-auto pt-6 text-[14px] font-semibold underline decoration-[#FFD400] decoration-[3px] underline-offset-4 hover:decoration-[#151515]">
+                <Link prefetch={false} href={e.href} className="mt-auto pt-6 text-[14px] font-semibold underline decoration-[#FFD400] decoration-[3px] underline-offset-4 hover:decoration-[#151515]">
                   {e.link}
                 </Link>
               </div>
@@ -377,7 +377,7 @@ export default function PricingPage() {
             <p className="mx-auto mb-8 mt-3 max-w-md text-[15px] leading-7 text-[#9C9E93]">
               Start on the Free plan, no card needed. Upgrade whenever your websites need more.
             </p>
-            <Link
+            <Link prefetch={false}
               href="/signup"
               className="inline-flex rounded-full bg-[#FFD400] px-7 py-3.5 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#ffe14d]"
             >

@@ -121,8 +121,8 @@ export default function ContentMonitoringPage() {
         <h2>Content, in context</h2>
         <p>
           A text change rarely travels alone. Because MyKavo checks{" "}
-          <Link href="/visual-regression-testing">visual state</Link>,{" "}
-          <Link href="/seo-monitoring">SEO tags</Link>, links, and scripts in the same scan, a
+          <Link prefetch={false} href="/visual-regression-testing">visual state</Link>,{" "}
+          <Link prefetch={false} href="/seo-monitoring">SEO tags</Link>, links, and scripts in the same scan, a
           single alert tells you the CMS migration that rewrote your copy also dropped two
           canonicals and broke nine internal links - one incident, one report, instead of four
           mysteries.

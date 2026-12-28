@@ -263,7 +263,7 @@ export default function AiWebsiteInsightsPage() {
               </p>
               <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
                 <GoogleButton />
-                <Link href="/signup" className="text-[13px] text-[#6B6B60] underline underline-offset-4 hover:text-[#151515]">
+                <Link prefetch={false} href="/signup" className="text-[13px] text-[#6B6B60] underline underline-offset-4 hover:text-[#151515]">
                   or sign up with email
                 </Link>
               </div>
@@ -453,7 +453,7 @@ export default function AiWebsiteInsightsPage() {
             <p className="mt-5 text-center text-[14px] text-[#6B6B60]">
               Every plan also includes website change monitoring, Site Audit and the AI Keywords &amp; Blog
               Writer.{" "}
-              <Link href="/pricing" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">
+              <Link prefetch={false} href="/pricing" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">
                 Compare plans
               </Link>
             </p>
@@ -482,7 +482,7 @@ export default function AiWebsiteInsightsPage() {
             ].map((l) => (
               <li key={l.href} className="flex items-center gap-2">
                 <CheckCircle2 className="size-4 text-[#151515]" aria-hidden />
-                <Link href={l.href} className="font-medium underline decoration-[#FFD400] decoration-2 underline-offset-4">
+                <Link prefetch={false} href={l.href} className="font-medium underline decoration-[#FFD400] decoration-2 underline-offset-4">
                   {l.label}
                 </Link>
               </li>
@@ -501,13 +501,13 @@ export default function AiWebsiteInsightsPage() {
             </h2>
             <div className="mt-9 flex flex-col items-center gap-3">
               <GoogleButton onDark />
-              <Link href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
+              <Link prefetch={false} href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
                 or sign up with email
               </Link>
             </div>
             <p className="mt-6 text-sm text-[#E9EBDF]/70">
               {FREE_EXPLANATIONS} AI explanations a month on the free plan.{" "}
-              <Link href="/pricing" className="inline-flex items-center gap-1 underline decoration-[#FFD400] underline-offset-4">
+              <Link prefetch={false} href="/pricing" className="inline-flex items-center gap-1 underline decoration-[#FFD400] underline-offset-4">
                 See plans <ArrowRight className="size-3.5" aria-hidden />
               </Link>
             </p>

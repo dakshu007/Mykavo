@@ -51,7 +51,7 @@ export default async function Page({ params }: Params) {
 
       <div className="not-prose my-8 grid gap-4">
         {found.articles.map((article) => (
-          <Link
+          <Link prefetch={false}
             key={article.slug}
             href={`/docs/${found.slug}/${article.slug}`}
             className="group rounded-2xl border border-black/15 bg-white px-6 py-5 no-underline transition-shadow hover:shadow-[4px_4px_0_#151515]"
@@ -72,7 +72,7 @@ export default async function Page({ params }: Params) {
       </div>
 
       <p>
-        <Link href="/docs">Back to all documentation</Link>
+        <Link prefetch={false} href="/docs">Back to all documentation</Link>
       </p>
 
       <SeoPageCta heading="Know what changed. Fix what matters." />

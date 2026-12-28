@@ -92,7 +92,7 @@ export default function ToolsHubPage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {toolsByCategory(cat).map((t) => (
-                <Link
+                <Link prefetch={false}
                   key={t.slug}
                   href={toolHref(t.slug)}
                   className="group flex gap-4 rounded-2xl border border-black/10 bg-white p-5 transition-all hover:-translate-y-0.5 hover:border-[#151515] hover:shadow-[4px_4px_0_#151515]"
@@ -119,7 +119,7 @@ export default function ToolsHubPage() {
             </h2>
             <p className="text-[14px] text-[#6B6B60]">
               Free extensions we build alongside MyKavo.{" "}
-              <Link
+              <Link prefetch={false}
                 href={OUR_PRODUCTS_PAGE_PATH}
                 className="font-medium text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4"
               >

@@ -137,7 +137,7 @@ export default function WebflowMonitoringPage() {
         </ol>
         <p>
           Agencies run this across every client project from one dashboard - see{" "}
-          <Link href="/pricing">pricing</Link>.
+          <Link prefetch={false} href="/pricing">pricing</Link>.
         </p>
 
         <FaqSection faqs={faqs} />

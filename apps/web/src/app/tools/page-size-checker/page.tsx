@@ -75,7 +75,7 @@ export default function PageSizeCheckerPage() {
             iframes. It then downloads up to 40 of them to measure their size and splits them into first-party and
             third-party by domain. It is not a browser, so files loaded from CSS or by JavaScript are not counted. If a
             script you didn&apos;t expect shows up in the list, the{" "}
-            <Link href="/tools/script-detector" className={inlineLink}>
+            <Link prefetch={false} href="/tools/script-detector" className={inlineLink}>
               Script Detector
             </Link>{" "}
             tells you which service it belongs to.

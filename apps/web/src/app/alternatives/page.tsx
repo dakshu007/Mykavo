@@ -50,7 +50,7 @@ export default function AlternativesPage() {
 
       <div className="not-prose my-8 grid gap-4">
         {ALTERNATIVES.map((a) => (
-          <Link
+          <Link prefetch={false}
             key={a.slug}
             href={`/alternatives/${a.slug}`}
             className="group rounded-2xl border border-black/15 bg-white px-6 py-5 no-underline transition-shadow hover:shadow-[4px_4px_0_#151515]"
@@ -82,7 +82,7 @@ export default function AlternativesPage() {
           { href: "/alternatives/jasper-alternative", name: "Jasper", title: "A Jasper alternative for SEO blog posts" },
           { href: "/alternatives/surfer-seo-alternative", name: "Surfer", title: "A Surfer SEO alternative that writes the post" },
         ].map((a) => (
-          <Link
+          <Link prefetch={false}
             key={a.href}
             href={a.href}
             className="group rounded-2xl border border-black/15 bg-white px-6 py-5 no-underline transition-shadow hover:shadow-[4px_4px_0_#151515]"
@@ -107,12 +107,12 @@ export default function AlternativesPage() {
       </p>
       <p>
         Software changes faster than comparison pages do. If something here has gone stale,{" "}
-        <Link href="/support">tell us</Link> and we will correct it.
+        <Link prefetch={false} href="/support">tell us</Link> and we will correct it.
       </p>
       <p>
         For comparisons against whole categories of tool rather than named products - uptime
         monitors, simple change detectors, technical SEO crawlers - see{" "}
-        <Link href="/compare">how MyKavo compares</Link>.
+        <Link prefetch={false} href="/compare">how MyKavo compares</Link>.
       </p>
 
       <SeoPageCta heading="Know what changed. Fix what matters." />

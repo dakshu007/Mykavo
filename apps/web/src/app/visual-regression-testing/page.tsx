@@ -165,8 +165,8 @@ export default function VisualRegressionTestingPage() {
         <h2>What visual monitoring pairs with</h2>
         <p>
           A layout can survive while the page still breaks. That is why MyKavo checks visual state
-          alongside <Link href="/seo-monitoring">SEO tags</Link>,{" "}
-          <Link href="/website-content-monitoring">content</Link>, links, scripts, performance,
+          alongside <Link prefetch={false} href="/seo-monitoring">SEO tags</Link>,{" "}
+          <Link prefetch={false} href="/website-content-monitoring">content</Link>, links, scripts, performance,
           and uptime in the same scan - one alert tells the whole story of what changed.
         </p>
 

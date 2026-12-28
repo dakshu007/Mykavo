@@ -76,7 +76,7 @@ export default function AnalyticsTagCheckerPage() {
             alongside a GTM container that may fire it again, leftover Universal Analytics code, and whether a Google
             consent mode default is set. What it can&apos;t see is anything added after the page loads, such as a GA4 tag
             that lives only inside GTM. If your reports have gone quiet, our guide on{" "}
-            <Link href="/blog/google-analytics-not-tracking" className={inlineLink}>
+            <Link prefetch={false} href="/blog/google-analytics-not-tracking" className={inlineLink}>
               why Google Analytics stops tracking
             </Link>{" "}
             walks through the usual causes.

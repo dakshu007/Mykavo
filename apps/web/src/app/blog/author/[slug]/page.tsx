@@ -100,7 +100,7 @@ export default async function BlogAuthorPage({ params }: Params) {
       />
       <LandingNav />
       <main className="mx-auto w-full max-w-4xl px-5 pb-24 pt-28 sm:pt-32 lg:px-8">
-        <Link href="/blog" className="text-sm font-semibold text-[#6B6B60] hover:text-[#151515]">
+        <Link prefetch={false} href="/blog" className="text-sm font-semibold text-[#6B6B60] hover:text-[#151515]">
           ← All posts
         </Link>
         <section className="blog-reader mt-6 rounded-[28px] bg-card p-7 shadow-[0_20px_50px_rgba(38,54,115,0.12)] sm:p-9">
@@ -113,7 +113,7 @@ export default async function BlogAuthorPage({ params }: Params) {
         <ul className="mt-6 grid gap-4">
           {posts.map((p) => (
             <li key={p.slug}>
-              <Link
+              <Link prefetch={false}
                 href={`/blog/${p.slug}`}
                 className="group block rounded-2xl border border-[#151515]/15 bg-white p-6 transition-all hover:-translate-y-0.5 hover:border-[#151515] hover:shadow-[5px_5px_0_#151515] motion-reduce:hover:translate-y-0"
               >

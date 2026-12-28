@@ -204,7 +204,7 @@ export default function ServicesPage() {
                     ))}
                   </ul>
                   <p className="mt-6 text-[13px] font-semibold text-[#151515]">Fixed quote</p>
-                  <Link
+                  <Link prefetch={false}
                     href={`/services?kind=${option.kind}#request`}
                     className="mt-3 rounded-full border border-[#151515] bg-[#151515] px-6 py-3.5 text-center text-sm font-semibold text-[#F5F5F0] transition-colors hover:bg-[#2a2a2a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#151515] focus-visible:ring-offset-2"
                   >

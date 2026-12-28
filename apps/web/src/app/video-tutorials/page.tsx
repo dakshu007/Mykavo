@@ -161,7 +161,7 @@ export default async function VideoTutorialsPage() {
                   <p className="mt-3 whitespace-pre-line text-[15px] leading-7 text-[#6B6B60]">{excerpt(latest.description)}</p>
                 )}
                 <div className="mt-5 flex flex-wrap items-center gap-5">
-                  <Link
+                  <Link prefetch={false}
                     href={watchPath(latest.slug)}
                     className="inline-flex items-center gap-1 text-[14px] font-semibold underline decoration-[#FFD400] decoration-2 underline-offset-4"
                   >
@@ -197,7 +197,7 @@ export default async function VideoTutorialsPage() {
                         {v.isShort && <ShortChip />}
                       </p>
                       <h3 className="mt-1.5 text-[16.5px] font-semibold leading-snug">
-                        <Link href={watchPath(v.slug)} className="hover:underline hover:decoration-[#FFD400] hover:decoration-2 hover:underline-offset-4">
+                        <Link prefetch={false} href={watchPath(v.slug)} className="hover:underline hover:decoration-[#FFD400] hover:decoration-2 hover:underline-offset-4">
                           {v.title}
                         </Link>
                       </h3>
@@ -229,7 +229,7 @@ export default async function VideoTutorialsPage() {
           <p className={`${fontDisplay} text-2xl text-[#E9EBDF] sm:text-3xl`}>Know what changed. Fix what matters.</p>
           <div className="mt-7 flex flex-col items-center gap-3">
             <GoogleButton onDark />
-            <Link href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
+            <Link prefetch={false} href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
               or sign up with email
             </Link>
           </div>

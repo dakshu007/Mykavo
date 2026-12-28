@@ -45,7 +45,7 @@ export default function PreviewPage() {
           <p className="mb-7 mt-2 text-[15px] text-[#6B6B60]">
             Create a free account - no credit card required.
           </p>
-          <Link
+          <Link prefetch={false}
             href="/signup"
             className="inline-flex rounded-full border border-[#151515] bg-[#FFD400] px-7 py-3.5 text-sm font-semibold text-[#151515] shadow-[3px_3px_0_#151515] transition-colors hover:bg-[#ffe14d]"
           >

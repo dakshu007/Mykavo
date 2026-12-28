@@ -30,7 +30,7 @@ export default async function UnsubscribePage({
       <p>
         You will not get MyKavo&apos;s onboarding and offer emails again. Alerts about your websites are separate and
         keep working - you can change them any time in{" "}
-        <Link href="/dashboard/notifications" className="font-medium underline decoration-[#FFD400] decoration-2 underline-offset-4">
+        <Link prefetch={false} href="/dashboard/notifications" className="font-medium underline decoration-[#FFD400] decoration-2 underline-offset-4">
           Notifications
         </Link>
         .
@@ -65,7 +65,7 @@ export default async function UnsubscribePage({
   return (
     <main className={`${fontSans} flex min-h-svh items-center justify-center bg-[#FBFAF3] px-5 text-[#151515] antialiased`}>
       <div className="w-full max-w-md rounded-2xl border border-black/10 bg-white p-8 text-center">
-        <Link href="/" className={`${fontDisplay} text-[18px]`}>
+        <Link prefetch={false} href="/" className={`${fontDisplay} text-[18px]`}>
           MyKavo
         </Link>
         <h1 className="mt-6 text-[24px] font-semibold tracking-tight">{title}</h1>

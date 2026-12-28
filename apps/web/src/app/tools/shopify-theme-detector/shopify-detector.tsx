@@ -168,7 +168,7 @@ export function ShopifyDetector() {
           />
           <p className="text-center text-[13px] text-[#6B6B60]">
             Run a Shopify store?{" "}
-            <Link href="/website-monitoring-for-shopify" className={inlineLink}>
+            <Link prefetch={false} href="/website-monitoring-for-shopify" className={inlineLink}>
               See how MyKavo monitors Shopify
             </Link>
             .

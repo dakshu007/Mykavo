@@ -38,10 +38,10 @@ export default function DocsIndexPage() {
       <h2>Start here</h2>
       <p>
         If you have never used MyKavo,{" "}
-        <Link href="/docs/getting-started/quick-start">the quick start</Link> takes you from a new
+        <Link prefetch={false} href="/docs/getting-started/quick-start">the quick start</Link> takes you from a new
         account to a monitored website with an approved baseline in seven steps. If you are
         evaluating it,{" "}
-        <Link href="/docs/monitoring/what-mykavo-checks">every check MyKavo runs</Link> lists
+        <Link prefetch={false} href="/docs/monitoring/what-mykavo-checks">every check MyKavo runs</Link> lists
         exactly what is captured and compared - including the things it deliberately does not do.
       </p>
 
@@ -51,7 +51,7 @@ export default function DocsIndexPage() {
           <p>{section.description}</p>
           <div className="not-prose my-6 grid gap-3">
             {section.articles.map((article) => (
-              <Link
+              <Link prefetch={false}
                 key={article.slug}
                 href={`/docs/${section.slug}/${article.slug}`}
                 className="group rounded-2xl border border-black/15 bg-white px-6 py-5 no-underline transition-shadow hover:shadow-[4px_4px_0_#151515]"
@@ -85,7 +85,7 @@ export default function DocsIndexPage() {
       </p>
       <p>
         So these pages state limits as limits and name the things MyKavo does not do. If something
-        here is unclear, wrong, or missing, <Link href="/support">tell us</Link> - a documentation
+        here is unclear, wrong, or missing, <Link prefetch={false} href="/support">tell us</Link> - a documentation
         set nobody corrects is just a slower kind of marketing.
       </p>
 

@@ -349,7 +349,7 @@ export default function WordPressPluginPage() {
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <WpPluginInstall placement="hero" />
-              <Link
+              <Link prefetch={false}
                 href="/signup"
                 className="inline-flex items-center gap-2 rounded-full border border-[#151515] bg-white px-6 py-3.5 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#F3F1E6]"
               >
@@ -727,7 +727,7 @@ export default function WordPressPluginPage() {
                         </div>
                       ))}
                     </dl>
-                    <Link
+                    <Link prefetch={false}
                       href={plan.priceMonthlyUsd > 0 ? "/signup?next=/dashboard/billing" : "/signup"}
                       className="mt-7 rounded-full border border-[#151515] bg-[#151515] px-6 py-3 text-center text-sm font-semibold text-[#F5F5F0] transition-colors hover:bg-[#2a2a2a]"
                     >
@@ -744,7 +744,7 @@ export default function WordPressPluginPage() {
             </div>
             <p className="mt-8 text-center text-sm text-[#6B6B60]">
               Every plan, side by side, on the{" "}
-              <Link
+              <Link prefetch={false}
                 href="/pricing"
                 className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4"
               >
@@ -791,7 +791,7 @@ export default function WordPressPluginPage() {
             </p>
             <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
               <WpPluginInstall placement="footer_cta" />
-              <Link
+              <Link prefetch={false}
                 href="/website-monitoring-for-wordpress"
                 className="inline-flex items-center gap-2 rounded-full border border-white/25 px-6 py-3.5 text-sm font-semibold text-[#E9EBDF] transition-colors hover:border-[#FFD400]"
               >

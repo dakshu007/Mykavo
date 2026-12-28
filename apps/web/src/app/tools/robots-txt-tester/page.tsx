@@ -71,7 +71,7 @@ export default function RobotsTxtTesterPage() {
             This tester applies exactly those rules to the URL you enter, for Googlebot, Bingbot and the AI crawlers GPTBot, ClaudeBot, PerplexityBot and CCBot. It shows the deciding line, highlights it in the file, lists the sitemaps the file declares, and warns about the mistakes that hurt most: blocking the whole site, blocking CSS and JavaScript Google needs to render pages, or a robots.txt that returns a server error - which Google treats as &ldquo;block everything&rdquo;.
           </p>
           <p>
-            Remember that robots.txt controls crawling, not indexing. To keep a page out of search results, let it be crawled and add a noindex - you can confirm that with our <Link href="/tools/noindex-checker" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">Noindex Checker</Link>.
+            Remember that robots.txt controls crawling, not indexing. To keep a page out of search results, let it be crawled and add a noindex - you can confirm that with our <Link prefetch={false} href="/tools/noindex-checker" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">Noindex Checker</Link>.
           </p>
         </section>
 

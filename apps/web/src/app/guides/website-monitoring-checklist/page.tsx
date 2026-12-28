@@ -151,7 +151,7 @@ export default function MonitoringChecklistPage() {
         <p>
           MyKavo automates every item in the daily and continuous sections - and most of the
           weekly ones - from a single scan per page. See{" "}
-          <Link href="/guides/how-to-monitor-website-changes">
+          <Link prefetch={false} href="/guides/how-to-monitor-website-changes">
             how to set up change monitoring
           </Link>{" "}
           in about ten minutes.

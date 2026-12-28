@@ -139,7 +139,7 @@ export function WriterLanding({ page }: { page: WriterPage }) {
                 <nav aria-label="Breadcrumb" className="mb-4 text-[13px] text-[#6B6B60]">
                   {page.breadcrumb.map((c) => (
                     <span key={c.path}>
-                      <Link href={c.path} className="hover:text-[#151515] hover:underline">
+                      <Link prefetch={false} href={c.path} className="hover:text-[#151515] hover:underline">
                         {c.name}
                       </Link>
                       <span className="mx-2">/</span>
@@ -151,7 +151,7 @@ export function WriterLanding({ page }: { page: WriterPage }) {
               <Eyebrow>In one paragraph</Eyebrow>
               <p className="mt-3 text-[14.5px] text-[#4a4a42]">
                 The AI Blog Writer is part of{" "}
-                <Link href="/ask-kavo" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">
+                <Link prefetch={false} href="/ask-kavo" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">
                   MyKavo Site Engineer
                 </Link>
                 .
@@ -241,7 +241,7 @@ export function WriterLanding({ page }: { page: WriterPage }) {
                 {s.links ? (
                   <div className="mt-6 flex flex-wrap gap-2">
                     {s.links.map((l) => (
-                      <Link
+                      <Link prefetch={false}
                         key={l.href}
                         href={l.href}
                         className="inline-flex items-center gap-1.5 rounded-full border border-[#151515] px-4 py-2 text-[14px] font-medium transition-colors hover:bg-[#FFD400]"
@@ -332,7 +332,7 @@ export function WriterLanding({ page }: { page: WriterPage }) {
                 Every plan includes the AI Keywords &amp; Blog Writer and MyKavo&apos;s website monitoring. Monthly billing, cancel anytime.
               </p>
             </div>
-            <Link href="/pricing" className="inline-flex items-center gap-1.5 text-[15px] font-medium underline-offset-4 hover:underline">
+            <Link prefetch={false} href="/pricing" className="inline-flex items-center gap-1.5 text-[15px] font-medium underline-offset-4 hover:underline">
               Compare every plan <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
@@ -390,7 +390,7 @@ export function WriterLanding({ page }: { page: WriterPage }) {
               <h2 className="mt-4 text-[clamp(28px,3.2vw,40px)] font-semibold leading-[1.1] tracking-[-0.02em]">More from the MyKavo AI Writer</h2>
               <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {related.map((r) => (
-                  <Link
+                  <Link prefetch={false}
                     key={r.path}
                     href={r.path}
                     className="group flex flex-col justify-between rounded-[22px] border border-[#151515] bg-white p-6 transition-all hover:-translate-y-0.5 hover:shadow-[5px_5px_0_#151515]"

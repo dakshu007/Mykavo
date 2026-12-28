@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BadgeCheck } from "lucide-react";
-import type { AuthorView } from "@/lib/blog-authors";
+import { avatarSrc, type AuthorView } from "@/lib/blog-authors";
 
 /**
  * "Written by" - the author's photo, role, bio, highlights and profile
@@ -27,7 +27,7 @@ export function AuthorBox({
       {author.image ? (
         // eslint-disable-next-line @next/next/no-img-element -- small fixed-size avatar from the blog image store
         <img
-          src={author.image}
+          src={avatarSrc(author.image)}
           alt={author.name}
           width={64}
           height={64}

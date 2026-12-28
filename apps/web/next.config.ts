@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
       // 404s in Search Console. Each goes to the page a visitor would want.
       { source: "/mo", destination: "/pricing", permanent: true },
       { source: "/month", destination: "/pricing", permanent: true },
+      // X now gets the same share card as everyone else.
+      { source: "/blog/:slug/twitter-image", destination: "/blog/:slug/opengraph-image", permanent: true },
       { source: "/homepage", destination: "/", permanent: true },
       { source: "/page", destination: "/", permanent: true },
       { source: "/products/coffee", destination: "/products", permanent: true },

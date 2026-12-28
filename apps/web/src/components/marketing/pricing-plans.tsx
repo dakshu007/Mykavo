@@ -164,7 +164,7 @@ export function PricingPlans({
                 ))}
               </dl>
 
-              <Link
+              <Link prefetch={false}
                 href={href}
                 className={`group mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition-colors ${
                   pro

@@ -275,7 +275,7 @@ export default function ShopifyAppPage() {
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <PrimaryCta />
-              <Link
+              <Link prefetch={false}
                 href="/website-monitoring-for-shopify"
                 className="inline-flex items-center gap-2 rounded-full border border-[#151515] bg-white px-6 py-3.5 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#F3F1E6]"
               >
@@ -459,7 +459,7 @@ export default function ShopifyAppPage() {
               <PrimaryCta onDark />
             </div>
             <p className="mt-6 text-sm text-[#E9EBDF]/70">
-              On WordPress? See the <Link href="/wordpress-plugin" className="underline decoration-[#FFD400] underline-offset-4">MyKavo WordPress plugin</Link>.
+              On WordPress? See the <Link prefetch={false} href="/wordpress-plugin" className="underline decoration-[#FFD400] underline-offset-4">MyKavo WordPress plugin</Link>.
             </p>
           </div>
         </section>

@@ -87,13 +87,13 @@ export default async function AiKeywordAgentPage() {
               site is closest to winning and turns any of them into a ready-to-edit post in one click.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link
+              <Link prefetch={false}
                 href="/signup"
                 className="inline-flex h-12 items-center gap-2 rounded-full border border-[#151515] bg-[#FFD400] px-6 text-[15px] font-semibold shadow-[3px_3px_0_#151515] hover:translate-y-px"
               >
                 Start free <ArrowRight className="size-4" aria-hidden />
               </Link>
-              <Link href="/pricing" className="inline-flex h-12 items-center rounded-full border border-[#151515] bg-white px-6 text-[15px] font-semibold">
+              <Link prefetch={false} href="/pricing" className="inline-flex h-12 items-center rounded-full border border-[#151515] bg-white px-6 text-[15px] font-semibold">
                 See plans
               </Link>
             </div>

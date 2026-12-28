@@ -168,7 +168,7 @@ export default function SeoMonitoringPage() {
         <p>
           You do not need to monitor every URL. Baseline the pages that earn: the homepage, top
           landing pages, category pages, and your best-ranking content. Try the free{" "}
-          <Link href="/tools/meta-tag-checker">Meta Tag Checker</Link> on any URL to see the
+          <Link prefetch={false} href="/tools/meta-tag-checker">Meta Tag Checker</Link> on any URL to see the
           signals MyKavo tracks, then put those pages under continuous watch.
         </p>
 

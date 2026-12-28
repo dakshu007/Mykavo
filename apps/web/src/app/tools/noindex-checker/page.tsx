@@ -71,7 +71,7 @@ export default function NoindexCheckerPage() {
             This checker reads the page the way Googlebot does. It looks at every <span className="font-mono text-[13px] text-[#151515]">robots</span> and <span className="font-mono text-[13px] text-[#151515]">googlebot</span> meta tag, the X-Robots-Tag header (including bot-specific values like <span className="font-mono text-[13px] text-[#151515]">googlebot: noindex</span>), the final status code after redirects, and whether robots.txt lets Googlebot crawl the URL at all. It also flags a canonical pointing at a different page, which usually means Google indexes that URL instead.
           </p>
           <p>
-            A one-off check tells you about today. MyKavo checks the robots meta on every page you monitor during each scan and treats a change from index to noindex as a critical alert, so you hear about it the day it happens. If you&apos;re chasing a page that isn&apos;t in Google, our guide to <Link href="/blog/page-not-indexed-by-google" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">why a page isn&apos;t indexed</Link> walks through every Search Console status.
+            A one-off check tells you about today. MyKavo checks the robots meta on every page you monitor during each scan and treats a change from index to noindex as a critical alert, so you hear about it the day it happens. If you&apos;re chasing a page that isn&apos;t in Google, our guide to <Link prefetch={false} href="/blog/page-not-indexed-by-google" className="font-semibold text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4">why a page isn&apos;t indexed</Link> walks through every Search Console status.
           </p>
         </section>
 

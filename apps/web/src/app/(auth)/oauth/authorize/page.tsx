@@ -38,7 +38,7 @@ function Fatal({ message }: { message: string }) {
         <AlertCircle className="mt-0.5 size-4 shrink-0 text-ink-secondary" aria-hidden />
         <p className="text-[13px] text-ink-secondary">{message}</p>
       </div>
-      <Link href="/dashboard/ai-assistants" className={`${secondaryButton} mt-5`}>
+      <Link prefetch={false} href="/dashboard/ai-assistants" className={`${secondaryButton} mt-5`}>
         AI assistant setup help
       </Link>
     </>
@@ -134,7 +134,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
           <p className="mt-1 text-[13px] text-ink-secondary">
             Upgrade {selected.name} to ask ChatGPT, Claude and other assistants about your websites.
           </p>
-          <Link href="/dashboard/billing" className={`${primaryButton} mt-3`}>
+          <Link prefetch={false} href="/dashboard/billing" className={`${primaryButton} mt-3`}>
             See plans
           </Link>
           <form method="post" action="/api/oauth/approve" className="mt-2">
@@ -153,7 +153,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
           <ul className="mt-2 space-y-1.5">
             {others.map((w) => (
               <li key={w.id}>
-                <Link
+                <Link prefetch={false}
                   href={`/oauth/authorize?${authorizeQuery(req, { ws: w.id })}`}
                   className="flex items-center justify-between rounded-field border border-line px-3.5 py-2.5 text-sm text-ink hover:bg-surface"
                 >

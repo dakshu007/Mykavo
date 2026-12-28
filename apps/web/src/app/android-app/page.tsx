@@ -514,7 +514,7 @@ export default function AndroidAppPage() {
               <HeroActions placement="final" />
             </div>
             <p className="relative mt-8 text-[13px] text-[#9C9E93]">
-              <Link href="/" className="inline-flex items-center gap-1.5 underline decoration-[#FFD400] decoration-2 underline-offset-4 hover:text-[#E9EBDF]">
+              <Link prefetch={false} href="/" className="inline-flex items-center gap-1.5 underline decoration-[#FFD400] decoration-2 underline-offset-4 hover:text-[#E9EBDF]">
                 <Globe className="size-3.5" aria-hidden />
                 See everything MyKavo monitors
                 <ArrowRight className="size-3.5" aria-hidden />

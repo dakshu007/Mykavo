@@ -605,7 +605,7 @@ export function AuthForm({
           {mode === "signup" ? (
             <>
               Already have an account?{" "}
-              <Link
+              <Link prefetch={false}
                 href={`/login${nextQuery}`}
                 className="font-medium text-accent hover:underline"
               >
@@ -615,7 +615,7 @@ export function AuthForm({
           ) : (
             <>
               New to MyKavo?{" "}
-              <Link
+              <Link prefetch={false}
                 href={`/signup${nextQuery}`}
                 className="font-medium text-accent hover:underline"
               >

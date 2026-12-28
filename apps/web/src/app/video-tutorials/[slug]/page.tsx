@@ -117,7 +117,7 @@ export default async function TutorialWatchPage({ params }: Params) {
       />
       <LandingNav />
       <main className="mx-auto max-w-5xl px-5 pb-24 pt-32 sm:pt-36 lg:px-8">
-        <Link
+        <Link prefetch={false}
           href={TUTORIALS_PATH}
           className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#6B6B60] hover:text-[#151515]"
         >
@@ -180,7 +180,7 @@ export default async function TutorialWatchPage({ params }: Params) {
           </p>
           <div className="mt-7 flex flex-col items-center gap-3">
             <GoogleButton onDark from={`tutorial:${video.slug}`} />
-            <Link href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
+            <Link prefetch={false} href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
               or sign up with email
             </Link>
           </div>
@@ -194,7 +194,7 @@ export default async function TutorialWatchPage({ params }: Params) {
             <ul className="mt-6 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
               {more.map((v) => (
                 <li key={v.id}>
-                  <Link href={watchPath(v.slug)} className="group block">
+                  <Link prefetch={false} href={watchPath(v.slug)} className="group block">
                     <div className="relative aspect-video overflow-hidden rounded-xl border border-black/10 bg-[#151515]">
                       {/* eslint-disable-next-line @next/next/no-img-element -- remote YouTube thumbnail, no next/image domain configured */}
                       <img

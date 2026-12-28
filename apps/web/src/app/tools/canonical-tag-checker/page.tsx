@@ -75,7 +75,7 @@ export default function CanonicalTagCheckerPage() {
             The common mistakes are quiet ones. Two plugins each add a tag and they disagree. The HTML says one URL and the server header says another. A template hardcodes the homepage as the canonical for every page, or points at the http:// version after a move to https. A canonical names a URL that redirects, returns 404 or is itself noindex, which gives Google contradictory instructions. This checker reports each of these, along with relative URLs and tags placed in the <span className={mono}>&lt;body&gt;</span>, where Google ignores them.
           </p>
           <p>
-            A canonical is one of several signals that decide whether a page shows up in search. To check the others, use the <Link href="/tools/noindex-checker" className={inlineLink}>Noindex Checker</Link> for robots meta tags, X-Robots-Tag headers and robots.txt, and the <Link href="/tools/redirect-chain-checker" className={inlineLink}>Redirect Chain Checker</Link> to see every hop between a URL and where it ends up.
+            A canonical is one of several signals that decide whether a page shows up in search. To check the others, use the <Link prefetch={false} href="/tools/noindex-checker" className={inlineLink}>Noindex Checker</Link> for robots meta tags, X-Robots-Tag headers and robots.txt, and the <Link prefetch={false} href="/tools/redirect-chain-checker" className={inlineLink}>Redirect Chain Checker</Link> to see every hop between a URL and where it ends up.
           </p>
         </section>
 

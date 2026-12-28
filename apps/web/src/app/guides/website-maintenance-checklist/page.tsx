@@ -101,7 +101,7 @@ export default function MaintenanceChecklistPage() {
         <ul>
           <li>
             Broken-link sweep across the site (start with the free{" "}
-            <Link href="/tools/bulk-url-status-checker">Bulk URL Status Checker</Link>).
+            <Link prefetch={false} href="/tools/bulk-url-status-checker">Bulk URL Status Checker</Link>).
           </li>
           <li>Submit-test every form and conversion path: contact, signup, checkout.</li>
           <li>Performance check on top pages - page weight, response time, Core Web Vitals trend.</li>
@@ -131,7 +131,7 @@ export default function MaintenanceChecklistPage() {
           Closing the loop is cheap when it is automated: MyKavo baselines your key pages and
           tells you, after every update or edit, exactly what changed and whether it matters -
           with the before-and-after to prove it. Agencies attach those reports to retainers; see{" "}
-          <Link href="/pricing">pricing</Link>.
+          <Link prefetch={false} href="/pricing">pricing</Link>.
         </p>
 
         <FaqSection faqs={faqs} />
