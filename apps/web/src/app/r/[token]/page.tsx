@@ -386,14 +386,14 @@ export default async function ClientReportPage({ params }: Params) {
           </>
         ) : (
           <>
-            <Link
+            <Link prefetch={false}
               href="/"
               className="inline-flex items-center gap-2 text-[13px] text-ink-faint transition-colors hover:text-ink"
             >
               Powered by
               <Logo markSize={18} wordmarkClassName="text-[14px]" />
             </Link>
-            <Link
+            <Link prefetch={false}
               href="/?utm_source=client-report"
               className="text-[13px] font-medium text-accent hover:underline print:hidden"
             >

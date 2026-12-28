@@ -221,7 +221,7 @@ export default function CookiePolicyPage() {
       <p>
         Questions about cookies or anything privacy-related? Email us at{" "}
         <a href="mailto:support@mykavo.app">support@mykavo.app</a> and we will get back to you.
-        You can also read our <Link href="/privacy">Privacy Policy</Link> for the full picture of
+        You can also read our <Link prefetch={false} href="/privacy">Privacy Policy</Link> for the full picture of
         how MyKavo handles your data.
       </p>
     </MarketingPageShell>

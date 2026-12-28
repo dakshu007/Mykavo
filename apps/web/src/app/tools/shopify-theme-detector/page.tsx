@@ -81,11 +81,11 @@ export default function ShopifyThemeDetectorPage() {
           <p>
             For store owners, every theme update and app install is a change to what shoppers see, and Shopify won&apos;t
             tell you when one breaks a page. MyKavo watches your storefront from outside with nothing to install. A{" "}
-            <Link href="/shopify-app" className={inlineLink}>
+            <Link prefetch={false} href="/shopify-app" className={inlineLink}>
               MyKavo app for Shopify
             </Link>{" "}
             is coming soon; until then, see{" "}
-            <Link href="/website-monitoring-for-shopify" className={inlineLink}>
+            <Link prefetch={false} href="/website-monitoring-for-shopify" className={inlineLink}>
               website monitoring for Shopify
             </Link>
             .

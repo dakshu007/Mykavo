@@ -12,7 +12,12 @@
 
 import { logger } from "./logger";
 
-const INTERVAL_MS = 4 * 60 * 1000;
+/**
+ * Every ping is a metered function run. Visitors and bots keep the function
+ * awake most of the time now, so this only covers the quiet gaps: every 4
+ * minutes used 11,000 of the 125,000 free runs a month.
+ */
+const INTERVAL_MS = 10 * 60 * 1000;
 const TIMEOUT_MS = 20_000;
 
 export function startKeepWarm(): () => void {
@@ -40,7 +45,7 @@ export function startKeepWarm(): () => void {
       failures = 0;
     } catch (err) {
       failures++;
-      // Only log the first failure and then every tenth, not every 4 minutes.
+      // Only log the first failure and then every tenth, not every one.
       if (failures === 1 || failures % 10 === 0) {
         logger.warn("keep-warm ping failed", {
           failures,

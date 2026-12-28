@@ -320,7 +320,7 @@ export default async function PublicStatusPage({ params }: Params) {
       </section>
 
       <footer className="flex justify-center pt-2 pb-4">
-        <Link
+        <Link prefetch={false}
           href="/"
           className="inline-flex items-center gap-2 text-[13px] text-ink-faint transition-colors hover:text-ink"
         >

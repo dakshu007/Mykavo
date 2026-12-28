@@ -58,7 +58,7 @@ export default function AiAssistantsPage() {
       <h2>What you need</h2>
       <ul>
         <li>
-          A MyKavo account on the <Link href="/pricing">Pro or Agency plan</Link>, with at least one website being
+          A MyKavo account on the <Link prefetch={false} href="/pricing">Pro or Agency plan</Link>, with at least one website being
           monitored.
         </li>
         <li>ChatGPT, Claude, or another assistant that supports MCP connectors.</li>
@@ -140,7 +140,7 @@ export default function AiAssistantsPage() {
         </li>
         <li>
           <strong>Your conversations stay with the AI provider:</strong> MyKavo receives only the lookups the
-          assistant makes. See the <Link href="/privacy#ai-assistants">privacy policy</Link>.
+          assistant makes. See the <Link prefetch={false} href="/privacy#ai-assistants">privacy policy</Link>.
         </li>
         <li>
           <strong>Daily limit:</strong> {proCap} lookups a day per workspace on Pro and {agencyCap} on Agency, resetting

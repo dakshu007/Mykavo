@@ -98,9 +98,9 @@ export default function AgencyPartnerPage() {
       <h2>Before you apply</h2>
       <p>
         If you have not used MyKavo yet, try it on a client site first: new accounts start on{" "}
-        <Link href="/pricing">the free plan</Link>, which monitors one website with no card. The
+        <Link prefetch={false} href="/pricing">the free plan</Link>, which monitors one website with no card. The
         conversation is far more useful when you have seen a real baseline and a real change. The{" "}
-        <Link href="/docs/getting-started/quick-start">quick start</Link> takes about ten minutes.
+        <Link prefetch={false} href="/docs/getting-started/quick-start">quick start</Link> takes about ten minutes.
       </p>
 
       <h2>Apply as an Agency Partner</h2>
@@ -158,7 +158,7 @@ export default function AgencyPartnerPage() {
 
       <p>
         Building an integration rather than managing client sites?{" "}
-        <Link href="/partners/tech">See the Technology Partner track</Link>.
+        <Link prefetch={false} href="/partners/tech">See the Technology Partner track</Link>.
       </p>
     </MarketingPageShell>
   );

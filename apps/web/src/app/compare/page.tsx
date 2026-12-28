@@ -50,7 +50,7 @@ export default function ComparePage() {
 
       <div className="not-prose my-8 grid gap-4">
         {COMPARISONS.map((c) => (
-          <Link
+          <Link prefetch={false}
             key={c.slug}
             href={`/compare/${c.slug}`}
             className="group rounded-2xl border border-black/15 bg-white px-6 py-5 no-underline transition-shadow hover:shadow-[4px_4px_0_#151515]"

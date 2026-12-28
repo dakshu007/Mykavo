@@ -139,9 +139,9 @@ export default function ShopifyMonitoringPage() {
         <p>
           Works alongside your theme workflow: publish a new theme, review what actually changed
           page by page, approve the new baseline in one click. With the{" "}
-          <Link href="/shopify-app">MyKavo Shopify app</Link>, that check starts on its own the
+          <Link prefetch={false} href="/shopify-app">MyKavo Shopify app</Link>, that check starts on its own the
           moment the theme goes live. See{" "}
-          <Link href="/pricing">plans</Link> - most stores fit Pro.
+          <Link prefetch={false} href="/pricing">plans</Link> - most stores fit Pro.
         </p>
 
         <FaqSection faqs={faqs} />

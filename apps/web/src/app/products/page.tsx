@@ -106,13 +106,13 @@ export default function OurProductsPage() {
               changes or breaks.
             </p>
             <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link
+              <Link prefetch={false}
                 href="/signup"
                 className="inline-flex rounded-full bg-[#FFD400] px-7 py-3.5 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#ffe14d]"
               >
                 Start Monitoring Free
               </Link>
-              <Link
+              <Link prefetch={false}
                 href={TOOLS_HUB_PATH}
                 className="inline-flex rounded-full border border-[#E9EBDF]/30 px-7 py-3.5 text-sm font-semibold text-[#E9EBDF] transition-colors hover:border-[#E9EBDF]"
               >

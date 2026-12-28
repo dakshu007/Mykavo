@@ -230,7 +230,7 @@ export default function CompetitorAnalysisToolPage() {
         </p>
         <p>
           If you want to see the mechanism before signing up, the free{" "}
-          <Link href="/tools/website-change-detector">Website Change Detector</Link> compares any
+          <Link prefetch={false} href="/tools/website-change-detector">Website Change Detector</Link> compares any
           two versions of a page in the browser, no account needed.
         </p>
 

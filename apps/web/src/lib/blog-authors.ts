@@ -124,3 +124,11 @@ export function staticAuthorView(authorName: string): AuthorView | null {
     highlights: [],
   };
 }
+
+/** Wide enough for the 64px circle on sharp screens. */
+export const AVATAR_WIDTH = 160;
+
+/** The small copy of an uploaded author photo; other addresses are left alone. */
+export function avatarSrc(image: string): string {
+  return image.startsWith(`${site.url}/api/blog-images/`) && !image.includes("?") ? `${image}?w=${AVATAR_WIDTH}` : image;
+}

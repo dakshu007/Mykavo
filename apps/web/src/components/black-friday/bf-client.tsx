@@ -114,7 +114,7 @@ export function BfLink({
     );
   }
   return (
-    <Link href={to} onClick={onClick} className={className}>
+    <Link prefetch={false} href={to} onClick={onClick} className={className}>
       {children}
     </Link>
   );

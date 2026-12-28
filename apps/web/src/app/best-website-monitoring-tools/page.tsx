@@ -181,7 +181,7 @@ export default function BestWebsiteMonitoringToolsPage() {
                 </p>
                 {tool.href && (
                   <p>
-                    <Link href={tool.href}>Read the detailed comparison</Link>.
+                    <Link prefetch={false} href={tool.href}>Read the detailed comparison</Link>.
                   </p>
                 )}
               </div>

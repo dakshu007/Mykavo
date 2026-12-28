@@ -41,11 +41,11 @@ export default async function WelcomePage() {
     <div className="flex min-h-screen flex-col bg-surface">
       {newSignup ? <SignupTracker userId={session.user.id} {...newSignup} /> : null}
       <header className="flex items-center justify-between gap-4 px-5 py-5 sm:px-8">
-        <Link href="/dashboard" aria-label="MyKavo dashboard" className="inline-flex">
+        <Link prefetch={false} href="/dashboard" aria-label="MyKavo dashboard" className="inline-flex">
           <Logo markSize={28} className="gap-2.5" wordmarkClassName="text-lg" />
         </Link>
         <div className="flex items-center gap-3">
-          <Link
+          <Link prefetch={false}
             href="/dashboard"
             className="hidden text-[13px] font-medium text-ink-secondary hover:text-ink sm:inline"
           >

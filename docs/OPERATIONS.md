@@ -349,3 +349,24 @@ server copy.
 `SENTRY_DSN` replaces the built-in one (`packages/shared/src/error-reporter.ts`).
 A DSN can only receive reports, so it is not a secret. A Sentry auth token is
 one: never put it in the repository.
+
+## Staying inside Netlify's free limits
+
+The team is on Netlify's older Free plan. At 100% of a limit, Netlify pauses
+**every** site on the account until the month ends or the plan is upgraded, so
+the numbers matter: 100 GB of bandwidth a month, and 125,000 function runs per
+site a month. It emails at 50%, 75%, 90% and 100%.
+
+Function runs are the tighter of the two for MyKavo. What keeps them down:
+
+- Links on public pages use `prefetch={false}`. A prefetched link is a request
+  per visitor per link, and many of them run the function.
+- Pictures drawn by code (`opengraph-image`, `cover`) send
+  `Netlify-CDN-Cache-Control: public, durable`. A `revalidate` export does
+  nothing on a route that reads its slug at request time.
+- The worker pings `/api/warm` every 10 minutes (`keep-warm.ts`).
+- `netlify.toml` answers the usual WordPress and `.env` probes itself.
+- Every release empties Netlify's cache, so each page is drawn once more after
+  it. Batch small changes into one release.
+
+Author photos use the small copy (`avatarSrc`, `/api/blog-images/<name>?w=160`).

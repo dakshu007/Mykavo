@@ -119,7 +119,7 @@ export function ToolCta({
         </div>
       )}
       <div className="mt-6 flex flex-col items-center gap-3">
-        <Link
+        <Link prefetch={false}
           href={signupHref({ url: page, from, google: true })}
           onClick={onClick("google")}
           className="inline-flex h-12 max-w-full items-center gap-2.5 rounded-full bg-[#FFD400] px-6 text-[15px] font-semibold text-[#151515] shadow-[4px_4px_0_#F5F5F0] transition-all hover:-translate-y-0.5 hover:bg-[#ffe14d]"
@@ -134,7 +134,7 @@ export function ToolCta({
           </span>
           <ArrowRight className="size-4 shrink-0" aria-hidden />
         </Link>
-        <Link
+        <Link prefetch={false}
           href={signupHref({ url: page, from, google: false })}
           onClick={onClick("email")}
           className="text-[12.5px] text-[#9C9E93] underline underline-offset-4 hover:text-[#F5F5F0]"
@@ -226,7 +226,7 @@ function ToolStickyBar({ show, page, tool, from }: { show: boolean; page: string
           </span>{" "}
           <span className="hidden text-[#9C9E93] xl:inline">Checked daily, free.</span>
         </p>
-        <Link
+        <Link prefetch={false}
           href={signupHref({ url: page, from: `${from}:bar`.slice(0, 60), google: true })}
           tabIndex={show ? 0 : -1}
           onClick={() => track("cta_clicked", { cta: "tool_sticky", tool, prefilled: Boolean(page) })}

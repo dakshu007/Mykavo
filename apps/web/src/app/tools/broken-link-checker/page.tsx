@@ -69,7 +69,7 @@ export default function BrokenLinkCheckerPage() {
             product is retired, a blog is moved to a new URL structure, or a site you linked to goes offline. The page
             with the link looks exactly the same, so nobody notices until a visitor clicks it and lands on a 404. If you
             want the full process for a whole site, our guide on{" "}
-            <Link href="/blog/how-to-find-broken-links" className={inlineLink}>
+            <Link prefetch={false} href="/blog/how-to-find-broken-links" className={inlineLink}>
               how to find broken links
             </Link>{" "}
             walks through it.
@@ -81,7 +81,7 @@ export default function BrokenLinkCheckerPage() {
             410, other 4xx and 5xx responses and unreachable domains as broken. Many sites answer automated checks with
             401, 403 or 429 even when the page works for people, so those are shown as &ldquo;couldn&apos;t verify&rdquo;
             rather than broken. To check a list of URLs you already have, use the{" "}
-            <Link href="/tools/bulk-url-status-checker" className={inlineLink}>
+            <Link prefetch={false} href="/tools/bulk-url-status-checker" className={inlineLink}>
               Bulk URL Status Checker
             </Link>
             .

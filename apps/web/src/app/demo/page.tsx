@@ -73,7 +73,7 @@ export default function DemoPage() {
         <li>
           <strong>You ask the awkward questions.</strong> False positives, limits, what it does
           not do. Answers to those are also in{" "}
-          <Link href="/docs">the documentation</Link>, so you can check them afterwards.
+          <Link prefetch={false} href="/docs">the documentation</Link>, so you can check them afterwards.
         </li>
       </ol>
 
@@ -81,7 +81,7 @@ export default function DemoPage() {
       <p>
         Agencies and teams looking after several sites, where the question is not &quot;does this
         work&quot; but &quot;does this fit how we work&quot;. If you manage one website, the{" "}
-        <Link href="/pricing">free plan</Link> will answer that faster than a call will.
+        <Link prefetch={false} href="/pricing">free plan</Link> will answer that faster than a call will.
       </p>
 
       <h2>Request a demo</h2>

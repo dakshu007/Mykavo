@@ -11,6 +11,7 @@ import { WriteForUsBox } from "@/components/blog/write-for-us-box";
 import { ReadingProgress } from "@/components/blog/reading-progress";
 import { PostTool } from "@/components/blog/post-tool";
 import { BlogStickyCta } from "@/components/blog/blog-sticky-cta";
+import { avatarSrc } from "@/lib/blog-authors";
 import { resolveAuthor } from "@/lib/blog-authors-server";
 import { AuthorBox } from "@/components/blog/author-box";
 import { displayTags, showUpdated } from "@/lib/blog-display";
@@ -180,7 +181,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
       publishedTime: post.publishedAt?.toISOString(),
       modifiedTime: post.updatedAt.toISOString(),
     },
-    // Without this, X shows the site's general title. The picture comes from twitter-image.tsx.
+    // Without this, X shows the site's general title. No picture is named, so
+    // Next.js repeats the share card's own address: a second address meant the
+    // server drew the same picture twice.
     twitter: { card: "summary_large_image", title, description },
   };
 }
@@ -364,7 +367,7 @@ export default async function BlogPostPage({ params }: Params) {
               {author?.image ? (
                 // eslint-disable-next-line @next/next/no-img-element -- small byline avatar
                 <img
-                  src={author.image}
+                  src={avatarSrc(author.image)}
                   alt=""
                   width={28}
                   height={28}

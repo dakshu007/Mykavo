@@ -151,7 +151,7 @@ export default function WriteForUsPage() {
       ))}
 
       <p>
-        Want to see what we publish first? <Link href="/blog">Read the blog</Link>.
+        Want to see what we publish first? <Link prefetch={false} href="/blog">Read the blog</Link>.
       </p>
     </MarketingPageShell>
   );

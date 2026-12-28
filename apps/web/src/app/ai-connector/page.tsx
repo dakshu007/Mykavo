@@ -486,7 +486,7 @@ export default function AiConnectorPage() {
             </div>
             <p className="mt-8 text-[14px] text-[#9C9E93]">
               Details in the{" "}
-              <Link href="/privacy#ai-assistants" className="text-[#E9EBDF] underline decoration-[#FFD400] underline-offset-4">
+              <Link prefetch={false} href="/privacy#ai-assistants" className="text-[#E9EBDF] underline decoration-[#FFD400] underline-offset-4">
                 privacy policy
               </Link>
               .
@@ -506,7 +506,7 @@ export default function AiConnectorPage() {
               </p>
               <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
                 <GoogleButton from="ai-connector:plans" />
-                <Link href="/pricing" className="text-[13px] text-[#6B6B60] underline underline-offset-4 hover:text-[#151515]">
+                <Link prefetch={false} href="/pricing" className="text-[13px] text-[#6B6B60] underline underline-offset-4 hover:text-[#151515]">
                   Compare plans
                 </Link>
               </div>
@@ -543,7 +543,7 @@ export default function AiConnectorPage() {
             <pre className="mt-4 overflow-x-auto rounded-xl bg-[#151515] px-4 py-3 font-mono text-[13px] text-[#E9EBDF]">
               <code>claude mcp add --transport http mykavo {SERVER_URL}</code>
             </pre>
-            <Link
+            <Link prefetch={false}
               href="/ai-assistants"
               className="mt-5 inline-flex items-center gap-1.5 text-[14px] font-semibold underline decoration-[#FFD400] decoration-2 underline-offset-4"
             >
@@ -591,7 +591,7 @@ export default function AiConnectorPage() {
             </h2>
             <div className="mt-9 flex flex-col items-center gap-3">
               <GoogleButton onDark from="ai-connector:end" />
-              <Link href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
+              <Link prefetch={false} href="/signup" className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]">
                 or sign up with email
               </Link>
             </div>

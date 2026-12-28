@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authorInputSchema, authorView } from "./blog-authors";
+import { authorInputSchema, authorView, avatarSrc } from "./blog-authors";
 
 const base = { name: "Dakshesh B" };
 
@@ -62,5 +62,12 @@ describe("authorView", () => {
     expect(v.image).toMatch(/^https:\/\/.+\/api\/blog-images\//);
     expect(v.url).toMatch(/\/blog\/author\/dakshesh-b$/);
     expect(v.links).toEqual([{ label: "LinkedIn", href: "https://www.linkedin.com/in/someone" }]);
+  });
+});
+
+describe("avatarSrc", () => {
+  it("asks for the small copy of an uploaded photo only", () => {
+    expect(avatarSrc("https://mykavo.app/api/blog-images/abc.jpg")).toBe("https://mykavo.app/api/blog-images/abc.jpg?w=160");
+    expect(avatarSrc("https://cdn.example.com/me.jpg")).toBe("https://cdn.example.com/me.jpg");
   });
 });

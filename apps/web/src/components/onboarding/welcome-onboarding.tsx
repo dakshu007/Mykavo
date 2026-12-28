@@ -148,7 +148,7 @@ export function WelcomeOnboarding({ firstName }: { firstName: string }) {
         </p>
 
         <div className="mt-6 border-t border-line pt-5 text-center">
-          <Link href="/dashboard" className="text-[13.5px] font-medium text-ink-secondary hover:text-ink">
+          <Link prefetch={false} href="/dashboard" className="text-[13.5px] font-medium text-ink-secondary hover:text-ink">
             Skip for now and open the dashboard
           </Link>
         </div>
@@ -212,7 +212,7 @@ export function WelcomeOnboarding({ firstName }: { firstName: string }) {
               Add the site here, then install the free MyKavo plugin. It shows which plugin, theme or core update
               came right before a change.
             </p>
-            <Link
+            <Link prefetch={false}
               href="/wordpress-plugin"
               target="_blank"
               className="mt-2 inline-flex items-center gap-1 text-[13.5px] font-medium text-accent hover:underline"

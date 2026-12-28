@@ -6,6 +6,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./resize": "./src/resize.ts",
     "./storage": "./src/storage.ts"
   },
   "scripts": {

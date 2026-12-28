@@ -95,7 +95,7 @@ function glanceFacts(): { label: string; value: ReactNode }[] {
       label: "Made by",
       value: (
         <>
-          <Link href={founder.path} className="font-medium text-[#151515] underline underline-offset-2">
+          <Link prefetch={false} href={founder.path} className="font-medium text-[#151515] underline underline-offset-2">
             {founder.name}
           </Link>
           , founder, in India.
@@ -328,13 +328,13 @@ export default function AboutPage() {
               keyword report and blog post every month, no credit card required.
             </p>
             <div className="mt-7 flex flex-wrap justify-center gap-3">
-              <Link
+              <Link prefetch={false}
                 href="/signup"
                 className="rounded-full bg-[#FFD400] px-7 py-3.5 text-sm font-semibold text-[#151515] transition-colors hover:bg-[#ffe14d]"
               >
                 Start monitoring free
               </Link>
-              <Link
+              <Link prefetch={false}
                 href="/pricing"
                 className="rounded-full border border-white/25 px-7 py-3.5 text-sm font-semibold text-[#F5F5F0] transition-colors hover:bg-white/10"
               >

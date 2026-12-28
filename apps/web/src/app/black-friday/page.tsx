@@ -487,7 +487,7 @@ export default function BlackFridayPage() {
                     Keyword ideas from your own search data, posts written for
                     them, saved straight to your WordPress drafts.
                   </p>
-                  <Link
+                  <Link prefetch={false}
                     href="/ai-blog-writer"
                     className="mt-auto text-[14px] font-semibold text-[#FFCF00] underline-offset-4 hover:underline"
                   >
@@ -686,7 +686,7 @@ export default function BlackFridayPage() {
               <BellRing className="size-4" aria-hidden /> Pro only, monthly
               billing. Regular price after {BF.cycles} months. Ends December 15.
             </p>
-            <Link
+            <Link prefetch={false}
               href="/pricing"
               className="mt-3 inline-flex items-center gap-1 text-[13px] text-[#B9B4A6] underline underline-offset-4 hover:text-[#F5F2E8]"
             >

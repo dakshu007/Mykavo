@@ -150,7 +150,7 @@ export default function WhatsNewPage() {
                       {item.href && (
                         <>
                           {" "}
-                          <Link
+                          <Link prefetch={false}
                             href={item.href}
                             className="inline-flex items-center gap-0.5 font-medium text-[#151515] underline decoration-[#FFD400] decoration-2 underline-offset-4"
                           >
@@ -171,7 +171,7 @@ export default function WhatsNewPage() {
           <p className={`${fontDisplay} text-2xl text-[#E9EBDF] sm:text-3xl`}>Know what changed. Fix what matters.</p>
           <div className="mt-7 flex flex-col items-center gap-3">
             <GoogleButton onDark />
-            <Link
+            <Link prefetch={false}
               href="/signup"
               className="text-[13px] text-[#9C9E93] underline underline-offset-4 hover:text-[#E9EBDF]"
             >

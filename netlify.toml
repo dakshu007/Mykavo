@@ -24,3 +24,55 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+# Bots that hunt for WordPress and leaked settings files. MyKavo has neither,
+# and each try used to run the app to draw a full 404 page. These answers come
+# from Netlify itself: no function run, a few bytes.
+
+[[redirects]]
+  from = "/wp-login.php"
+  to = "/not-here.txt"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/xmlrpc.php"
+  to = "/not-here.txt"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/wp-admin/*"
+  to = "/not-here.txt"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/wp-content/*"
+  to = "/not-here.txt"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/wp-includes/*"
+  to = "/not-here.txt"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/wp-json/*"
+  to = "/not-here.txt"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.env"
+  to = "/not-here.txt"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/.git/*"
+  to = "/not-here.txt"
+  status = 404
+  force = true

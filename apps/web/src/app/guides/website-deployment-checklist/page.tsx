@@ -121,7 +121,7 @@ export default function DeploymentChecklistPage() {
           and before-and-after evidence. Expected changes: approve into the new baseline.
           Unexpected ones: fixed while the deploy is still warm - not discovered in next month&apos;s
           traffic report. Check a single URL&apos;s redirect behavior anytime with the free{" "}
-          <Link href="/tools/redirect-chain-checker">Redirect Chain Checker</Link>.
+          <Link prefetch={false} href="/tools/redirect-chain-checker">Redirect Chain Checker</Link>.
         </p>
 
         <FaqSection faqs={faqs} />

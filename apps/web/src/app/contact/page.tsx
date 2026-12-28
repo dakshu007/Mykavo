@@ -93,7 +93,7 @@ export default function ContactPage() {
         <div key={r.href}>
           <h3>{r.title}</h3>
           <p>
-            {r.body} <Link href={r.href}>{r.cta}</Link>
+            {r.body} <Link prefetch={false} href={r.href}>{r.cta}</Link>
           </p>
         </div>
       ))}
@@ -101,7 +101,7 @@ export default function ContactPage() {
       <h2>Privacy and your data</h2>
       <p>
         To export or delete your data, email {SUPPORT_EMAIL} from the address on your account. How MyKavo handles data is
-        in the <Link href="/privacy">Privacy Policy</Link> and the <Link href="/cookies">Cookie Policy</Link>.
+        in the <Link prefetch={false} href="/privacy">Privacy Policy</Link> and the <Link prefetch={false} href="/cookies">Cookie Policy</Link>.
       </p>
     </MarketingPageShell>
   );

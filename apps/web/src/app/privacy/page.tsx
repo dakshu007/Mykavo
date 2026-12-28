@@ -307,7 +307,7 @@ export default function PrivacyPolicyPage() {
         MyKavo uses essential session cookies to keep you signed in, stores your theme preference
         in your browser&apos;s localStorage, and loads Google Analytics and Microsoft Clarity
         cookies on public marketing pages only. That is the full list - no advertising cookies, no third-party trackers inside
-        the app. The details are in our <Link href="/cookies">Cookie Policy</Link>.
+        the app. The details are in our <Link prefetch={false} href="/cookies">Cookie Policy</Link>.
       </p>
 
       <h2>5. How long we keep data</h2>

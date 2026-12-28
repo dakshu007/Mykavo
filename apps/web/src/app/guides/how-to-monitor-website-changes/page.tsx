@@ -194,7 +194,7 @@ export default function HowToMonitorChangesPage() {
         <p>
           A diff tool compares two versions of a page and marks what&apos;s different. Use one
           before and after a change you make yourself. Ours is free:{" "}
-          <Link href="/tools/website-change-detector">Website Change Detector</Link>.
+          <Link prefetch={false} href="/tools/website-change-detector">Website Change Detector</Link>.
         </p>
         <p>
           <strong>What it misses:</strong> everything that happens when you aren&apos;t running it.
@@ -223,7 +223,7 @@ export default function HowToMonitorChangesPage() {
           <strong>What it misses:</strong> changes that don&apos;t go through the pipeline. A
           plugin that updates itself, an edit in the CMS or a change in someone else&apos;s script
           won&apos;t trigger your tests. On WordPress,{" "}
-          <Link href="/blog/wordpress-automatic-updates">that happens overnight</Link>.
+          <Link prefetch={false} href="/blog/wordpress-automatic-updates">that happens overnight</Link>.
         </p>
 
         <h2>Method 5: Automated baseline monitoring</h2>
@@ -259,7 +259,7 @@ export default function HowToMonitorChangesPage() {
           didn&apos;t pick. Keep a separate uptime check for outages.
         </p>
         <p>
-          This is what we build. <Link href="/">MyKavo</Link> checks status codes, layout, SEO tags,
+          This is what we build. <Link prefetch={false} href="/">MyKavo</Link> checks status codes, layout, SEO tags,
           text, links, scripts, page weight and buttons, and shows the old and new value in each
           alert. The free plan covers one website and five pages.
         </p>

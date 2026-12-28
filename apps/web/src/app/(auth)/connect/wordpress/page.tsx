@@ -25,7 +25,7 @@ function Problem({ message }: { message: string }) {
     <>
       <h1 className="mb-1 text-xl font-semibold tracking-tight text-ink">Can&apos;t connect this site</h1>
       <p className="text-sm text-ink-secondary">{message}</p>
-      <Link
+      <Link prefetch={false}
         href="/dashboard"
         className="mt-6 inline-flex h-10 items-center rounded-full border border-line px-5 text-[13px] font-medium text-ink-secondary hover:text-ink"
       >
@@ -142,7 +142,7 @@ export default async function ConnectWordPressPage({
             <span className="font-semibold">{workspace.name}</span> yet. Adding it takes a minute, and you
             come straight back here to finish connecting.
           </p>
-          <Link
+          <Link prefetch={false}
             href={addUrl}
             className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-primary text-sm font-semibold text-primary-contrast transition-colors hover:bg-primary-hover"
           >
