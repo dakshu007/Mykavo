@@ -308,6 +308,28 @@ deleting, `STORAGE_CLEANUP_MAX_DELETES` lowers the cap, `STORAGE_AUDIT_MAX_MINUT
 bounds one walk. Daily totals are stored as usage_sample metrics
 `r2_bytes:<category>`, `r2_objects:<category>` and `r2_bytes:total`.
 
+## The scan server: disk, memory and speed
+
+The worker reads the Oracle server it runs on once an hour
+(`apps/worker/src/server-health.ts`) and keeps the newest reading, plus a week
+of hourly points, in the `server.health` row of `app_setting`. Admin > All
+usage shows it. No login to the server is needed.
+
+- **Disk** is the server's own disk, as `df` counts it, and how much of it is
+  MyKavo's backups and saved page text. Most of the rest is Docker.
+- **Memory** is the whole server; the worker's own share is shown against the
+  cap in `infra/worker/compose.yml`.
+- **Processor** is a 10 second sample, plus the 15 minute load.
+- **Speed test**, once a day, one part at a time: 64 MB written to the disk,
+  128 MB hashed on one core, a 25 MB download from Cloudflare's public speed
+  test, and the round trip to the database.
+
+Limits are in `packages/shared/src/server-health.ts` (`SERVER_LIMITS`). At 90%
+disk the worker raises an error alarm. To free space, see "Disk fills up" in
+`infra/worker/README.md`.
+
+---
+
 ## The year on January 1
 
 Blog titles, headings and evergreen sentences move to the new year by themselves (`apps/web/src/lib/fresh-year.ts`), at

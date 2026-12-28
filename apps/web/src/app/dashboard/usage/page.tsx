@@ -11,6 +11,8 @@ import { AiControls } from "@/components/dashboard/ai-controls";
 import { loadAiControls } from "@/lib/ai/controls";
 import { StoragePanel } from "@/components/dashboard/storage-panel";
 import { loadStoragePanel } from "@/lib/usage/storage";
+import { ServerPanel } from "@/components/dashboard/server-panel";
+import { loadServerHealth } from "@/lib/usage/server-health";
 
 export const metadata: Metadata = {
   title: "All Usage",
@@ -40,6 +42,11 @@ async function WorkerPanel() {
 /** Three small queries, so the kill switch is usable before the slow figures land. */
 async function AiPanel() {
   return <AiControls initial={await loadAiControls()} />;
+}
+
+/** One settings row: the scan server's own disk, memory, processor and speed. */
+async function ServerSection() {
+  return <ServerPanel health={await loadServerHealth()} now={new Date()} />;
 }
 
 /**
@@ -102,6 +109,10 @@ export default async function UsagePage() {
 
       <Suspense fallback={null}>
         <AiPanel />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <ServerSection />
       </Suspense>
 
       <Suspense fallback={<UsageSkeleton />}>
