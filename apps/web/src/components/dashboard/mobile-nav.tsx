@@ -2,7 +2,7 @@
 
 import { IntentLink as Link } from "@/components/dashboard/intent-link";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Star } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { authClient } from "@/lib/auth-client";
 import { usePendingPath } from "@/lib/nav-pending";
@@ -52,12 +52,20 @@ export function DashboardMobileNav({
         <Link href="/dashboard" aria-label="Dashboard home" className="inline-flex">
           <Logo markSize={24} wordmarkClassName="text-[15px]" />
         </Link>
-        <button
-          onClick={handleSignOut}
-          className="inline-flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-xs font-medium text-ink-secondary shadow-card transition-colors hover:bg-critical-soft hover:text-critical-strong"
-        >
-          <LogOut className="size-3.5" aria-hidden /> Sign out
-        </button>
+        <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard/review"
+            className="inline-flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-xs font-medium text-ink-secondary shadow-card transition-colors hover:text-ink"
+          >
+            <Star className="size-3.5" aria-hidden /> Review
+          </Link>
+          <button
+            onClick={handleSignOut}
+            className="inline-flex items-center gap-1.5 rounded-full bg-card px-3.5 py-2 text-xs font-medium text-ink-secondary shadow-card transition-colors hover:bg-critical-soft hover:text-critical-strong"
+          >
+            <LogOut className="size-3.5" aria-hidden /> Sign out
+          </button>
+        </div>
       </div>
       <nav
         className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"

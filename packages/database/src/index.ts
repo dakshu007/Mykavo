@@ -128,6 +128,7 @@ export {
   type TrialStatus,
 } from "./event-context";
 export { approvePilot, grantApprovedPilot, normalizePilotEmail, pilotApprovedCount, type ApprovePilotResult } from "./pilot";
+export { closeReviewAsk, markReviewAsked, readReviewState, submitReview, type SubmitReviewResult } from "./reviews";
 export { TRIAL_DAYS, NEW_TRIALS_OPEN, canStartTrial, getActiveTrial, startTrial, trialDaysLeft, type ActiveTrial, type TrialSource } from "./trial";
 export {
   DORMANT_CLEARED,

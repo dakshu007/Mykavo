@@ -49,6 +49,7 @@ export type NavItemId =
   | "app-requests"
   | "pro-requests"
   | "ask-report"
+  | "reviews"
   | "automations"
   | "email-marketing"
   | "support-questions"
@@ -204,6 +205,7 @@ export function dashboardNav(access: NavAccess): NavGroup[] {
       },
       { id: "pro-requests", href: "/dashboard/pro-requests", label: "Free Pro requests", short: "Free Pro" },
       { id: "ask-report", href: "/dashboard/ask-report", label: "Ask Kavo report", short: "Ask report" },
+      { id: "reviews", href: "/dashboard/reviews", label: "Reviews" },
       { id: "automations", href: "/dashboard/automations", label: "Automations" },
       { id: "email-marketing", href: "/dashboard/email-marketing", label: "Email marketing", short: "Marketing" },
       { id: "support-questions", href: "/dashboard/support-questions", label: "Support questions", short: "Support" },

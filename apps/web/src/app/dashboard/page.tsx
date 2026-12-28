@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { cookies, headers } from "next/headers";
 import { Situation } from "@/components/dashboard/overview/situation";
 import { greetingForHour, hourInTimeZone, timezoneFromNetlifyGeo } from "@/lib/greeting";
@@ -16,6 +17,7 @@ import { WebsitesList } from "@/components/dashboard/overview/websites-list";
 import { FirstWebsite } from "@/components/dashboard/overview/first-website";
 import { WeeklySummaryCard } from "@/components/dashboard/overview/weekly-summary";
 import { AskKavoRow } from "@/components/dashboard/overview/ask-kavo-card";
+import { DashboardReview } from "@/components/reviews/dashboard-review";
 import { aiConfigured } from "@/lib/ai/client";
 import { findWeeklySummary } from "@/lib/ai/weekly-summary";
 
@@ -103,6 +105,13 @@ export default async function DashboardOverviewPage() {
           lowerPriorityOpen={data.lowerPriorityOpen}
           now={data.now}
         />
+      )}
+
+      {/* Right after MyKavo helped, now and then: how is it working for you? */}
+      {hasWebsites && (
+        <Suspense fallback={null}>
+          <DashboardReview user={session.user} workspaceId={workspace.id} />
+        </Suspense>
       )}
 
       {/* Fix what matters: Ask Kavo on the site that most needs attention,

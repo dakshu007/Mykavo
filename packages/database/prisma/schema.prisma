@@ -2540,3 +2540,37 @@ model PilotApplication {
   @@index([status, requestedAt(sort: Desc)])
   @@map("pilot_application")
 }
+
+/// A review left inside MyKavo (docs/REVIEWS.md). One per person. Readable by
+/// the admin only until reviews are shown on the website.
+model ProductReview {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  workspaceId String
+  /// 1 to 5
+  rating      Int
+  /// The answer to "What should we do better?"
+  text        String?
+  /// They ticked "You can show this on your website".
+  canPublish  Boolean  @default(false)
+  /// "ask" | "dashboard" | "link": where it was left.
+  source      String
+  /// The plan at the time.
+  plan        String
+  /// Ask Kavo credits given for it; 0 when the workspace already had them.
+  credits     Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@map("product_review")
+}
+
+/// When MyKavo last asked a person for a review, and how often they said "Not now".
+model ReviewAsk {
+  userId   String    @id
+  askedAt  DateTime?
+  closes   Int       @default(0)
+  closedAt DateTime?
+
+  @@map("review_ask")
+}

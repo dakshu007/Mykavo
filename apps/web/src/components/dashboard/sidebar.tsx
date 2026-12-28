@@ -18,6 +18,7 @@ import {
   Gift,
   PenLine,
   Settings,
+  Star,
   UserPlus,
   Smartphone,
   MailQuestion,
@@ -77,6 +78,7 @@ const ICONS: Record<NavItemId, React.ComponentType<{ className?: string }>> = {
   "app-requests": MailQuestion,
   "pro-requests": Gift,
   "ask-report": ThumbsUp,
+  reviews: Star,
   automations: Workflow,
   "email-marketing": Megaphone,
   "support-questions": LifeBuoy,
@@ -252,6 +254,15 @@ function AccountMenu({
           >
             <Settings className="size-4" aria-hidden />
             Account settings
+          </Link>
+          <Link
+            role="menuitem"
+            href="/dashboard/review"
+            onClick={() => setOpen(false)}
+            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] text-ink-secondary hover:bg-ink/5 hover:text-ink"
+          >
+            <Star className="size-4" aria-hidden />
+            Leave a review
           </Link>
           <button
             role="menuitem"

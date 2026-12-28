@@ -40,6 +40,11 @@ export default function PrivacyPolicyPage() {
         If you apply for free access to a paid plan, we store the name, email address, website and
         note you send us, so we can decide and reply. It is deleted with your account, or when you ask us to.
       </p>
+      <h3>Reviews</h3>
+      <p>
+        If you leave a review inside MyKavo, we store your stars, what you wrote and whether we may show
+        it on our website. We only show it, with your first name, if you ticked that box. It is deleted with your account.
+      </p>
       <h3>Monitoring data</h3>
       <p>
         The core of MyKavo is the data you ask us to collect: the websites and URLs you choose to

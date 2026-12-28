@@ -12,6 +12,7 @@ import type { PrintReport } from "@/components/ask/ask-print";
 import { SelectionAsk } from "@/components/ask/ask-selection";
 import { isTypingTarget, ShortcutsDialog } from "@/components/ask/ask-shortcuts";
 import { AskSidebar, type QuotaView } from "@/components/ask/ask-sidebar";
+import { ReviewCard } from "@/components/reviews/review-card";
 import { mainUrl } from "@/lib/ask/host";
 import type { AnswerStyle } from "@/lib/ask/answer-style";
 import type { Briefing } from "@/lib/ask/briefing";
@@ -196,6 +197,8 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
   const target = useRef<{ host: string | null; sites: AskSite[] | null }>({ host: null, sites: null });
   const [editingLast, setEditingLast] = useState(false);
   const [report, setReport] = useState<PrintReport | null>(null);
+  // The answer the review question sits under, once the server says to ask.
+  const [reviewAt, setReviewAt] = useState<{ chat: string; answer: number } | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [checkState, setCheckState] = useState<ChecklistState>({});
@@ -1036,8 +1039,13 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
         void fetch("/api/ask/feedback", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ conversationId, answer: index, value: value ?? null }),
-        }).catch(() => undefined);
+          body: JSON.stringify({ conversationId, answer: index, value: value ?? null, canReview: true }),
+        })
+          .then(async (res) => {
+            const saved = (await res.json()) as { askReview?: boolean };
+            if (saved.askReview) setReviewAt({ chat: conversationId, answer: index });
+          })
+          .catch(() => undefined);
       }
       if (value) announce(value === "up" ? "Thanks for the feedback." : "Thanks. That helps us improve Kavo.");
     },
@@ -1531,6 +1539,17 @@ export function AskApp({ signedIn, initialQuestion }: { signedIn: boolean; initi
                       watchSite={i === messages.length - 1 ? watchSite : null}
                       onHideWatch={watchSite ? () => hideWatchSite(watchSite) : undefined}
                     />
+                    {reviewAt?.answer === i && reviewAt.chat === conversationId ? (
+                      <ReviewCard
+                        source="ask"
+                        monthly={quota?.credits.kind === "monthly"}
+                        className="mt-4"
+                        onClosed={() => setReviewAt(null)}
+                        onSent={(given) =>
+                          setQuota((q) => q && { ...q, credits: { ...q.credits, left: q.credits.left + given, total: q.credits.total + given } })
+                        }
+                      />
+                    ) : null}
                     </div>
                   ),
                 )}

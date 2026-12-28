@@ -100,6 +100,7 @@ export {
   type PerformanceDropSnapshot,
 } from "./templates";
 export { PILOT_ENDED_COPY, PILOT_ENDING_COPY, pilotAppliedEmail, pilotApprovedEmail, type PilotAppliedData, type PilotApprovedData } from "./pilot";
+export { lowReviewEmail, type LowReviewData } from "./reviews";
 export {
   AUTOMATIONS,
   AUTOMATION_KEYS,
