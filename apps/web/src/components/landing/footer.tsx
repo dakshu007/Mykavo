@@ -42,7 +42,7 @@ const SOCIAL_GLYPHS: Record<string, SocialGlyph> = {
  * One subject per column and never more than nine links, so no list runs off
  * on its own. Labels are short enough to stay on one line at every width.
  */
-const columns: { title: string; links: { href: string; label: string; tag?: "soon" | "beta" }[] }[] = [
+export const columns: { title: string; links: { href: string; label: string; tag?: "soon" | "beta" }[] }[] = [
   {
     title: "Product",
     links: [
@@ -129,7 +129,7 @@ const columns: { title: string; links: { href: string; label: string; tag?: "soo
   },
 ];
 
-const legal = [
+export const legal = [
   { href: "/privacy", label: "Privacy Policy" },
   { href: "/terms", label: "Terms of Service" },
   { href: "/cookies", label: "Cookie Policy" },
