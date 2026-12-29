@@ -36,7 +36,9 @@ git reset --hard "$REMOTE" --quiet
 docker compose -f infra/worker/compose.yml up -d --build
 docker image prune -f --filter "dangling=true" >/dev/null   # reclaim disk
 # Build cache grows with every deploy and is never cleaned on its own: by
-# October 2026 it had reached 28 GB of a 44 GB disk. Keep the last week's
-# (recent layers still speed up the next build), drop the rest.
-docker builder prune -f --filter "until=168h" >/dev/null || true
+# October 2026 it had reached 28 GB of a 44 GB disk. Every code change writes a
+# fresh copy of the whole app layer, so a busy week (64 deploys before
+# December 28, 2026) fills it again. This runs right after a build, so the
+# layers just reused count as used now and stay: the next build is as fast.
+docker builder prune -f --filter "until=24h" >/dev/null || true
 echo "[$(date -u +%FT%TZ)] worker now on ${REMOTE:0:7}"
