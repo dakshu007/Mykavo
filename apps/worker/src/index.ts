@@ -6,7 +6,7 @@
 
 import "dotenv/config";
 import { PgBoss } from "pg-boss";
-import { BrowserPool, getDefaultStorage } from "@mykavo/scanner";
+import { BrowserPool, browserSandboxProblem, getDefaultStorage } from "@mykavo/scanner";
 import {
   SCAN_WEBSITE_QUEUE,
   SCHEDULER_SWEEP_QUEUE,
@@ -498,6 +498,13 @@ async function main() {
   // Hourly disk, memory and processor reading of this server, for the same
   // page (see server-health.ts).
   const stopServerHealth = startServerHealth();
+
+  // Speed tests refuse to run without Chromium's sandbox, and for three months
+  // of 2026 they all failed here unnoticed. Say it at start instead.
+  void browserSandboxProblem().then((problem) => {
+    if (problem) logger.error("browser sandbox is not working", { error: problem });
+    else logger.info("browser sandbox works");
+  });
 
   async function shutdown(signal: string) {
     logger.info("shutting down", { signal });

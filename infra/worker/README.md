@@ -196,7 +196,10 @@ the tag to the same version.
 **Chromium won't start / sandbox errors.** `seccomp.json` is missing or the
 path is wrong. Do **not** work around it with `--no-sandbox`: scanned pages
 are untrusted and this container holds database and R2 credentials
-(`packages/scanner/src/lighthouse.ts` refuses it deliberately).
+(`packages/scanner/src/lighthouse.ts` refuses it deliberately). The worker logs
+`browser sandbox works` at start, or the reason it does not. The profile must
+allow `chroot` for everyone: the container has no capabilities, and
+Chromium needs it inside its own user namespace.
 
 **Disk fills up.** Check with `docker system df`. Build cache is the usual cause: `docker builder prune -af` clears it (update.sh already trims anything unused for a day after each deploy). `docker image prune -af` — `update.sh` does this after each
 deploy, but old build layers accumulate if it hasn't run.

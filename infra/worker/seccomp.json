@@ -63,6 +63,16 @@
 			"excludes": {}
 		},
 		{
+			"comment": "Chromium's sandbox calls chroot inside the user namespace it just made. compose.yml drops every capability, so the CAP_SYS_CHROOT rule below never applies; the kernel still refuses chroot outside such a namespace.",
+			"names": [
+				"chroot"
+			],
+			"action": "SCMP_ACT_ALLOW",
+			"args": [],
+			"includes": {},
+			"excludes": {}
+		},
+		{
 			"names": [
 				"accept",
 				"accept4",

@@ -53,7 +53,7 @@ Per-page budgets (spec §43): at most 300 requests and 25 MB of response data pe
 - Scanned website HTML is **never rendered unsanitized** in MyKavo UIs. Extracted values (titles, meta, h1s) are rendered as text, never as HTML.
 - Free-tool output renders extracted strings via React text nodes only (auto-escaped); no `dangerouslySetInnerHTML` on scanned content.
 - Screenshots are served from object storage via signed URLs, never proxied raw HTML.
-- Playwright runs target-site JavaScript inside Chromium's OS sandbox (never `--no-sandbox`; see `infra/worker/compose.yml`). The worker container holds database and storage credentials, which is why the egress layers in section 1.1 and 1.2 exist.
+- Target-site JavaScript runs inside Chromium's OS sandbox (`chromiumSandbox: true` in `browser-pool.ts`; Playwright leaves it off unless asked). The worker checks at start that the sandbox works and raises an alarm when it does not; page scans then continue without it, speed tests refuse to run. Until December 30, 2026 the server's `seccomp.json` blocked `chroot`, so page scans ran without the sandbox and every speed test failed. The worker container holds database and storage credentials, which is why the egress layers in section 1.1 and 1.2 exist.
 
 ## 3. Authentication & Authorization (Phase 1+)
 

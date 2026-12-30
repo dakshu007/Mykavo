@@ -23,6 +23,35 @@ export const SCAN_BROWSER_ARGS = [
   "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
 ];
 
+/** The line of a failed browser start that says why. */
+export function sandboxReason(message: string): string {
+  const lines = message.split("\n").map((l) => l.replace(/^.*?\[err\]\s*/, "").trim()).filter(Boolean);
+  const why = lines.find((l) => /Check failed|No usable sandbox|Failed to move to new namespace|FATAL|Operation not permitted/i.test(l));
+  return (why ?? lines[0] ?? "no reason given").slice(0, 300);
+}
+
+let sandboxCheck: Promise<string | null> | null = null;
+
+/**
+ * Whether Chromium can start inside its own OS sandbox on this machine: null
+ * when it can, otherwise the reason. Asked once per process.
+ *
+ * WHY: Playwright switches the sandbox OFF unless told otherwise, and a
+ * container whose seccomp profile blocks it cannot start a sandboxed browser
+ * at all. The worker reports the answer at start (index.ts), so neither is
+ * ever silent again.
+ */
+export function browserSandboxProblem(): Promise<string | null> {
+  sandboxCheck ??= chromium
+    .launch({ headless: true, chromiumSandbox: true, args: SCAN_BROWSER_ARGS, timeout: 30_000 })
+    .then(async (browser) => {
+      await browser.close().catch(() => {});
+      return null;
+    })
+    .catch((err: unknown) => sandboxReason(err instanceof Error ? err.message : String(err)));
+  return sandboxCheck;
+}
+
 export interface BrowserPoolOptions {
   /** Max concurrently open pages. Default 3. */
   maxConcurrentPages?: number;
@@ -64,6 +93,9 @@ export class BrowserPool {
     const egress = await this.egress;
     this.browser = await chromium.launch({
       headless: true,
+      // On wherever this machine allows it. Where it does not, scans keep
+      // running as before and the worker raises an alarm at start.
+      chromiumSandbox: (await browserSandboxProblem()) === null,
       args: SCAN_BROWSER_ARGS,
       // Playwright adds <-loopback> to the bypass list, so even loopback
       // URLs go to the proxy (which refuses them) instead of direct.
