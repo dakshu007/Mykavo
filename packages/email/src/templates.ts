@@ -1931,6 +1931,52 @@ export function appUpdateEmail(d: AppUpdateData, copy: EmailCopy = {}): { subjec
   return { subject, html: lifecycleShell(inner, d.unsubscribeUrl), text };
 }
 
+export interface AskKavoData {
+  name: string;
+  /** Host of their website, "your websites" for several, null for none. */
+  website: string | null;
+  /** Changes still waiting for review. */
+  openChanges: number;
+  /** Absolute. */
+  askUrl: string;
+  unsubscribeUrl: string;
+}
+
+/** Back to Ask Kavo: connect a site, ask what changed, ask how to fix it. */
+export function askKavoEmail(d: AskKavoData, copy: EmailCopy = {}): { subject: string; html: string; text: string } {
+  const def = DEFAULT_COPY.ask_kavo;
+  const website = d.website ?? "your website";
+  const changes = plural(d.openChanges, "change");
+  const vars = { firstName: firstNameOf(d.name), website, changes };
+  const subject = fillPlaceholders(pick(copy.subject, def.subject), vars);
+  const heading = fillPlaceholders(
+    pick(copy.heading, d.openChanges > 0 ? "Kavo found {changes} on {website}. Want to know what?" : def.heading),
+    vars,
+  );
+  const intro = fillPlaceholders(pick(copy.intro, def.intro), vars);
+  const cta = fillPlaceholders(pick(copy.buttonLabel, def.buttonLabel ?? ""), vars);
+  const steps = [
+    "Connect your site: paste the address.",
+    "Ask what changed: you get a plain answer, and whether it matters.",
+    "Ask how to fix it: Kavo gives you the steps. On Pro and Agency it can prepare the fix in your GitHub. Nothing goes live without your OK.",
+  ];
+  const inner = `
+    <h1 style="margin:0 0 14px;font-size:22px;font-weight:600;letter-spacing:-0.01em">${esc(heading)}</h1>
+    ${paragraphs(intro, "margin:0 0 14px;font-size:14px;color:#5c6270")}
+    <ol style="margin:0 0 22px;padding-left:20px;font-size:14px;color:#16181d">
+      ${steps.map((st) => `<li style="margin:0 0 6px">${esc(st)}</li>`).join("")}
+    </ol>
+    ${button(d.askUrl, cta)}
+    <p style="margin:22px 0 0;font-size:13px;color:#5c6270">Every account starts with free AI credits. No card needed.</p>
+  `;
+  const text =
+    `${heading}\n\n${intro}\n\n` +
+    steps.map((st, i) => `${i + 1}. ${st}`).join("\n") +
+    `\n\n${cta}: ${d.askUrl}\n\nEvery account starts with free AI credits. No card needed.` +
+    lifecycleTextFooter(d.unsubscribeUrl);
+  return { subject, html: lifecycleShell(inner, d.unsubscribeUrl), text };
+}
+
 export interface FlowCustomEmailData {
   name: string;
   subject: string;

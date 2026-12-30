@@ -280,6 +280,11 @@ export default function PrivacyPolicyPage() {
             <td>Your email address, alert content</td>
           </tr>
           <tr>
+            <td>Customer.io (US) and Brevo</td>
+            <td>Welcome email, tips, product news and offers. You can unsubscribe in one click</td>
+            <td>Your email address, your first name, and simple facts about your account the email mentions, such as your website address and how many changes were found</td>
+          </tr>
+          <tr>
             <td>Sentry (US)</td>
             <td>Error alerts, so we can find and fix faults in MyKavo</td>
             <td>Technical error details (what failed, where in our code, internal ids and page path). Email addresses, website addresses, messages and page content are removed or never read before anything is sent</td>

@@ -90,7 +90,7 @@ export default function EmailMarketingScreen() {
   return (
     <Screen
       title="Email marketing"
-      subtitle={`${data.provider === "brevo" ? "Brevo" : "Resend"} · ${data.mykavo.accounts} contacts`}
+      subtitle={`${data.provider === "customerio" ? "Customer.io" : data.provider === "brevo" ? "Brevo" : "Resend"} · ${data.mykavo.accounts} contacts`}
       refreshing={refreshing}
       onRefresh={refresh}
     >

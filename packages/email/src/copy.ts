@@ -26,6 +26,7 @@ export const AUTOMATION_KEYS = [
   "day3_setup",
   "day6_android",
   "day10_offer",
+  "ask_kavo",
   "plugin_update",
   "app_update",
   "trial_ending",
@@ -102,6 +103,13 @@ export const DEFAULT_COPY: Record<AutomationKey, { subject: string; heading: str
     intro:
       "Hi {firstName}, you have been on MyKavo for {days} days. If one website checked once a week is not enough, Pro watches up to 8 websites every day - and for you it is {percent}% off: ${price} a month instead of ${regularPrice}.",
     buttonLabel: "Upgrade to Pro for ${price}",
+  },
+  ask_kavo: {
+    subject: "What changed on {website}? Ask Kavo",
+    heading: "Ask your website anything",
+    intro:
+      "Hi {firstName}, no reports to read. Ask Kavo in plain words. It checks {website} and tells you what it finds.",
+    buttonLabel: "Ask what changed",
   },
   plugin_update: {
     subject: "MyKavo for WordPress {version} is out",
@@ -192,6 +200,11 @@ export const PLACEHOLDERS: Record<AutomationKey, { token: string; meaning: strin
     { token: "{regularPrice}", meaning: "normal Pro price, e.g. 20" },
     { token: "{code}", meaning: "the discount code" },
     { token: "{days}", meaning: "days since signup when it is sent" },
+  ],
+  ask_kavo: [
+    { token: "{firstName}", meaning: "first name (dropped when unknown)" },
+    { token: "{website}", meaning: 'their website, or "your website"' },
+    { token: "{changes}", meaning: 'changes waiting for review, e.g. "2 changes"' },
   ],
   plugin_update: [
     { token: "{firstName}", meaning: "first name (dropped when unknown)" },

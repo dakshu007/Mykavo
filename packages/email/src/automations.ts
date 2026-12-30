@@ -24,6 +24,8 @@ import {
   DAY6_ANDROID_SUBJECT,
   FIRST_WEBSITE_NUDGE_SUBJECT,
   appUpdateEmail,
+  askKavoEmail,
+  type AskKavoData,
   baselineReadyEmail,
   pluginUpdateEmail,
   day10OfferEmail,
@@ -54,6 +56,8 @@ import {
   trialStartedEmail,
   monitoringPausedEmail,
 } from "./templates";
+import type { CustomerIoDesign } from "./customerio";
+import { askKavoDesign, day10OfferDesign, day3StatsDesign, nameOnlyDesign, welcomeDesign } from "./customerio-designs";
 
 export { AUTOMATION_KEYS, DEFAULT_COPY, PLACEHOLDERS, isAutomationKey, type AutomationKey, type EmailCopy };
 
@@ -169,6 +173,16 @@ export const AUTOMATIONS: Record<AutomationKey, AutomationMeta> = {
     offer: true,
     legacySubject: { exact: DAY10_OFFER_SUBJECT },
   },
+  ask_kavo: {
+    key: "ask_kavo",
+    name: "Ask Kavo",
+    group: "Lifecycle series",
+    trigger: "When a flow sends it. Invites people to ask Kavo what changed and how to fix it.",
+    unsubscribable: true,
+    timing: null,
+    offer: false,
+    legacySubject: null,
+  },
   plugin_update: {
     key: "plugin_update",
     name: "WordPress plugin update",
@@ -256,7 +270,16 @@ export const FLOW_EMAIL_KEYS: AutomationKey[] = AUTOMATION_KEYS.filter(
 );
 
 /** Keys whose emails count against the REMINDER budget and carry unsubscribe. */
-export const LIFECYCLE_KEYS: AutomationKey[] = ["day3_stats", "day3_setup", "day6_android", "day10_offer"];
+export const LIFECYCLE_KEYS: AutomationKey[] = ["day3_stats", "day3_setup", "day6_android", "day10_offer", "ask_kavo"];
+
+/**
+ * Emails whose unsubscribe link is honoured. Welcome and "add your first
+ * website" are sent without one through Resend, but their Customer.io designs
+ * carry it, so a click there has to count too.
+ */
+export function honoursUnsubscribe(key: AutomationKey): boolean {
+  return AUTOMATIONS[key].unsubscribable || key === "welcome" || key === "first_website";
+}
 
 export interface AutomationSettings {
   enabled: boolean;
@@ -379,6 +402,7 @@ export type AutomationData =
   | { key: "day3_setup"; data: Day3SetupData }
   | { key: "day6_android"; data: Day6AndroidData }
   | { key: "day10_offer"; data: Omit<Day10OfferData, "code" | "percent" | "price" | "days"> }
+  | { key: "ask_kavo"; data: AskKavoData }
   | { key: "plugin_update"; data: PluginUpdateData }
   | { key: "app_update"; data: AppUpdateData }
   | { key: "trial_ending"; data: TrialEndingData }
@@ -393,6 +417,57 @@ export type AutomationData =
  * preview and the real email cannot disagree about the deal.
  */
 export function renderAutomation(
+  input: AutomationData,
+  settings: Record<AutomationKey, AutomationSettings>,
+): { subject: string; html: string; text: string; customerio?: CustomerIoDesign } {
+  const mail = renderPlain(input, settings);
+  const customerio = renderDesign(input, settings);
+  return customerio ? { ...mail, customerio } : mail;
+}
+
+/** Paid Pro's website limit (apps/web/src/config/plans.ts), as in the offer's own wording. */
+const PRO_WEBSITES = 8;
+
+function fullOffer(
+  data: Extract<AutomationData, { key: "day10_offer" }>["data"],
+  s: AutomationSettings | undefined,
+): Day10OfferData {
+  const percent = s?.offerPercent ?? DEFAULT_OFFER.percent;
+  return {
+    ...data,
+    code: s?.offerCode ?? DEFAULT_OFFER.code,
+    percent,
+    price: offerPrice(data.regularPrice, percent),
+    days: sendDay("day10_offer", s),
+  };
+}
+
+/** The designed Customer.io version, for the emails that have one. */
+function renderDesign(
+  input: AutomationData,
+  settings: Record<AutomationKey, AutomationSettings>,
+): CustomerIoDesign | undefined {
+  const copy = settings[input.key]?.copy ?? {};
+  switch (input.key) {
+    case "welcome":
+      return welcomeDesign(input.data, copy);
+    case "first_website":
+    case "day3_setup":
+    case "day6_android":
+      return nameOnlyDesign(input.key, input.data.name, copy);
+    case "day3_stats":
+      return day3StatsDesign(input.data, copy);
+    case "ask_kavo":
+      return askKavoDesign(input.data, copy);
+    case "day10_offer":
+      return day10OfferDesign(fullOffer(input.data, settings.day10_offer), copy, PRO_WEBSITES);
+    default:
+      return undefined;
+  }
+}
+
+/** The plain version: Resend, Brevo, and the backup when Customer.io refuses. */
+function renderPlain(
   input: AutomationData,
   settings: Record<AutomationKey, AutomationSettings>,
 ): { subject: string; html: string; text: string } {
@@ -414,6 +489,8 @@ export function renderAutomation(
       return day3SetupEmail(input.data, copy);
     case "day6_android":
       return day6AndroidEmail(input.data, copy);
+    case "ask_kavo":
+      return askKavoEmail(input.data, copy);
     case "plugin_update":
       return pluginUpdateEmail(input.data, copy);
     case "app_update":
@@ -428,20 +505,8 @@ export function renderAutomation(
       return trialStartedEmail(input.data, copy);
     case "inactive_clear_warning":
       return inactiveClearWarningEmail(input.data, copy);
-    case "day10_offer": {
-      const s = settings.day10_offer;
-      const percent = s?.offerPercent ?? DEFAULT_OFFER.percent;
-      return day10OfferEmail(
-        {
-          ...input.data,
-          code: s?.offerCode ?? DEFAULT_OFFER.code,
-          percent,
-          price: offerPrice(input.data.regularPrice, percent),
-          days: sendDay("day10_offer", s),
-        },
-        copy,
-      );
-    }
+    case "day10_offer":
+      return day10OfferEmail(fullOffer(input.data, settings.day10_offer), copy);
   }
 }
 
@@ -523,6 +588,8 @@ export function sampleAutomationData(key: AutomationKey, appBase: string, name: 
       return { key, data: { name, androidUrl: `${appBase}/android-app`, alertEmail: "you@example.com", notificationsUrl: `${appBase}/dashboard/notifications`, unsubscribeUrl } };
     case "day10_offer":
       return { key, data: { name, regularPrice: 20, upgradeUrl: `${appBase}/dashboard/billing`, unsubscribeUrl } };
+    case "ask_kavo":
+      return { key, data: { name, website: "northstar.example", openChanges: 2, askUrl: "https://ask.mykavo.app", unsubscribeUrl } };
     case "plugin_update":
       return {
         key,

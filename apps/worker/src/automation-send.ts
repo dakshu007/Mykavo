@@ -1,9 +1,10 @@
 /**
  * Sending one automated email, and reading what optional email an account
- * already got. Optional (unsubscribable) email goes through the promotional
- * provider - Brevo once configured - and everything else through Resend. Shared by the lifecycle series and the Automation Tool's
- * flow engine, so both record sends the same way and both respect the same
- * one-optional-email-a-day spacing.
+ * already got. Optional (unsubscribable) email, and any email with a
+ * Customer.io design once Customer.io is connected, goes through the
+ * promotional provider; everything else through Resend. Shared by the
+ * lifecycle series and the Automation Tool's flow engine, so both record
+ * sends the same way and respect the same one-optional-email-a-day spacing.
  */
 
 import { prisma, recordAutomationSend } from "@mykavo/database";
@@ -11,13 +12,15 @@ import {
   LIFECYCLE_KEYS,
   LIFECYCLE_SUBJECT_PREFIXES,
   lifecycleHeaders,
+  marketingProvider,
   sendEmail,
   sendMarketingEmail,
+  type CustomerIoDesign,
 } from "@mykavo/email";
 import type { Automations } from "./automation-settings";
 import { appBase } from "./automation-data";
 
-type Mail = { subject: string; html: string; text: string };
+type Mail = { subject: string; html: string; text: string; customerio?: CustomerIoDesign };
 
 export interface OptionalSend {
   /** Send-log key: a built-in key, or flow:<flowId>:<stepId>. Null before the log existed. */
@@ -32,7 +35,7 @@ export interface OptionalSend {
  */
 export async function optionalHistory(workspaceId: string, a: Automations): Promise<OptionalSend[]> {
   const legacy = LIFECYCLE_SUBJECT_PREFIXES.map((p) => ({ subject: { startsWith: p } }));
-  const base = { workspaceId, channelType: "EMAIL" as const, status: "SENT" as const };
+  const base = { workspaceId, channelType: "EMAIL" as const, status: { in: ["SENT" as const, "PENDING" as const] } };
   if (!a.ready) {
     const rows = await prisma.notification.findMany({ where: { ...base, OR: legacy }, select: { subject: true, sentAt: true } });
     return rows.map((r) => ({ ...r, key: null }));
@@ -76,30 +79,40 @@ export async function sendAutomatedEmail(input: {
   // The subject never depends on the unsubscribe link, so render once to
   // learn it, record the row, then render with the row's own link.
   const draft = input.render("");
+  const designed = marketingProvider() === "customerio" && draft.customerio !== undefined;
   const row = await prisma.$transaction(async (tx) => {
     const created = await tx.notification.create({
-      data: { workspaceId: input.workspaceId, channelType: "EMAIL", recipient: input.to, subject: draft.subject, status: "PENDING" },
+      data: { workspaceId: input.workspaceId, channelType: "EMAIL", recipient: input.to, subject: designed ? draft.customerio!.subject : draft.subject, status: "PENDING" },
       select: { id: true },
     });
     await recordAutomationSend(tx, { notificationId: created.id, automationKey: input.key }, input.a.ready);
     return created;
   });
-  const mail = input.unsubscribable ? input.render(`${appBase}/unsubscribe?n=${row.id}`) : draft;
+  const unsubscribeUrl = `${appBase}/unsubscribe?n=${row.id}`;
+  const optional = input.unsubscribable || designed;
+  const mail = optional ? input.render(unsubscribeUrl) : draft;
   const message = {
     to: [input.to],
     subject: mail.subject,
     html: mail.html,
     text: mail.text,
-    headers: input.unsubscribable ? lifecycleHeaders(`${appBase}/api/email/unsubscribe?n=${row.id}`) : undefined,
+    headers: optional ? lifecycleHeaders(`${appBase}/api/email/unsubscribe?n=${row.id}`) : undefined,
+    ...(designed && mail.customerio
+      ? { customerio: { ...mail.customerio, data: { ...mail.customerio.data, unsubscribe_url: unsubscribeUrl } } }
+      : {}),
   };
-  // Optional mail goes out on the promotional stream (Brevo when set up);
-  // anything an account needs stays on Resend.
-  const result = input.unsubscribable
+  // Optional and designed mail goes out on the promotional stream; anything
+  // else an account needs stays on Resend.
+  const result = optional
     ? await sendMarketingEmail(message, [input.key.startsWith("flow:") ? "flow" : input.key.endsWith("_update") ? "product-update" : "lifecycle"])
     : await sendEmail(message);
   await prisma.notification.update({
     where: { id: row.id },
-    data: { status: result.ok ? "SENT" : "FAILED", sentAt: result.ok ? new Date() : null, errorMessage: result.error ?? null },
+    data: {
+      // Customer.io refused it and the plain version went instead: record what was really sent.
+      ...(designed && result.provider !== "customerio" ? { subject: mail.subject } : {}),
+      status: result.ok ? "SENT" : "FAILED", sentAt: result.ok ? new Date() : null, errorMessage: result.error ?? null,
+    },
   });
   return { ok: result.ok, notificationId: row.id, error: result.error };
 }

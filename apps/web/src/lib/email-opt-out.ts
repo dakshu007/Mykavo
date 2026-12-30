@@ -1,5 +1,13 @@
 import { isMissingTableError, prisma } from "@mykavo/database";
-import { AUTOMATIONS, brevoBlocklist, brevoConfigured, isAutomationKey, isLifecycleSubject } from "@mykavo/email";
+import {
+  brevoBlocklist,
+  brevoConfigured,
+  customerIoPeopleConfigured,
+  customerIoUnsubscribe,
+  honoursUnsubscribe,
+  isAutomationKey,
+  isLifecycleSubject,
+} from "@mykavo/email";
 import { logger } from "@/lib/logger";
 
 /**
@@ -40,7 +48,7 @@ async function findLifecycleNotification(id: string): Promise<Row> {
   // emails from Automation Tool flows.
   const lifecycle = key
     ? isAutomationKey(key)
-      ? AUTOMATIONS[key].unsubscribable
+      ? honoursUnsubscribe(key)
       : key.startsWith("flow:")
     : isLifecycleSubject(n.subject);
   return lifecycle ? { recipient: n.recipient, subject: n.subject } : null;
@@ -65,6 +73,13 @@ export async function optOutByNotificationId(
     if (brevoConfigured()) {
       await brevoBlocklist(email).catch((err: unknown) =>
         logger.warn("brevo blocklist failed; the contact sync will retry", {
+          error: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    }
+    if (customerIoPeopleConfigured()) {
+      await customerIoUnsubscribe(email).catch((err: unknown) =>
+        logger.warn("customer.io unsubscribe failed; MyKavo's own record still blocks every send", {
           error: err instanceof Error ? err.message : String(err),
         }),
       );

@@ -1,0 +1,36 @@
+<x-base :font-family="globalStyles.fonts.primary_zwyz3d795xjx" :font-size="16" :line-height="1.6" color-scheme="light dark" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">
+  <x-hidden-text>The Android app is free on every plan.</x-hidden-text>
+  <x-section width="560px" :padding="{ small: `0px 0px`, medium: `32px 0px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :outer-background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Email">
+    <x-box padding="0px" background-color="#151515" data-layer-label="Kavo banner">
+      <x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4DQN8ZE3DEQAT853NJ6ACW.gif" alt="MyKavo. Kavo cheers next to a phone with an alert" width="100%" margin="0" align="center" href="https://mykavo.app/android-app" />
+    </x-box>
+    <x-box :padding="{ small: `28px 24px 8px 24px`, medium: `36px 40px 8px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Intro">
+      <x-heading-1 :font-size="{ small: 28, medium: 34 }" :line-height="1.25" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)">{{ trigger.heading | default: "Take Kavo with you" | escape }}</x-heading-1>
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">{% if trigger.intro %}{{ trigger.intro | escape }}{% else %}Hi {{ trigger.first_name | default: "there" | escape }}, a broken checkout at 2 AM should not wait until you open your laptop. The MyKavo Android app tells you on your phone.{% endif %}</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `16px 24px 28px 24px`, medium: `16px 40px 32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Button">
+      <x-cta href="https://mykavo.app/android-app" align="left" margin="0" background="#ffd400" color="#151515" hover-background="#ffe253" font-weight="700" border-radius="10px" padding="14px 28px">{{ trigger.button | default: "Get the Android app" | escape }}</x-cta>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 12px 24px`, medium: `28px 40px 16px 40px` }" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="What you get">
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Alerts">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4739R01Z7RMY6Y5GHH0AV3.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 20px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Alerts on your phone</strong><br>For every High and Critical change.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Before and now">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YPPCD3CHW1B8V6YNV3QW.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 20px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Before and now, side by side</strong><br>See the change and decide in seconds.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Ask Kavo">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YSHXM46HZTK8GBRMS4ET.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 10px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Ask Kavo is inside</strong><br>Ask what changed and what to do, from anywhere.</x-paragraph></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `28px 24px`, medium: `32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Free">
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>It is free on every plan.</strong> Your email alerts stay on too. <a href="https://mykavo.app/dashboard/notifications" style="color: inherit">Choose where alerts go</a>.</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 32px 24px`, medium: `24px 40px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Footer">
+      <x-paragraph :font-size="13" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">Questions? Just reply. A real person reads it.</x-paragraph>
+      <x-paragraph :font-size="13" margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">You got this email because you created a MyKavo account. Website alerts are separate.<br>MyKavo, [postal address: set in Customer.io]<br><a class="untracked" href="{% if trigger.unsubscribe_url %}{{ trigger.unsubscribe_url }}{% else %}{% unsubscribe_url %}{% endif %}" style="color: inherit">Unsubscribe</a></x-paragraph>
+    </x-box>
+  </x-section>
+</x-base>

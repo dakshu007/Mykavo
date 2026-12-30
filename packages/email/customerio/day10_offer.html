@@ -1,0 +1,38 @@
+<x-base :font-family="globalStyles.fonts.primary_zwyz3d795xjx" :font-size="16" :line-height="1.6" color-scheme="light dark" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">
+  <x-hidden-text>Daily scans, more websites, and your own discount code.</x-hidden-text>
+  <x-section width="560px" :padding="{ small: `0px 0px`, medium: `32px 0px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :outer-background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Email">
+    <x-box padding="0px" background-color="#151515" data-layer-label="Kavo banner">
+      <x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YFTFY91VRPEZE8HXBW5B.gif" alt="MyKavo. Kavo cheers next to a green bag" width="100%" margin="0" align="center" href="https://mykavo.app" />
+    </x-box>
+    <x-box :padding="{ small: `28px 24px 24px 24px`, medium: `36px 40px 28px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Intro">
+      <x-heading-1 :font-size="{ small: 28, medium: 34 }" :line-height="1.25" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)">{% if trigger.heading %}{{ trigger.heading | escape }}{% elsif trigger.percent %}{{ trigger.percent }}% off MyKavo Pro{% else %}A discount on MyKavo Pro{% endif %}</x-heading-1>
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">{% if trigger.intro %}{{ trigger.intro | escape }}{% else %}Hi {{ trigger.first_name | default: "there" | escape }}, if one check a week is not enough, let Kavo look every day.{% if trigger.price %} For you, Pro is ${{ trigger.price }} a month instead of ${{ trigger.regular_price }}.{% endif %}{% endif %}</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `0px 24px 28px 24px`, medium: `0px 40px 32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Code and button">
+      {% if trigger.code %}<x-box padding="16px 20px" border-style="dashed" border-width="2px" :border-color="{ light: `#151515`, dark: `#ffd400` }" border-radius="10px" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="Code"><x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">Your code: <strong style="letter-spacing: 1px">{{ trigger.code | escape }}</strong><br><span style="font-size: 13px">Type it at checkout.</span></x-paragraph></x-box><x-spacer :size="20" />{% endif %}
+      <x-cta href="https://mykavo.app/dashboard/billing" align="left" margin="0" background="#ffd400" color="#151515" hover-background="#ffe253" font-weight="700" border-radius="10px" padding="14px 28px">{{ trigger.button | default: "Move to Pro" | escape }}</x-cta>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 12px 24px`, medium: `28px 40px 16px 40px` }" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="What Pro adds">
+      <x-heading-2 :font-size="{ small: 20, medium: 22 }" :line-height="1.35" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)">What Pro adds</x-heading-2>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Daily">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YR20M6AZHVH391DTMG14.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 20px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>A scan every day</strong><br>The Free plan looks once a week.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Websites">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4734A0Y90HHCE1Q82T14VR.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 20px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>{% if trigger.max_websites %}Up to {{ trigger.max_websites }} websites{% else %}More websites and pages{% endif %}</strong><br>Room for your clients, not only one site.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Ask Kavo">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YSHXM46HZTK8GBRMS4ET.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 10px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>More of Ask Kavo</strong><br>AI credits every month, and fixes prepared in your GitHub.</x-paragraph></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `28px 24px`, medium: `32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Happy on Free">
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Happy on Free?</strong> That is fine. It stays free and Kavo keeps watching.</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 32px 24px`, medium: `24px 40px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Footer">
+      <x-paragraph :font-size="13" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">Questions about plans? Just reply. A real person reads it.</x-paragraph>
+      <x-paragraph :font-size="13" margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">You got this email because you created a MyKavo account.<br>MyKavo, [postal address: set in Customer.io]<br><a class="untracked" href="{% if trigger.unsubscribe_url %}{{ trigger.unsubscribe_url }}{% else %}{% unsubscribe_url %}{% endif %}" style="color: inherit">Unsubscribe</a></x-paragraph>
+    </x-box>
+  </x-section>
+</x-base>

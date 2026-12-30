@@ -1,0 +1,57 @@
+<x-base :font-family="globalStyles.fonts.primary_zwyz3d795xjx" :font-size="16" :line-height="1.6" color-scheme="light dark" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">
+  <x-hidden-text>Ask in plain words. Kavo checks your real website and answers.</x-hidden-text>
+  <x-section width="560px" :padding="{ small: `0px 0px`, medium: `32px 0px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :outer-background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Email">
+    <x-box padding="0px" background-color="#151515" data-layer-label="Kavo banner">
+      <x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4DQJ4XWXFE8GRAHK3T8CYP.gif" alt="MyKavo. Kavo with a crown is typing an answer" width="100%" margin="0" align="center" href="https://ask.mykavo.app" />
+    </x-box>
+    <x-box :padding="{ small: `28px 24px 8px 24px`, medium: `36px 40px 8px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Intro">
+      <x-heading-1 :font-size="{ small: 28, medium: 34 }" :line-height="1.25" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)">{% if trigger.heading %}{{ trigger.heading | escape }}{% elsif trigger.changes_line %}Kavo found {{ trigger.changes_line | escape }}. Want to know what?{% else %}Ask your website anything{% endif %}</x-heading-1>
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">{% if trigger.intro %}{{ trigger.intro | escape }}{% else %}Hi {{ trigger.first_name | default: "there" | escape }}, no reports to read. Ask Kavo in plain words. It checks {{ trigger.website | default: "your website" | escape }} and tells you what it finds.{% endif %}</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `16px 24px 28px 24px`, medium: `16px 40px 32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Button">
+      <x-cta href="https://ask.mykavo.app/?q=What%20changed%20on%20my%20website%20this%20week%2C%20and%20does%20it%20matter%3F" align="left" margin="0" background="#ffd400" color="#151515" hover-background="#ffe253" font-weight="700" border-radius="10px" padding="14px 28px">{{ trigger.button | default: "Ask what changed" | escape }}</x-cta>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px`, medium: `28px 40px` }" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="Example chat">
+      <x-paragraph :font-size="13" font-weight="700" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">Example chat</x-paragraph>
+      <x-row :layout="[18, 82]" :gap="0" data-layer-label="You 1">
+        <x-column vertical-align="top"><x-paragraph margin="0">&nbsp;</x-paragraph></x-column>
+        <x-column vertical-align="top"><x-box padding="12px 16px" background="#ffd400" border-radius="14px 14px 2px 14px"><x-paragraph margin="0" color="#151515">What changed on my site this week?</x-paragraph></x-box></x-column>
+      </x-row>
+      <x-spacer :size="12" />
+      <x-row :layout="[82, 18]" :gap="0" data-layer-label="Kavo 1">
+        <x-column vertical-align="top"><x-box padding="12px 16px" border-style="solid" border-width="2px" :border-color="{ light: `#151515`, dark: `#ffd400` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" border-radius="14px 14px 14px 2px"><x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Kavo:</strong> Two things. The Buy button is gone from your pricing page. Your home page title is new. Fix the button first.</x-paragraph></x-box></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0">&nbsp;</x-paragraph></x-column>
+      </x-row>
+      <x-spacer :size="12" />
+      <x-row :layout="[50, 50]" :gap="0" data-layer-label="You 2">
+        <x-column vertical-align="top"><x-paragraph margin="0">&nbsp;</x-paragraph></x-column>
+        <x-column vertical-align="top"><x-box padding="12px 16px" background="#ffd400" border-radius="14px 14px 2px 14px"><x-paragraph margin="0" color="#151515">How do I fix it?</x-paragraph></x-box></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `28px 24px 12px 24px`, medium: `32px 40px 16px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Three steps">
+      <x-heading-2 :font-size="{ small: 20, medium: 22 }" :line-height="1.35" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)">Connect, ask, fix</x-heading-2>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Connect">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4DQT46YQD5JS0MKZJ3ANK9.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>1. Connect your site</strong><br>Paste the address. Kavo remembers how every page should look.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Ask">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YSHXM46HZTK8GBRMS4ET.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>2. Ask what changed</strong><br>You get a plain answer: what it was, what it is now, and if it matters.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Fix">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4DRPMFG5CZ8D618FNW3Q1S.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>3. Ask how to fix it</strong><br>Kavo gives you the steps. On Pro and Agency it can prepare the fix in your GitHub. Nothing goes live without your OK.</x-paragraph></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px`, medium: `28px 40px 32px 40px` }" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="Tap a question">
+      <x-heading-2 :font-size="{ small: 20, medium: 22 }" :line-height="1.35" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)">Or tap a question</x-heading-2>
+      <x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><a href="https://ask.mykavo.app/?q=Can%20Google%20find%20all%20my%20important%20pages%3F" style="color: inherit; font-weight: 700">Can Google find all my important pages?</a></x-paragraph>
+      <x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><a href="https://ask.mykavo.app/?q=Is%20anything%20broken%20on%20my%20website%20right%20now%3F" style="color: inherit; font-weight: 700">Is anything broken on my website right now?</a></x-paragraph>
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><a href="https://ask.mykavo.app/?q=What%20should%20I%20fix%20first%20on%20my%20website%3F" style="color: inherit; font-weight: 700">What should I fix first?</a></x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 32px 24px`, medium: `24px 40px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Footer">
+      <x-paragraph :font-size="13" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">Every account starts with free AI credits. No card needed.</x-paragraph>
+      <x-paragraph :font-size="13" margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">You got this email because you created a MyKavo account.<br>MyKavo, [postal address: set in Customer.io]<br><a class="untracked" href="{% if trigger.unsubscribe_url %}{{ trigger.unsubscribe_url }}{% else %}{% unsubscribe_url %}{% endif %}" style="color: inherit">Unsubscribe</a></x-paragraph>
+    </x-box>
+  </x-section>
+</x-base>

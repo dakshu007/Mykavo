@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma, recordAutomationSend } from "@mykavo/database";
-import { AUTOMATIONS, lifecycleHeaders, sendEmail, sendMarketingEmail, validateSettings } from "@mykavo/email";
+import { AUTOMATIONS, lifecycleHeaders, marketingProvider, sendEmail, sendMarketingEmail, validateSettings } from "@mykavo/email";
 import { displayPersonName } from "@mykavo/shared";
 import { automationRequest, readJson } from "@/lib/automations-api";
 import { appBase, loadSettings, renderPreview } from "@/lib/automations-admin";
@@ -27,7 +27,9 @@ export async function POST(request: Request, { params }: Params) {
   if (!result.ok) return NextResponse.json({ error: "Check the highlighted fields.", errors: result.errors }, { status: 400 });
 
   const mail = renderPreview(req.key, settings, result.settings, displayPersonName(req.name, req.email));
-  const subject = `[Test] ${mail.subject}`;
+  // The designed version when Customer.io sends this one, as customers get it.
+  const design = marketingProvider() === "customerio" ? mail.customerio : undefined;
+  const subject = `[Test] ${design?.subject ?? mail.subject}`;
   const unsubscribable = AUTOMATIONS[req.key].unsubscribable;
   const message = {
     to: [req.email],
@@ -37,9 +39,12 @@ export async function POST(request: Request, { params }: Params) {
     // The sample unsubscribe link does nothing; the header is here so the
     // test looks exactly like the real email in the inbox.
     headers: unsubscribable ? lifecycleHeaders(`${appBase}/api/email/unsubscribe?n=preview`) : undefined,
+    ...(design
+      ? { customerio: { ...design, subject, data: { ...design.data, unsubscribe_url: `${appBase}/unsubscribe?n=preview` } } }
+      : {}),
   };
-  // Through the same provider the real email uses (Brevo for optional mail).
-  const sent = unsubscribable ? await sendMarketingEmail(message, ["test"]) : await sendEmail(message);
+  // Through the same provider the real email uses (the promotional one for optional and designed mail).
+  const sent = unsubscribable || design ? await sendMarketingEmail(message, ["test"]) : await sendEmail(message);
 
   // Recorded so it counts against the email budget like any other send.
   const member = await prisma.workspaceMember.findFirst({

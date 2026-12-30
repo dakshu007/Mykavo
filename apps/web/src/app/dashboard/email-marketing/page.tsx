@@ -129,13 +129,13 @@ function Setup({ o }: { o: MarketingOverview }) {
 }
 
 /** Who sends what: account email on Resend, promotional email on Brevo. */
-function Routing({ onBrevo }: { onBrevo: boolean }) {
+function Routing({ separate }: { separate: boolean }) {
   const rows: { name: string; note: string; items: string[]; active: boolean }[] = [
     {
       name: "Brevo",
       note: "Promotional. Every email carries an unsubscribe link.",
       items: ["Day 3 / 6 / 10 lifecycle series", "Automation Tool flows", "Campaigns from this page", "Unsubscribes synced both ways"],
-      active: onBrevo,
+      active: separate,
     },
     {
       name: "Resend",
@@ -183,7 +183,8 @@ export default async function EmailMarketingPage() {
   const now = new Date();
   const o = await getMarketingOverview();
   const log = await loadSentLog(o.campaigns, now);
-  const onBrevo = o.provider === "brevo";
+  // Promotional mail has its own provider, apart from the alerts on Resend.
+  const separate = o.provider !== "resend";
 
   // If Brevo's event log could not be read, fall back to its aggregated
   // report for the automated part, so the headline still has numbers.
@@ -211,12 +212,16 @@ export default async function EmailMarketingPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <Micro className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className={cn("inline-flex items-center gap-1.5", onBrevo ? "text-success-strong" : "text-warning-strong")}>
+            <span className={cn("inline-flex items-center gap-1.5", separate ? "text-success-strong" : "text-warning-strong")}>
               <span className="relative flex size-2">
-                {onBrevo && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
-                <span className={cn("relative inline-flex size-2 rounded-full", onBrevo ? "bg-success" : "bg-warning")} />
+                {separate && <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" />}
+                <span className={cn("relative inline-flex size-2 rounded-full", separate ? "bg-success" : "bg-warning")} />
               </span>
-              {onBrevo ? "Sending through Brevo" : o.forcedResend ? "Forced to Resend" : "Brevo not connected"}
+              {o.provider === "customerio"
+                ? "Sending through Customer.io"
+                : o.provider === "brevo"
+                  ? "Sending through Brevo"
+                  : o.forcedResend ? "Forced to Resend" : "Brevo not connected"}
             </span>
             {o.account && (
               <>
@@ -353,11 +358,11 @@ export default async function EmailMarketingPage() {
         </Panel>
 
         <Panel eyebrow="Routing" title="Who sends what">
-          <Routing onBrevo={onBrevo} />
+          <Routing separate={separate} />
         </Panel>
       </div>
 
-      {onBrevo && <CampaignPeopleSection />}
+      {separate && <CampaignPeopleSection />}
 
       <p className="flex flex-wrap items-center gap-2 text-[12px] text-ink-faint">
         <AlertTriangle className="size-3.5" aria-hidden />
