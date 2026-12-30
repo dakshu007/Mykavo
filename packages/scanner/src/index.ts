@@ -1,4 +1,4 @@
-export { BrowserPool, SCAN_BROWSER_ARGS, type BrowserPoolOptions } from "./browser-pool";
+export { BrowserPool, SCAN_BROWSER_ARGS, browserSandboxProblem, sandboxReason, type BrowserPoolOptions } from "./browser-pool";
 export {
   scanPage,
   compressScreenshot,
