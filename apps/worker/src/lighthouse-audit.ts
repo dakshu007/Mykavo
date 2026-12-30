@@ -22,6 +22,13 @@ import { logger } from "./logger";
 
 const dashboardBase = process.env.APP_URL ?? "http://localhost:3000";
 
+/**
+ * A drop is only news against a recent score. After a gap (audits failed here
+ * from September to December 2026) the old score says nothing about what just
+ * changed, so the first audit after it starts a new line without an alert.
+ */
+const DROP_COMPARE_WINDOW_MS = 35 * 24 * 60 * 60 * 1000;
+
 /** Previous completed audit of the same page, for the drop comparison. */
 interface PreviousAudit {
   performanceScore: number | null;
@@ -202,7 +209,10 @@ export async function runLighthouseAuditJob(auditId: string): Promise<void> {
         url: audit.url,
         status: "COMPLETED",
         id: { not: audit.id },
-        createdAt: { lt: audit.createdAt },
+        createdAt: {
+          lt: audit.createdAt,
+          gte: new Date(audit.createdAt.getTime() - DROP_COMPARE_WINDOW_MS),
+        },
       },
       orderBy: { createdAt: "desc" },
       select: {
