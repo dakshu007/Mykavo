@@ -21,10 +21,11 @@
  * de-duplication and delivery.
  */
 
-import { getActiveTrial, prisma, recordAutomationSend } from "@mykavo/database";
-import { renderAutomation, sendEmail } from "@mykavo/email";
+import { getActiveTrial, prisma } from "@mykavo/database";
+import { renderAutomation } from "@mykavo/email";
 import { PILOT_DAYS, PLAN_WEBSITE_LIMITS, TRIAL_DAYS, TRIAL_MAX_WEBSITES, displayPersonName } from "@mykavo/shared";
 import { loadAutomations, sentBy } from "./automation-settings";
+import { sendAutomatedEmail } from "./automation-send";
 import { logger } from "./logger";
 
 const appBase = (process.env.APP_URL ?? "https://mykavo.app").replace(/\/+$/, "");
@@ -87,13 +88,13 @@ export async function runWelcomeEmailJob(userId: string): Promise<void> {
   // embarrassment. The ledger is the Notification table rather than a new
   // column, so the welcome also shows up wherever notification history does.
   //
-  // Only a SENT row blocks a retry: a FAILED or PENDING one means the last
-  // attempt did not land, and that should be tried again.
+  // A FAILED row means the last attempt did not land, so that is tried again.
+  // A PENDING one was cut off mid-send and may have arrived: not repeated.
   const already = await prisma.notification.findFirst({
     where: {
       workspaceId,
       channelType: "EMAIL",
-      status: "SENT",
+      status: { in: ["SENT", "PENDING"] },
       ...sentBy("welcome", automations),
     },
     select: { id: true },
@@ -122,27 +123,14 @@ export async function runWelcomeEmailJob(userId: string): Promise<void> {
     automations.settings,
   );
 
-  const result = await sendEmail({
-    to: [user.email],
-    subject: mail.subject,
-    html: mail.html,
-    text: mail.text,
+  const result = await sendAutomatedEmail({
+    workspaceId,
+    to: user.email,
+    key: "welcome",
+    unsubscribable: false,
+    a: automations,
+    render: () => mail,
   });
-
-  const row = await prisma.notification.create({
-    select: { id: true },
-    data: {
-      workspaceId,
-      channelType: "EMAIL",
-      recipient: user.email,
-      subject: mail.subject,
-      status: result.ok ? "SENT" : "FAILED",
-      sentAt: result.ok ? new Date() : null,
-      errorMessage: result.error ?? null,
-    },
-  });
-
-  await recordAutomationSend(prisma, { notificationId: row.id, automationKey: "welcome" }, automations.ready);
 
   if (!result.ok) {
     // Thrown, not swallowed: pg-boss retries this queue, and a transient
@@ -150,5 +138,5 @@ export async function runWelcomeEmailJob(userId: string): Promise<void> {
     throw new Error(`welcome email failed for ${userId}: ${result.error ?? "unknown"}`);
   }
 
-  logger.info("welcome email sent", { userId, workspaceId, provider: result.provider });
+  logger.info("welcome email sent", { userId, workspaceId });
 }

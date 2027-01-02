@@ -14,7 +14,8 @@
  *   - At most one optional email a day per account, counting the built-in
  *     lifecycle series too. Too soon: wait until the gap has passed.
  *   - Unsubscribed accounts stop; workspaces with email off skip emails.
- *   - A built-in email an account already got is never sent twice.
+ *   - An email an account already got is never sent twice. One whose send was
+ *     cut off half way counts as sent: it may well have arrived.
  *   - "Stop when the account upgrades" ends runs on paid plans. The Pro
  *     trial is not paid, so its runs carry on, but the built-in Pro offer
  *     (day10_offer) is skipped for it.
@@ -24,7 +25,7 @@
  */
 
 import { isMissingTableError, prisma, type AutomationFlow, type AutomationFlowRun } from "@mykavo/database";
-import { AUTOMATIONS, flowCustomEmail, isAutomationKey, renderAutomation } from "@mykavo/email";
+import { AUTOMATIONS, customDesign, flowCustomEmail, isAutomationKey, renderAutomation, type CustomerIoDesign, type FlowCustomEmailData } from "@mykavo/email";
 import {
   LIFECYCLE_MIN_GAP_MS,
   displayPersonName,
@@ -174,6 +175,11 @@ async function advance(
       await skip("Email is switched off for this workspace.");
       continue;
     }
+    // A reminder, not something the account needs: no opted-out person gets it.
+    if (builtin === "first_website" && facts.optedOut) {
+      await skip("Unsubscribed from optional emails.");
+      continue;
+    }
     if (unsubscribable && facts.optedOut) {
       await finish("STOPPED", "Unsubscribed from optional emails.", step.id);
       return done();
@@ -187,7 +193,7 @@ async function advance(
       where: {
         workspaceId,
         channelType: "EMAIL",
-        status: "SENT",
+        status: { in: ["SENT", "PENDING"] },
         ...(builtin ? sentBy(builtin, a) : { automationSend: { is: { automationKey: key, isTest: false } } }),
       },
       select: { id: true },
@@ -212,7 +218,7 @@ async function advance(
       }
     }
 
-    let render: (unsubscribeUrl: string) => { subject: string; html: string; text: string };
+    let render: (unsubscribeUrl: string) => { subject: string; html: string; text: string; customerio?: CustomerIoDesign };
     if (builtin) {
       const data = await buildAutomationData(builtin, ctx, "");
       if (!data) {
@@ -226,8 +232,8 @@ async function advance(
           ? `${appBase}${email.buttonUrl}`
           : email.buttonUrl
         : `${appBase}/dashboard`;
-      render = (u) =>
-        flowCustomEmail({
+      render = (u) => {
+        const data: FlowCustomEmailData = {
           name: ctx.name,
           subject: email.subject,
           heading: email.heading,
@@ -235,7 +241,9 @@ async function advance(
           buttonLabel: email.buttonLabel,
           buttonUrl,
           unsubscribeUrl: u,
-        });
+        };
+        return { ...flowCustomEmail(data), customerio: customDesign(data) };
+      };
     } else {
       await skip("Unknown email.");
       continue;

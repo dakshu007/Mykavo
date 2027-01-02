@@ -5,6 +5,8 @@
  * free tier - no SDK, just their REST API.
  */
 
+import type { CustomerIoDesign } from "./customerio";
+
 export interface EmailMessage {
   to: string[];
   subject: string;
@@ -18,12 +20,15 @@ export interface EmailMessage {
   headers?: Record<string, string>;
   /** Where replies go, e.g. the person who sent a service request. */
   replyTo?: string;
+  /** The designed version, used when the mail goes out through Customer.io. */
+  customerio?: CustomerIoDesign;
 }
 
 export interface SendResult {
   ok: boolean;
-  provider: "console" | "resend" | "noop" | "brevo";
+  provider: "console" | "resend" | "noop" | "brevo" | "customerio";
   id?: string;
+  /** Why it failed; with ok:true, a note about a send that got no clear answer. */
   error?: string;
 }
 

@@ -52,6 +52,7 @@ import {
 } from "@mykavo/shared";
 import { loadAutomations, sentBy, type Automations } from "./automation-settings";
 import { resolveEmailConfig } from "./notify";
+import { sendAutomatedEmail } from "./automation-send";
 import { fullSyncDue, runBrevoSync } from "./brevo-sync";
 import { runFlows } from "./flow-engine";
 import { sendLifecycleEmails } from "./lifecycle-email";
@@ -72,7 +73,7 @@ const BREVO_CREDIT_RESERVE = 20;
  * Emails sent so far today and this month (UTC), read from the ledger.
  *
  * sentToday / sentThisMonth are what counts against RESEND's cap: once
- * promotional mail goes through Brevo, it is left out, so the Day 3 / 6 / 10
+ * promotional mail goes through another provider, it is left out, so the Day 3 / 6 / 10
  * series and flow emails no longer eat into the quota alerts rely on.
  */
 async function currentUsage(a: Automations): Promise<EmailUsage> {
@@ -80,24 +81,27 @@ async function currentUsage(a: Automations): Promise<EmailUsage> {
   const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const sent = { channelType: "EMAIL" as const, status: "SENT" as const };
-  // Optional mail: the lifecycle series and flow emails.
+  const provider = marketingProvider();
+  // Optional mail: the lifecycle series and flow emails. Through Customer.io,
+  // the designed welcome and first-website emails leave Resend's count too.
+  const offResendKeys = provider === "customerio" ? ["welcome", "first_website", ...LIFECYCLE_KEYS] : LIFECYCLE_KEYS;
   const promotional: Prisma.NotificationWhereInput = {
     OR: [
       ...LIFECYCLE_SUBJECT_PREFIXES.map((p) => ({ subject: { startsWith: p } })),
       ...(a.ready
         ? [
-            { automationSend: { is: { automationKey: { in: LIFECYCLE_KEYS } } } },
+            { automationSend: { is: { automationKey: { in: offResendKeys } } } },
             { automationSend: { is: { automationKey: { startsWith: "flow:" } } } },
           ]
         : []),
     ],
   };
-  const onBrevo = marketingProvider() === "brevo";
+  const offResend = provider !== "resend";
   const [allToday, allThisMonth, promoToday, promoThisMonth, remindersToday] = await Promise.all([
     prisma.notification.count({ where: { ...sent, sentAt: { gte: dayStart } } }),
     prisma.notification.count({ where: { ...sent, sentAt: { gte: monthStart } } }),
-    onBrevo ? prisma.notification.count({ where: { ...sent, sentAt: { gte: dayStart }, ...promotional } }) : 0,
-    onBrevo ? prisma.notification.count({ where: { ...sent, sentAt: { gte: monthStart }, ...promotional } }) : 0,
+    offResend ? prisma.notification.count({ where: { ...sent, sentAt: { gte: dayStart }, ...promotional } }) : 0,
+    offResend ? prisma.notification.count({ where: { ...sent, sentAt: { gte: monthStart }, ...promotional } }) : 0,
     // Every optional reminder shares one daily cap: the first-website nudge
     // and the Day 3 / 6 / 10 lifecycle series.
     prisma.notification.count({
@@ -130,7 +134,10 @@ async function currentUsage(a: Automations): Promise<EmailUsage> {
  * sent this hour rather than guessing.
  */
 async function promotionalAllowance(limits: EmailLimits, usage: EmailUsage): Promise<number> {
-  if (marketingProvider() !== "brevo") return emailAllowance("REMINDER", limits, usage);
+  const provider = marketingProvider();
+  if (provider === "resend") return emailAllowance("REMINDER", limits, usage);
+  // Customer.io has no daily credit count to ask for: the reminder ceiling is the limit.
+  if (provider === "customerio") return Math.max(0, limits.reminderDailyCap - usage.remindersToday);
   let credits: number;
   try {
     credits = sendCreditsLeft(await brevoAccount()) ?? Number.MAX_SAFE_INTEGER;
@@ -375,7 +382,7 @@ async function sendFirstWebsiteNudges(budget: number, a: Automations): Promise<n
         some: {},
         every: {
           websites: { none: {} },
-          notifications: { none: { status: "SENT", ...sentBy("first_website", a) } },
+          notifications: { none: { status: { in: ["SENT", "PENDING"] }, ...sentBy("first_website", a) } },
           notificationChannels: { none: { type: "EMAIL", enabled: false } },
         },
       },
@@ -395,6 +402,9 @@ async function sendFirstWebsiteNudges(budget: number, a: Automations): Promise<n
   for (const user of users) {
     const workspaceId = user.ownedWorkspaces[0]?.id;
     if (!workspaceId || !user.email) continue;
+    // A reminder: nobody who unsubscribed from optional email gets it.
+    const optedOut = await prisma.emailOptOut.findUnique({ where: { email: user.email.trim().toLowerCase() }, select: { id: true } });
+    if (optedOut) continue;
 
     const mail = renderAutomation(
       {
@@ -407,20 +417,14 @@ async function sendFirstWebsiteNudges(budget: number, a: Automations): Promise<n
       },
       a.settings,
     );
-    const result = await sendEmail({ to: [user.email], subject: mail.subject, html: mail.html, text: mail.text });
-    const row = await prisma.notification.create({
-      select: { id: true },
-      data: {
-        workspaceId,
-        channelType: "EMAIL",
-        recipient: user.email,
-        subject: mail.subject,
-        status: result.ok ? "SENT" : "FAILED",
-        sentAt: result.ok ? new Date() : null,
-        errorMessage: result.error ?? null,
-      },
+    const result = await sendAutomatedEmail({
+      workspaceId,
+      to: user.email,
+      key: "first_website",
+      unsubscribable: false,
+      a,
+      render: () => mail,
     });
-    await recordAutomationSend(prisma, { notificationId: row.id, automationKey: "first_website" }, a.ready);
     if (!result.ok) {
       logger.warn("first-website reminder failed, stopping this run", { userId: user.id, error: result.error });
       break;

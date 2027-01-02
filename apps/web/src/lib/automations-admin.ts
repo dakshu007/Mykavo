@@ -120,7 +120,7 @@ export function renderPreview(
   all: Record<AutomationKey, AutomationSettings>,
   draft: AutomationSettings,
   name: string,
-): { subject: string; html: string; text: string } {
+): ReturnType<typeof renderAutomation> {
   return renderAutomation(sampleAutomationData(key, appBase, name), { ...all, [key]: draft });
 }
 

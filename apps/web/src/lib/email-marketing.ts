@@ -10,6 +10,7 @@ import {
   brevoSenders,
   findAudiences,
   marketingProvider,
+  type MarketingProvider,
   marketingSender,
   sendCreditsLeft,
   type AudienceKey,
@@ -47,7 +48,7 @@ export interface AudienceRow {
 
 export interface MarketingOverview {
   configured: boolean;
-  provider: "brevo" | "resend";
+  provider: MarketingProvider;
   forcedResend: boolean;
   sender: { name: string; email: string };
   checks: {

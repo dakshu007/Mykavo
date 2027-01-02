@@ -1,0 +1,40 @@
+<x-base :font-family="globalStyles.fonts.primary_zwyz3d795xjx" :font-size="16" :line-height="1.6" color-scheme="light dark" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">
+  <x-hidden-text>10 people get it. No card, and it goes back to Free by itself.</x-hidden-text>
+  <x-section width="560px" :padding="{ small: `0px 0px`, medium: `32px 0px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :outer-background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Email">
+    <x-box padding="0px" background-color="#151515" data-layer-label="Kavo banner">
+      <x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YFTFY91VRPEZE8HXBW5B.gif" alt="MyKavo. Kavo cheers next to a green bag" width="100%" margin="0" align="center" href="https://mykavo.app" />
+    </x-box>
+    <x-box :padding="{ small: `28px 24px 8px 24px`, medium: `36px 40px 8px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Intro">
+      <x-heading-1 :font-size="{ small: 28, medium: 34 }" :line-height="1.25" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)">30 days of Pro, free</x-heading-1>
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">Hi {{ customer.first_name | default: "there" }}, we are giving 10 people the full Pro plan for 30 days. Tell us which website you look after and we read every request ourselves.</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `16px 24px 28px 24px`, medium: `16px 40px 32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Button">
+      <x-cta href="https://mykavo.app/#free-pro" align="left" margin="0" background="#ffd400" color="#151515" hover-background="#ffe253" font-weight="700" border-radius="10px" padding="14px 28px">Ask for a free month</x-cta>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 12px 24px`, medium: `28px 40px 16px 40px` }" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="What Pro adds">
+      <x-heading-2 :font-size="{ small: 20, medium: 22 }" :line-height="1.35" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)">What Pro adds</x-heading-2>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Daily scans">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YR20M6AZHVH391DTMG14.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>A scan every day</strong><br>The Free plan looks once a week.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="More websites">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4734A0Y90HHCE1Q82T14VR.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>More websites and pages</strong><br>Room for your clients, not only one site.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Customer view">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB49YPPCD3CHW1B8V6YNV3QW.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>See what customers see</strong><br>Kavo opens a page like a visitor and checks the price, offer and button.</x-paragraph></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `28px 24px`, medium: `32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="No catch">
+      <x-box padding="20px" border-style="solid" border-width="2px" :border-color="{ light: `#151515`, dark: `#ffd400` }" border-radius="10px" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="No catch card">
+        <x-paragraph font-weight="700" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">No card, no catch</x-paragraph>
+        <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">After 30 days you go back to Free by itself. Nothing is charged.</x-paragraph>
+      </x-box>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 32px 24px`, medium: `24px 40px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Footer">
+      <x-paragraph :font-size="13" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">Questions? Just reply. A real person reads it.</x-paragraph>
+      <x-paragraph :font-size="13" margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">You got this email because you created a MyKavo account.<br>MyKavo, [postal address: set in Customer.io]<br><a href="{% unsubscribe_url %}" style="color: inherit">Unsubscribe</a></x-paragraph>
+    </x-box>
+  </x-section>
+</x-base>

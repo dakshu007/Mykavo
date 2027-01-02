@@ -177,6 +177,15 @@ export async function buildAutomationData(
     case "day10_offer":
       // Code, percent, price and day come from the saved settings.
       return { key, data: { name, regularPrice: PLAN_PRICES_USD.pro, upgradeUrl: `${appBase}/dashboard/billing`, unsubscribeUrl } };
+    case "ask_kavo": {
+      const [websites, openChanges] = await Promise.all([
+        prisma.website.findMany({ where: { workspaceId: ctx.workspaceId }, select: { url: true }, take: 2 }),
+        prisma.changeEvent.count({ where: { website: { workspaceId: ctx.workspaceId }, status: "NEW" } }),
+      ]);
+      const website =
+        websites.length === 0 ? null : websites.length === 1 ? hostOf(websites[0].url).replace(/^www\./, "") : "your websites";
+      return { key, data: { name, website, openChanges, askUrl: "https://ask.mykavo.app", unsubscribeUrl } };
+    }
     case "plugin_update":
     case "app_update":
       // Sent by product-updates.ts, which knows the release and the installs.

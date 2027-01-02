@@ -1,0 +1,31 @@
+<x-base :font-family="globalStyles.fonts.primary_zwyz3d795xjx" :font-size="16" :line-height="1.6" color-scheme="light dark" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">
+  <x-hidden-text>Your real numbers since you added your website.</x-hidden-text>
+  <x-section width="560px" :padding="{ small: `0px 0px`, medium: `32px 0px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :outer-background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Email">
+    <x-box padding="0px" background-color="#151515" data-layer-label="Kavo banner">
+      <x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB4DQQMNEENX5AE5DDBVZF7P.gif" alt="MyKavo. Kavo looks at a report with a magnifying glass" width="100%" margin="0" align="center" href="https://mykavo.app" />
+    </x-box>
+    <x-box :padding="{ small: `28px 24px 24px 24px`, medium: `36px 40px 28px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Intro">
+      <x-heading-1 :font-size="{ small: 28, medium: 34 }" :line-height="1.25" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)">{{ trigger.heading | default: "Here is what Kavo saw" | escape }}</x-heading-1>
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">{% if trigger.intro %}{{ trigger.intro | escape }}{% else %}Hi {{ trigger.first_name | default: "there" | escape }}, Kavo has been watching since you added your website. These are your own numbers.{% endif %}</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px`, medium: `28px 40px` }" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="Numbers">
+      <x-row :layout="[50, 50]" :gap="12" data-layer-label="Numbers 1">
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 20px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><span style="font-size: 32px; line-height: 1.2; font-weight: 700">{{ trigger.scans | default: 0 }}</span><br>{% if trigger.scans == 1 %}scan{% else %}scans{% endif %} done</x-paragraph></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0px 0px 20px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><span style="font-size: 32px; line-height: 1.2; font-weight: 700">{{ trigger.changes | default: 0 }}</span><br>{% if trigger.changes == 1 %}change{% else %}changes{% endif %} found</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[50, 50]" :gap="12" data-layer-label="Numbers 2">
+        <x-column vertical-align="top"><x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><span style="font-size: 32px; line-height: 1.2; font-weight: 700">{{ trigger.websites | default: 0 }}</span><br>{% if trigger.websites == 1 %}website{% else %}websites{% endif %} watched</x-paragraph></x-column>
+        <x-column vertical-align="top"><x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><span style="font-size: 32px; line-height: 1.2; font-weight: 700">{{ trigger.pages | default: 0 }}</span><br>{% if trigger.pages == 1 %}page{% else %}pages{% endif %} watched</x-paragraph></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `28px 24px`, medium: `32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="What to do">
+      <x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">{% if trigger.review_line %}<strong>{{ trigger.review_line | escape }}</strong> Each one shows before and now, so you see in seconds if it was planned.{% else %}<strong>Nothing is waiting for you.</strong> That is good. Kavo stays quiet until something needs you.{% endif %}</x-paragraph>
+      <x-cta href="{{ trigger.button_url | default: 'https://mykavo.app/dashboard' }}" align="left" margin="0" background="#ffd400" color="#151515" hover-background="#ffe253" font-weight="700" border-radius="10px" padding="14px 28px">{{ trigger.button | default: "Open your dashboard" | escape }}</x-cta>
+      <x-paragraph margin="20px 0px 0px 0px" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">Or <a href="https://ask.mykavo.app/?q=What%20changed%20on%20my%20website%20this%20week%2C%20and%20does%20it%20matter%3F" style="color: inherit">ask Kavo what it means</a>.</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 32px 24px`, medium: `24px 40px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Footer">
+      <x-paragraph :font-size="13" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">Questions? Just reply. A real person reads it.</x-paragraph>
+      <x-paragraph :font-size="13" margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">You got this email because you created a MyKavo account. Website alerts are separate.<br>MyKavo, [postal address: set in Customer.io]<br><a class="untracked" href="{% if trigger.unsubscribe_url %}{{ trigger.unsubscribe_url }}{% else %}{% unsubscribe_url %}{% endif %}" style="color: inherit">Unsubscribe</a></x-paragraph>
+    </x-box>
+  </x-section>
+</x-base>

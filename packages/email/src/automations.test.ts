@@ -28,7 +28,9 @@ describe("automation registry", () => {
       expect(matchesLegacySubject(key, mail.subject)).toBe(AUTOMATIONS[key].legacySubject !== null);
       // Optional mail and only optional mail carries an unsubscribe.
       expect(mail.html.includes("Unsubscribe from these emails")).toBe(AUTOMATIONS[key].unsubscribable);
-      expect(isLifecycleSubject(mail.subject)).toBe((LIFECYCLE_KEYS as string[]).includes(key));
+      // Subjects only identify the lifecycle emails that predate the send log.
+      const legacyLifecycle = (LIFECYCLE_KEYS as string[]).includes(key) && AUTOMATIONS[key].legacySubject !== null;
+      expect(isLifecycleSubject(mail.subject)).toBe(legacyLifecycle);
     }
   });
 

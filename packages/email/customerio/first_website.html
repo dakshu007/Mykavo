@@ -1,0 +1,41 @@
+<x-base :font-family="globalStyles.fonts.primary_zwyz3d795xjx" :font-size="16" :line-height="1.6" color-scheme="light dark" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">
+  <x-hidden-text>It takes about a minute: paste the address and pick the pages that matter.</x-hidden-text>
+  <x-section width="560px" :padding="{ small: `0px 0px`, medium: `32px 0px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" :outer-background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Email">
+    <x-box padding="0px" background-color="#151515" data-layer-label="Kavo banner">
+      <x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB47317WYXRN2RMJDWKQ3HQ9.gif" alt="MyKavo. Kavo holds a magnifying glass next to an empty website window" width="100%" margin="0" align="center" href="https://mykavo.app" />
+    </x-box>
+    <x-box :padding="{ small: `28px 24px 8px 24px`, medium: `36px 40px 8px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Intro">
+      <x-heading-1 :font-size="{ small: 28, medium: 34 }" :line-height="1.25" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)">{{ trigger.heading | default: "Kavo has nothing to watch yet" | escape }}</x-heading-1>
+      <x-paragraph margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }">{% if trigger.intro %}{{ trigger.intro | escape }}{% else %}Hi {{ trigger.first_name | default: "there" | escape }}, your account is ready. Add one website and Kavo starts straight away. It takes about a minute.{% endif %}</x-paragraph>
+    </x-box>
+    <x-box :padding="{ small: `16px 24px 8px 24px`, medium: `16px 40px 8px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Progress">
+      <x-row :layout="[33, 34, 33]" :gap="8">
+        <x-column vertical-align="top"><x-hr :height="8" background-color="#ffd400" margin="0" /><x-paragraph :font-size="13" :margin="Component.utils.spacing(globalStyles.spacing.small_gicblw0s7g4h, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Account</strong><br>Done</x-paragraph></x-column>
+        <x-column vertical-align="top"><x-hr :height="8" :background-color="{ light: `#e3dfcd`, dark: `#4a4943` }" margin="0" /><x-paragraph :font-size="13" :margin="Component.utils.spacing(globalStyles.spacing.small_gicblw0s7g4h, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Website</strong><br>You are here</x-paragraph></x-column>
+        <x-column vertical-align="top"><x-hr :height="8" :background-color="{ light: `#e3dfcd`, dark: `#4a4943` }" margin="0" /><x-paragraph :font-size="13" :margin="Component.utils.spacing(globalStyles.spacing.small_gicblw0s7g4h, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>First scan</strong><br>Automatic</x-paragraph></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `12px 24px 28px 24px`, medium: `12px 40px 32px 40px` }" :background="{ light: globalStyles.colors.neutral100_y6db6u8druo7, dark: `#1c1c1a` }" data-layer-label="Button">
+      <x-cta href="https://mykavo.app/dashboard/websites/new" align="left" margin="0" background="#ffd400" color="#151515" hover-background="#ffe253" font-weight="700" border-radius="10px" padding="14px 28px">{{ trigger.button | default: "Add your first website" | escape }}</x-cta>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 12px 24px`, medium: `28px 40px 16px 40px` }" :background="{ light: `#fbfaf3`, dark: `#252522` }" data-layer-label="What Kavo watches">
+      <x-heading-2 :font-size="{ small: 20, medium: 22 }" :line-height="1.35" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)">Then Kavo tells you about</x-heading-2>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Broken pages">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB473BYKPP0551C2T1T8JNCS.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Broken pages</strong><br>A page that starts showing an error.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Google">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB473DC2PK76X21FVHMY7K8K.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.large_dd6q6dnoz1de, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Lost from Google</strong><br>A hidden setting that quietly takes you out of search.</x-paragraph></x-column>
+      </x-row>
+      <x-row :layout="[14, 86]" :gap="14" data-layer-label="Scripts">
+        <x-column vertical-align="top"><x-image src="https://userimg-assets.customeriomail.com/images/client-env-246500/01MB473ER8BFRR7ZQ2D2SK4BCH.png" alt="" width="40px" margin="0" align="left" /></x-column>
+        <x-column vertical-align="top"><x-paragraph :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.medium_wyxkn03j13bk, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral100_y6db6u8druo7 }"><strong>Missing tags</strong><br>An analytics or payment script that disappears after an update.</x-paragraph></x-column>
+      </x-row>
+    </x-box>
+    <x-box :padding="{ small: `24px 24px 32px 24px`, medium: `24px 40px` }" :background="{ light: `#f3f1e6`, dark: globalStyles.colors.neutral900_oeyr3ladt2cn }" data-layer-label="Footer">
+      <x-paragraph :font-size="13" :margin="Component.utils.spacing(`0px`, `0px`, globalStyles.spacing.small_gicblw0s7g4h, `0px`)" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">Something got in the way? Just reply. A real person reads it. Or <a href="https://mykavo.app/docs" style="color: inherit">see how MyKavo works</a>.</x-paragraph>
+      <x-paragraph :font-size="13" margin="0" :color="{ light: `#151515`, dark: globalStyles.colors.neutral500_8q7dxbk28feo }">You got this email because you created a MyKavo account.<br>MyKavo, [postal address: set in Customer.io]<br><a class="untracked" href="{% if trigger.unsubscribe_url %}{{ trigger.unsubscribe_url }}{% else %}{% unsubscribe_url %}{% endif %}" style="color: inherit">Unsubscribe</a></x-paragraph>
+    </x-box>
+  </x-section>
+</x-base>

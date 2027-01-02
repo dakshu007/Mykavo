@@ -18,6 +18,7 @@
  * API key lives only in server environments (BREVO_API_KEY).
  */
 
+import { customerIoConfigured, sendViaCustomerIo } from "./customerio";
 import { sendEmail, type EmailMessage, type SendResult } from "./send";
 
 const BASE = "https://api.brevo.com/v3";
@@ -37,12 +38,18 @@ export function marketingSender(env: Record<string, string | undefined> = proces
 }
 
 /**
- * Which provider sends promotional mail right now. Brevo when configured;
- * MARKETING_EMAIL_PROVIDER=resend forces Resend (a kill switch if Brevo has
- * a bad day); otherwise Resend, exactly as before Brevo existed.
+ * Which provider sends optional mail right now: Customer.io once it has its
+ * key, else Brevo, else Resend. MARKETING_EMAIL_PROVIDER picks one by hand
+ * (a kill switch for a provider's bad day); naming one that is not set up
+ * is ignored, so a typo can never stop email going out.
  */
-export function marketingProvider(env: Record<string, string | undefined> = process.env): "brevo" | "resend" {
-  if (env.MARKETING_EMAIL_PROVIDER === "resend") return "resend";
+export type MarketingProvider = "customerio" | "brevo" | "resend";
+
+export function marketingProvider(env: Record<string, string | undefined> = process.env): MarketingProvider {
+  const forced = env.MARKETING_EMAIL_PROVIDER;
+  if (forced === "resend") return "resend";
+  if (forced === "brevo" && brevoConfigured(env)) return "brevo";
+  if (customerIoConfigured(env)) return "customerio";
   return brevoConfigured(env) ? "brevo" : "resend";
 }
 
@@ -378,7 +385,14 @@ export async function brevoSchedule(campaignId: number, scheduledAt: string): Pr
  * calling sendEmail (Resend) directly.
  */
 export async function sendMarketingEmail(message: EmailMessage, tags: string[] = []): Promise<SendResult> {
-  return marketingProvider() === "brevo" ? sendViaBrevo(message, tags) : sendEmail(message);
+  switch (marketingProvider()) {
+    case "customerio":
+      return sendViaCustomerIo(message, sendEmail);
+    case "brevo":
+      return sendViaBrevo(message, tags);
+    case "resend":
+      return sendEmail(message);
+  }
 }
 
 /* ------------------------------------------------------------------ */

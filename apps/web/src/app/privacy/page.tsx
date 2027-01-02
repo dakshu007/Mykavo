@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
       eyebrowText="legal"
       title="Privacy Policy"
       intro="This policy explains, in plain English, what data MyKavo collects, why we collect it, where it lives, and the choices you have. MyKavo is operated by Dakshesh Babu, an independent developer. If anything here is unclear, email support@mykavo.app and you will get a straight answer."
-      updated="December 28, 2026"
+      updated="January 2, 2027"
     >
       <h2>1. What data we collect</h2>
       <h3>Account data</h3>
@@ -278,6 +278,11 @@ export default function PrivacyPolicyPage() {
             <td>Resend</td>
             <td>Transactional email</td>
             <td>Your email address, alert content</td>
+          </tr>
+          <tr>
+            <td>Customer.io (US) and Brevo</td>
+            <td>Welcome email, tips, product news and offers. You can unsubscribe in one click</td>
+            <td>Your email address, your first name, and simple facts about your account the email mentions, such as your website address and how many changes were found</td>
           </tr>
           <tr>
             <td>Sentry (US)</td>

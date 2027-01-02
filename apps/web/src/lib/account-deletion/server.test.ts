@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   purge: vi.fn(),
   storage: vi.fn(),
   contact: vi.fn(),
+  person: vi.fn(),
   send: vi.fn(),
 }));
 
@@ -21,6 +22,8 @@ vi.mock("@mykavo/email", () => ({
   accountDeletedEmail: () => ({ subject: "s", html: "h", text: "t" }),
   brevoConfigured: () => true,
   brevoDeleteContact: m.contact,
+  customerIoPeopleConfigured: () => true,
+  customerIoDeletePerson: m.person,
   sendEmail: m.send,
 }));
 vi.mock("@mykavo/scanner/storage", () => ({ getDefaultStorage: () => ({ delete: m.storage }) }));
@@ -58,6 +61,7 @@ describe("deleteAccount", () => {
     expect(m.purge).toHaveBeenCalledWith({ workspaceId: "w1" });
     expect(m.storage).toHaveBeenCalledWith(`avatars/${"a".repeat(32)}.png`);
     expect(m.contact).toHaveBeenCalledWith("sam@example.com");
+    expect(m.person).toHaveBeenCalledWith("sam@example.com");
   });
 
   it("deletes nothing when billing cannot be stopped", async () => {
@@ -85,6 +89,7 @@ describe("deleteAccount", () => {
 
   it("still succeeds when a follow-up step fails", async () => {
     m.contact.mockRejectedValueOnce(new Error("Brevo"));
+    m.person.mockRejectedValueOnce(new Error("Customer.io"));
     m.create.mockRejectedValueOnce(new Error("no table"));
     m.send.mockResolvedValueOnce({ ok: false, error: "bounced" });
     expect(await deleteAccount(input)).toEqual({ ok: true, emailed: false });

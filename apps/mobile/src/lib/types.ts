@@ -712,7 +712,7 @@ export interface MarketingCampaign {
 
 export interface MarketingResponse {
   configured: boolean;
-  provider: "brevo" | "resend";
+  provider: "customerio" | "brevo" | "resend";
   forcedResend: boolean;
   sender: { name: string; email: string };
   checks: {

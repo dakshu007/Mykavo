@@ -9,7 +9,7 @@
  */
 
 import { deleteAccountRows, planAccountDeletion, prisma, type AccountDeletionPlan } from "@mykavo/database";
-import { accountDeletedEmail, brevoConfigured, brevoDeleteContact, sendEmail } from "@mykavo/email";
+import { accountDeletedEmail, brevoConfigured, brevoDeleteContact, customerIoDeletePerson, customerIoPeopleConfigured, sendEmail } from "@mykavo/email";
 import { getDefaultStorage } from "@mykavo/scanner/storage";
 import { scanHistoryKey } from "@mykavo/shared";
 import { cancelSubscriptionNow } from "@/lib/billing/dodo-api";
@@ -120,6 +120,7 @@ export async function deleteAccount(input: DeleteAccountInput): Promise<DeleteAc
   }
   for (const key of uploadedImageKeys(plan)) await afterwards("image", () => getDefaultStorage().delete(key));
   if (brevoConfigured()) await afterwards("mailing list", () => brevoDeleteContact(plan.user.email));
+  if (customerIoPeopleConfigured()) await afterwards("customer.io", () => customerIoDeletePerson(plan.user.email));
 
   let emailed = false;
   if (input.notify) {

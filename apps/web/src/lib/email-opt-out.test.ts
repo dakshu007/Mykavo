@@ -60,8 +60,11 @@ describe("lifecycle email opt-out", () => {
   it("trusts the send log over the subject, so edited subjects still unsubscribe", async () => {
     findUnique.mockResolvedValue({ recipient: "a@b.com", subject: "A subject an admin rewrote", automationSend: { automationKey: "day6_android" } });
     expect(await optOutByNotificationId(ID, "one_click")).toBe("ok");
-    // A welcome email whose subject was edited to look like a lifecycle one still is not.
-    findUnique.mockResolvedValue({ recipient: "a@b.com", subject: "Get your MyKavo alerts on your phone", automationSend: { automationKey: "welcome" } });
+    // The designed welcome carries an unsubscribe link, so it has to work.
+    findUnique.mockResolvedValue({ recipient: "a@b.com", subject: "Welcome", automationSend: { automationKey: "welcome" } });
+    expect(await optOutByNotificationId(ID, "one_click")).toBe("ok");
+    // An account email whose subject was edited to look like a lifecycle one still is not.
+    findUnique.mockResolvedValue({ recipient: "a@b.com", subject: "Get your MyKavo alerts on your phone", automationSend: { automationKey: "baseline_ready" } });
     expect(await optOutByNotificationId(ID, "one_click")).toBe("invalid");
   });
 

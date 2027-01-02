@@ -108,6 +108,7 @@ export {
   DEFAULT_OFFER,
   LIFECYCLE_KEYS,
   FLOW_EMAIL_KEYS,
+  honoursUnsubscribe,
   PLACEHOLDERS,
   defaultSettings,
   isAutomationKey,
@@ -151,6 +152,7 @@ export {
   brevoUpdateCampaign,
   brevoSenders,
   marketingProvider,
+  type MarketingProvider,
   marketingSender,
   sendCreditsLeft,
   sendMarketingEmail,
@@ -178,6 +180,17 @@ export {
   type PushResult,
   type SyncContact,
 } from "./brevo-sync";
+export {
+  CUSTOMERIO_MESSAGES,
+  customerIoConfigured,
+  customerIoDeletePerson,
+  customerIoPeopleConfigured,
+  customerIoSend,
+  customerIoUnsubscribe,
+  sendViaCustomerIo,
+  type CustomerIoDesign,
+} from "./customerio";
+export { customDesign } from "./customerio-designs";
 export { INCREMENTAL_WINDOW_MS, runBrevoSyncWith, type BrevoSyncResult, type BrevoSyncStore } from "./brevo-run";
 export {
   verifyEmailEmail,
